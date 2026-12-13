@@ -3,9 +3,9 @@
 > Resume rule: when told "continue from PROGRESS.md", read this file, then `BUILD_PLAN.md` (checked items + "قرارات أثناء البناء"), then continue with **Next**.
 
 ## Status
-- **Current phase:** Phase 0 done. Waiting at **checkpoint 1** (user must say "continue").
-- **Next:** Phase 1: login (username → `username@ops.internal`), roles/permissions/screens tables + RLS, users pages, settings, audit_log, seed script.
-- **Checkpoints:** stop after Phase 0, Phase 1 and Phase 3.
+- **Current phase:** Phase 0 done. The final approved plan has been merged into `BUILD_PLAN.md`, which is now the single source of truth. The Phase 1 detailed plan is approved and being built.
+- **Next:** Phase 1 as written in BUILD_PLAN.md (login + lockout, screen/permission groups, roles page, users + profile tabs, bulk edit, copy settings, settings, audit log, seed). Then stop at **checkpoint 2**.
+- **Checkpoints:** stop after Phase 0 (done), Phase 1 and Phase 3.
 
 ## Done
 ### Phase 0 (setup)
@@ -33,4 +33,4 @@ None yet. Created by `npm run seed` in Phase 1.
 ## Open issues / notes
 - Login is UI-only until Phase 1. All screens are visible to everyone until Phase 1 wires roles.
 - Bell count "3" in the shell is a placeholder.
-- Later needs from the user: Vercel account + subdomain (Phase 12), Supabase Pro for daily backups (Phase 12), optional `AI_API_KEY` (Phase 10).
+- Later needs from the user: Cloudflare Turnstile keys `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (Phase 11), company logo + subdomain (Phase 12), Vercel account (Phase 12), Supabase Pro for daily backups (Phase 12), optional `AI_API_KEY` (Phase 10).
