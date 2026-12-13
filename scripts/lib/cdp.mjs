@@ -60,6 +60,14 @@ export async function launch({ width = 1366, height = 900, scheme = "light", bas
       events.length = 0;
       await send("Page.navigate", { url: base + path });
       for (let i = 0; i < 80 && !events.some((e) => e.method === "Page.loadEventFired"); i++) await sleep(100);
+      // wait for React hydration: typing or clicking before it is lost (React resets controlled inputs)
+      for (let i = 0; i < 100; i++) {
+        const hydrated = await evaluate(
+          "[...document.querySelectorAll('button,input')].some((el) => Object.keys(el).some((k) => k.startsWith('__reactProps')))",
+        ).catch(() => false);
+        if (hydrated) break;
+        await sleep(100);
+      }
       await page.settle();
     },
     /** wait until no skeletons are shown */

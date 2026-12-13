@@ -1,7 +1,8 @@
-// RLS + guard checks for Phase 1 (npm run rls:check). Signs in as demo users and asserts
+// RLS + guard checks for Phases 1-2 (npm run rls:check). Signs in as demo users and asserts
 // what each can read and write. Run `npm run seed` first. Leaves the data as it found it.
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
+import { phase2Checks } from "./lib/rls-phase2.mjs";
 
 process.loadEnvFile(".env.local");
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -177,6 +178,8 @@ console.log("Lockout (special)");
   const anonCall = await createClient(URL_, PUB, opts).rpc("register_failed_login", { p_username: "special" });
   ok(!!anonCall.error, "login RPCs are not callable with the public key");
 }
+
+await phase2Checks({ service, as, ok, ids });
 
 console.log(failed ? `\n${failed} check(s) FAILED` : "\nAll RLS checks passed ✓");
 process.exit(failed ? 1 : 0);

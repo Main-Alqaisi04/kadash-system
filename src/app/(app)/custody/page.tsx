@@ -1,10 +1,22 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { CardListSkeleton, PageHeader } from "@/components/common/states";
+import { CustodyByProject } from "@/components/custody/custody-by-project";
 import { requireScreen } from "@/lib/auth";
-import { ComingSoon } from "@/components/common/coming-soon";
 
 export const metadata: Metadata = { title: "عهدتي" };
 
-export default async function Page() {
-  await requireScreen("custody.mine");
-  return <ComingSoon title="عهدتي" phase={3} description="كل المواد والعدة المسجلة على اسمك، محسوبة من حركات التسليم المؤكدة." />;
+export default async function CustodyPage() {
+  const user = await requireScreen("custody.mine");
+  return (
+    <>
+      <PageHeader
+        title="عهدتي"
+        description="كل ما هو مسجل على اسمك، محسوب من حركات التسليم المؤكدة. أزرار التسليم والإرجاع تأتي في المرحلة 3."
+      />
+      <Suspense fallback={<CardListSkeleton count={2} />}>
+        <CustodyByProject userId={user.id} self />
+      </Suspense>
+    </>
+  );
 }

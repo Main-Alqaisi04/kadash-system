@@ -56,6 +56,10 @@ export function UserProfile(props: {
   managerCandidates: PickUser[];
   allUsers: PickUser[];
   activity: ActivityItem[];
+  projects: { id: string; name: string }[];
+  userProjectIds: string[];
+  /** server-rendered custody (CustodyByProject) */
+  custody: React.ReactNode;
 }) {
   const { user, isSelf } = props;
   const [tab, setTab] = useState(props.initialTab);
@@ -157,6 +161,8 @@ export function UserProfile(props: {
             departments={props.departments}
             managers={props.managerCandidates}
             team={props.team}
+            projects={props.projects}
+            userProjectIds={props.userProjectIds}
           />
         </TabsContent>
         <TabsContent value="screens">
@@ -182,7 +188,7 @@ export function UserProfile(props: {
           />
         </TabsContent>
         <TabsContent value="custody">
-          <EmptyState icon={Lock} title="العهدة تظهر هنا بعد تفعيل المرحلة 3" description="المواد والعدة المسجلة على اسمه من حركات التسليم المؤكدة." />
+          {props.custody}
         </TabsContent>
         <TabsContent value="tasks">
           <EmptyState icon={Lock} title="المهام تظهر هنا بعد تفعيل المرحلة 3" description="كل ما ينتظره من تسليم واستلام وصيانة واعتماد." />

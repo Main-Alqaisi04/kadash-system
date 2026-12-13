@@ -30,6 +30,25 @@ const USERS = [
   ["tech", "عمر", "maintenance_tech", "mgr.maint", "الصيانة"],
   ["engineer", "هاني", "engineer", "mgr.projects", "المشاريع"],
   ["special", "نور", "special", "mgr.projects", "المشاريع"],
+  // Phase 2: project roles (invented names; the custody file's real names are never used)
+  ["pm1", "وائل (مدير مشروع)", "project_manager", "mgr.projects", "المشاريع"],
+  ["pm2", "زياد (مدير مشروع)", "project_manager", "mgr.projects", "المشاريع"],
+  ["eng2", "طارق", "engineer", "pm1", "المشاريع"],
+  ["eng3", "مازن", "engineer", "pm2", "المشاريع"],
+  ["sup1", "فادي (مراقب)", "site_supervisor", "pm1", "المشاريع"],
+  ["sup2", "جميل (مراقب)", "site_supervisor", "pm2", "المشاريع"],
+  ["guard1", "صالح (حارس)", "guard", "pm1", "المشاريع"],
+  ["guard2", "عادل (حارس)", "guard", "pm2", "المشاريع"],
+  ["guard3", "منير (حارس)", "guard", "pm1", "المشاريع"],
+  ["guard4", "حسن (حارس)", "guard", "pm2", "المشاريع"],
+];
+
+// Phase 2 structure. Memberships mirror the custody file's columns, so the opening import auto-maps.
+const PROJECTS = [
+  { name: "بركة 23", code: "BRK-23", manager: "pm1", members: ["eng2", "sup1", "guard1"] },
+  { name: "بركة 24", code: "BRK-24", manager: "pm2", members: ["engineer", "sup2", "guard2"] },
+  { name: "بركة 25", code: "BRK-25", manager: "pm1", members: ["eng2", "sup1", "guard3"] },
+  { name: "بركة 26", code: "BRK-26", manager: "pm2", members: ["eng3", "sup2", "guard4"] },
 ];
 
 // who appears in whose selection lists
@@ -141,5 +160,57 @@ for (const [owner, context, list] of RECIPIENTS) {
   if (e2) die("override keeper", e2);
 }
 
+// 5) Phase 2: apartment models, projects, buildings, floors, apartments, team, contractors, warehouse, vehicle
+async function upsert(table, rows, onConflict, select = "id") {
+  const { data, error } = await sb.from(table).upsert(rows, { onConflict }).select(select);
+  if (error) die(table, error);
+  return data;
+}
+const types = await upsert("apartment_types", [
+  { name: "نموذج أ", area: 120, rooms: 3, notes: "بيانات تجريبية" },
+  { name: "نموذج ب", area: 150, rooms: 4, notes: "بيانات تجريبية" },
+], "name", "id, name");
+const typeId = Object.fromEntries(types.map((t) => [t.name, t.id]));
+
+for (const p of PROJECTS) {
+  const [proj] = await upsert("projects", [{ name: p.name, code: p.code, status: "active", manager_id: idOf[p.manager] }], "name");
+  const [bld] = await upsert("buildings", [{ project_id: proj.id, name: "مبنى A" }], "project_id,name");
+  for (const floor of [1, 2]) {
+    const [fl] = await upsert("floors", [{ building_id: bld.id, number: floor }], "building_id,number");
+    await upsert(
+      "apartments",
+      [1, 2].map((n) => ({ floor_id: fl.id, number: String(floor * 100 + n), apartment_type_id: typeId[n === 1 ? "نموذج أ" : "نموذج ب"] })),
+      "floor_id,number",
+    );
+  }
+  await upsert("user_projects", [p.manager, ...p.members].map((u) => ({ user_id: idOf[u], project_id: proj.id })), "user_id,project_id");
+  await upsert("external_parties", [{ name: `مقاول ${p.name}`, kind: "contractor", project_id: proj.id, notes: "بيانات تجريبية" }], "kind,name");
+}
+await upsert("external_parties", [{ name: "مورد مواد البناء", kind: "supplier", notes: "بيانات تجريبية" }], "kind,name");
+await upsert("warehouses", [{ name: "المستودع الرئيسي", location: "المقر", keeper_id: idOf.keeper }], "name");
+await upsert("vehicles", [{ plate: "DEMO-101", name: "بيك أب (تجريبي)", driver_id: idOf.driver }], "plate");
+
+// 6) A sample of our own items template, to test "استيراد من Excel" (invented items)
+{
+  const { existsSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const file = "scripts/seed-data/items-template-sample.xlsx";
+  if (!existsSync(file)) {
+    const XLSX = await import("xlsx");
+    mkdirSync("scripts/seed-data", { recursive: true });
+    const wb = XLSX.utils.book_new();
+    wb.Workbook = { Views: [{ RTL: true }] };
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+      ["الاسم", "النوع", "الفئة", "الوحدة", "الشكل", "المقاس", "ملاحظات"],
+      ["إسمنت أسود", "مستهلكة", "بناء", "حبة", "كيس", "50 كغم", ""],
+      ["رمل ناعم", "مستهلكة", "بناء", "حبة", "كيس", "25 كغم", ""],
+      ["براغي جبس", "مستهلكة", "تشطيب", "حبة", "", "3.5×25", ""],
+      ["سلك كهرباء 2.5 مم", "مستهلكة", "كهرباء", "متر", "لفة", "2.5 مم", ""],
+      ["شريط لاصق عازل", "مستهلكة", "كهرباء", "حبة", "", "", ""],
+    ]), "المواد");
+    writeFileSync(file, XLSX.write(wb, { type: "buffer", bookType: "xlsx" }));
+  }
+}
+
+console.log(`✓ Phase 2: ${PROJECTS.length} projects (16 apartments), main warehouse, contractors, 1 vehicle`);
 console.log(`✓ Seed done: ${USERS.length} demo accounts (${created} new). Password for all: ${DEMO_PASSWORD}`);
 console.log("  Usernames: " + USERS.map((u) => u[0]).join(", "));

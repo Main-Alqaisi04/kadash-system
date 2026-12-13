@@ -19,9 +19,14 @@ export function friendlyError(e: unknown): string {
   if (msg.includes("ALREADY_REVERTED")) return "تم التراجع عن هذا التعديل من قبل.";
   if (msg.includes("NOT_REVERTIBLE")) return "لا يمكن التراجع عن هذا النوع من العمليات.";
   if (msg.includes("REASON_REQUIRED")) return "اكتب سبب التراجع.";
+  if (msg.includes("ALREADY_IMPORTED")) return "هذا الملف استُورد من قبل. اعكس الاستيراد السابق أولاً إن أردت إعادته.";
+  if (msg.includes("LATER_MOVEMENTS")) return "لا يمكن عكس الاستيراد لأن عهدة هؤلاء تحركت بعده. صحّح بحركة تصحيح.";
+  if (msg.includes("FRACTION_NOT_ALLOWED")) return "كمية بكسور على وحدة لا تقبل الكسور. صحّح الملف أو فعّل الكسور للوحدة.";
+  if (msg.includes("UNKNOWN_UNIT")) return "وحدة غير معروفة في الملف. راجع قسم الوحدات.";
   if (msg.includes("FORBIDDEN")) return "لا تملك صلاحية لهذه العملية.";
   if (err?.code === "23505") return "القيمة مستخدمة من قبل. اختر قيمة أخرى.";
-  if (err?.code === "23503") return "لا يمكن الحذف لأنه مستخدم في مكان آخر.";
+  if (err?.code === "23503") return "لا يمكن الحذف لأنه مستخدم في مكان آخر. يمكنك إيقافه بدلاً من حذفه.";
+  if (err?.code === "23514") return "قيمة غير مقبولة. راجع الحقول.";
   if (err?.code === "42501") return "لا تملك صلاحية لهذه العملية.";
   console.error("[action]", err?.code, msg);
   return "حدث خطأ أثناء الحفظ. أعد المحاولة.";
@@ -52,3 +57,28 @@ export async function adminAction<T>(
     return { ok: false, error: friendlyError(e) };
   }
 }
+
+/**
+ * Like adminAction, for screens that non-admins may also use (projects.edit, warehouse.edit…).
+ * `allowed` is a first check for a clear message; RLS is the real guard.
+ */
+export async function userAction<T>(
+  allowed: (user: CurrentUser) => boolean,
+  work: (ctx: { user: CurrentUser; supabase: Awaited<ReturnType<typeof createClient>> }) => Promise<T>,
+): Promise<ActionResult<T>> {
+  try {
+    const user = await getCurrentUser();
+    if (!user) return { ok: false, error: "انتهت الجلسة. سجّل الدخول من جديد." };
+    if (!user.isAdmin && !allowed(user)) return { ok: false, error: "لا تملك صلاحية لهذه العملية." };
+    const supabase = await createClient();
+    const data = await work({ user, supabase });
+    revalidatePath("/", "layout");
+    return { ok: true, data };
+  } catch (e) {
+    return { ok: false, error: friendlyError(e) };
+  }
+}
+
+export const canEditProjects = (u: CurrentUser) => u.permissions.has("projects.edit");
+export const canEditCatalog = (u: CurrentUser) =>
+  u.permissions.has("projects.edit") || u.permissions.has("warehouse.edit");

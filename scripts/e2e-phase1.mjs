@@ -64,7 +64,7 @@ try {
   ok((await admin.url()) === "/dashboard", "admin lands on اللوحة", await admin.url());
   const am = await menu(admin);
   ok(
-    JSON.stringify(am) === JSON.stringify(["تقييمات الشقق", "تقييمات الصيانة", "طلبات صيانة الزبائن", "رابط البوابة", "اللوحة", "المستخدمون", "الأدوار", "الإعدادات", "سجل التعديلات", "السجل (History)"]),
+    JSON.stringify(am) === JSON.stringify(["تقييمات الشقق", "تقييمات الصيانة", "طلبات صيانة الزبائن", "رابط البوابة", "اللوحة", "المستخدمون", "الأدوار", "الإعدادات", "الرصيد الافتتاحي", "سجل التعديلات", "السجل (History)"]),
     "admin main menu = الزبائن + management screens",
     am.join("،"),
   );
@@ -228,7 +228,8 @@ try {
   await admin.goto("/dashboard");
   const cards = await admin.evaluate("document.querySelectorAll('main section[aria-labelledby^=card-]').length");
   const soon = await admin.evaluate("[...document.querySelectorAll('main section[aria-labelledby^=card-]')].filter(s => s.innerText.includes('قريباً')).length");
-  ok(cards === 11 && soon === 10, `11 cards, 10 coming soon (${cards}/${soon})`);
+  // Phase 1 fills اللوحة/النشاط; Phase 2 fills المشاريع والشقق، المواد والأرصدة، العدة
+  ok(cards === 11 && soon === 7, `11 cards, 7 coming soon (${cards}/${soon})`);
   ok(await admin.waitForText("مباشر", 15000), "Realtime connected");
   // a change by a real user (system changes are hidden from the activity card)
   const a2 = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
@@ -244,7 +245,7 @@ try {
   console.log("16. Users by hierarchy");
   await admin.goto("/users");
   const heads = await admin.evaluate("[...document.querySelectorAll('main h2[id^=level-]')].map(h => h.innerText.replace(/\\s+/g,' ').trim())");
-  ok(JSON.stringify(heads) === JSON.stringify(["الإدارة 2", "المدراء 4", "الموظفون 8"]), "levels: الإدارة 2 / المدراء 4 / الموظفون 8 (7 + e2e.test1)", heads.join("|"));
+  ok(JSON.stringify(heads) === JSON.stringify(["الإدارة 2", "المدراء 6", "الموظفون 16"]), "levels: الإدارة 2 / المدراء 6 / الموظفون 16 (15 + e2e.test1)", heads.join("|"));
   await admin.click("شجرة", "[role=radio]");
   await sleep(300);
   ok((await admin.url()).includes("view=tree"), "tree view in the URL");

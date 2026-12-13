@@ -3,9 +3,9 @@
 > Resume rule: when told "continue from PROGRESS.md", read this file, then `BUILD_PLAN.md` (checked items + "قرارات أثناء البناء"), then continue with **Next**.
 
 ## Status
-- **Current phase:** Phase 1.5 done (menu placement, dashboard, users by hierarchy). **Waiting for the user to test it** and say "continue".
-- **Next:** Phase 2 (structure and materials: projects, buildings, floors, apartment types, apartments, items, Excel template + import), then Phase 3, then stop at **checkpoint 3**.
-- **Checkpoints:** stop after Phase 0 (done), Phase 1 (done), Phase 1.5 (now, requested by the user) and Phase 3.
+- **Current phase:** Phase 2 done (structure, items, units, opening custody balances). **Waiting for the user to test it** and say "continue".
+- **Next:** Phase 3 (warehouse receive/issue, driver handover, tasks, custody actions on top of the opening balances), then stop at **checkpoint 3**.
+- **Checkpoints:** stop after Phase 0, 1, 1.5, 2 (done, all requested) and Phase 3.
 - **Rule for every later phase:** fill that phase's dashboard card with real numbers + Realtime (BUILD_PLAN Phase 1.5, decisions 53–54).
 
 ## Done
@@ -35,6 +35,14 @@
 - Dashboard `/dashboard`: card registry `src/lib/dashboard/cards.ts`, loaders `src/lib/data/dashboard.ts` (only النشاط والحسابات is real now), live updates `src/components/dashboard/live-refresh.tsx`.
 - Users: levels view (الإدارة / المدراء / الموظفون) + tree view (`?view=tree`, `src/lib/users-tree.ts`).
 
+### Phase 2 (structure, items, units, opening custody balances)
+- Migrations `0005_structure_items.sql` (roles مدير مشروع / مراقب مشروع / حارس, projects → apartments, warehouses, vehicles, external parties, units with aliases, items with item_class, unit_conversions, tools, `company` setting), `0006_custody_ledger.sql` (holders = who + project, transfers, transfer_lines numeric(14,3), opening_imports, `v_stock`, `can_see_holder`, `import_opening`, `reverse_opening`), `0007`/`0008` (name normalization fixes). Applied.
+- Pages: `/projects` + `/projects/[id]` (الهيكل / الفريق / المقاولون / العهدة), `/projects/apartments` (+ نماذج الشقق), `/items` (bulk type change, template, Excel import/export, الوحدات tab, "أين توجد"), `/tools`, `/custody` (read-only), `/opening` (admin), settings tabs عام / المستودعات والمركبات / الجهات الخارجية, "المشاريع المرتبطة" + العهدة tab in the user profile.
+- Import library `src/lib/import/*` (layout parser, units, validation). PDF "إستلام عهدة" at `/api/pdf/custody?holder|project|import` (`src/lib/pdf/custody-receipt.tsx`, IBM Plex Sans Arabic TTF in `src/assets/fonts`).
+- Dashboard cards filled: المشاريع والشقق، المواد والأرصدة، العدة.
+- Libraries added: SheetJS (official CDN tarball), `@react-pdf/renderer`.
+- Tests: `rls:check` (+20 Phase 2 checks), `scripts/e2e-phase2.mjs` (imports the real file through the page, reverse, re-import, PDF, access), `scripts/check-custody-file.mjs` (parser counts on the file). The e2e helper now waits for React hydration before typing.
+
 ## Commands
 | What | Command |
 | --- | --- |
@@ -44,6 +52,9 @@
 | Demo data | `npm run seed` (also resets demo accounts to their demo state) |
 | DB permission checks | `npm run rls:check` |
 | Browser e2e | `BASE_URL=http://localhost:3000 node scripts/e2e-phase1.mjs` (then `npm run seed`) |
+| Browser e2e Phase 2 | `BASE_URL=http://localhost:3000 node scripts/e2e-phase2.mjs` (needs `data/custody_sample.xlsx`; resets the ledger at start and end) |
+| Parser check on the file | `node scripts/check-custody-file.mjs` |
+| Empty the demo custody ledger (dev only) | `node scripts/reset-custody.mjs --yes` |
 | Screenshots (dev helper) | `node scripts/shot.mjs <outDir> 360 780 light /tasks …` (Git Bash: prefix `MSYS_NO_PATHCONV=1`) |
 
 ## Demo accounts
@@ -64,11 +75,22 @@ All passwords: **`Demo-2026!`** (demo only; removed in Phase 12).
 | tech | عمر | موظف صيانة | mgr.maint |
 | engineer | هاني | مهندس/مشرف | mgr.projects |
 | special | نور | موظف بمهام خاصة | mgr.projects |
+| pm1 | وائل (مدير مشروع) | مدير مشروع (بركة 23, 25) | mgr.projects |
+| pm2 | زياد (مدير مشروع) | مدير مشروع (بركة 24, 26) | mgr.projects |
+| eng2 | طارق | مهندس/مشرف (23, 25) | pm1 |
+| eng3 | مازن | مهندس/مشرف (26) | pm2 |
+| sup1 / sup2 | فادي / جميل (مراقب) | مراقب مشروع (23, 25 / 24, 26) | pm1 / pm2 |
+| guard1–guard4 | صالح، عادل، منير، حسن | حارس (23، 24، 25، 26) | pm1 / pm2 |
+
+`engineer` is a member of بركة 24. All names are invented. The custody ledger starts **empty**: the file's items and balances come in through الرصيد الافتتاحي (that is the test).
 
 Overrides for testing: `special` has the extra screen الأرصدة; `keeper` has تصدير in المستودع.
 
 ## Open issues / notes
-- `data/custody_sample.xlsx` is untracked and not created by Claude; left as is (likely a sample for Phase 2 import).
-- Project/building/apartments/items demo data comes in Phase 2 (tables do not exist yet).
+- `data/` is git-ignored. `data/custody_sample.xlsx` holds real names: never commit it, never copy names into code.
+- The company header on PDFs is empty until the admin fills الإعدادات → عام.
+- Item codes come from a sequence, so after test resets they start above ITM-00001 (cosmetic).
+- The file has 7 cells with quantity 0 and a unit; 6 are flagged (the 7th has unit "-", treated as blank).
+- `next start` logs "Date.now() while prerendering" warnings from the Supabase client in the session loader; pages work. To clean up in a later phase.
 - Bell is hidden until notifications exist (Phase 8).
 - Later needs from the user: Cloudflare Turnstile keys `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (Phase 11), company logo + subdomain (Phase 12), Vercel account (Phase 12), Supabase Pro for daily backups (Phase 12), optional `AI_API_KEY` (Phase 10).

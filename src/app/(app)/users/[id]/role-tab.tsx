@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { DepartmentRow, RoleRow } from "@/lib/data/admin";
 import { useAction } from "@/lib/use-action";
+import { setUserProjectsAction } from "../../projects/actions";
 import { updateRoleLineAction } from "../actions";
 import type { ListUser } from "../users-list";
 import type { TeamMember } from "./user-profile";
@@ -19,13 +20,19 @@ export function RoleTab({
   departments,
   managers,
   team,
+  projects,
+  userProjectIds,
 }: {
   user: ListUser;
   roles: RoleRow[];
   departments: DepartmentRow[];
   managers: PickUser[];
   team: TeamMember[];
+  projects: { id: string; name: string }[];
+  userProjectIds: string[];
 }) {
+  const [linked, setLinked] = useState<Set<string>>(new Set(userProjectIds));
+  const [projPending, runProj] = useAction();
   const [roleId, setRoleId] = useState(user.roleId);
   const [managerId, setManagerId] = useState<string | null>(user.managerId);
   const [departmentId, setDepartmentId] = useState(user.departmentId ?? "none");
@@ -89,16 +96,57 @@ export function RoleTab({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label className="text-base text-muted-foreground">المشاريع المرتبطة</Label>
-              <div className="flex h-12 items-center rounded-md border border-dashed px-3 text-muted-foreground md:h-10">
-                يُفعَّل في المرحلة 2 (بعد إضافة المشاريع)
-              </div>
-            </div>
             <Button type="submit" disabled={pending} className="max-md:w-full">
               حفظ
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>المشاريع المرتبطة</CardTitle>
+          <p className="text-muted-foreground">يرى عهدة هذه المشاريع حسب صلاحياته، ويُربط بأعمدتها تلقائياً عند استيراد الرصيد الافتتاحي.</p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {projects.length === 0 ? (
+            <p className="text-muted-foreground">لا توجد مشاريع بعد. أضفها من صفحة المشاريع.</p>
+          ) : (
+            <div role="group" aria-label="المشاريع المرتبطة" className="flex flex-wrap gap-2">
+              {projects.map((p) => {
+                const on = linked.has(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      setLinked((s) => {
+                        const n = new Set(s);
+                        if (on) n.delete(p.id);
+                        else n.add(p.id);
+                        return n;
+                      })
+                    }
+                    className={
+                      "h-11 rounded-full border px-4 font-medium " +
+                      (on ? "border-primary bg-primary-soft text-primary" : "hover:bg-muted")
+                    }
+                  >
+                    {on ? "✓ " : ""}
+                    {p.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <Button
+            disabled={projPending || projects.length === 0}
+            className="max-md:w-full"
+            onClick={() => runProj(() => setUserProjectsAction(user.id, [...linked]), "تم حفظ المشاريع المرتبطة ✓")}
+          >
+            {projPending ? "جارٍ الحفظ…" : "حفظ المشاريع"}
+          </Button>
         </CardContent>
       </Card>
 

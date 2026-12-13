@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   FileClock,
+  FileSpreadsheet,
   FormInput,
   Gauge,
   Hammer,
@@ -80,7 +81,7 @@ export const SCREENS = [
   { key: "warehouse.returns", group: "warehouse", label: "استلام فائض", href: "/warehouse/returns", icon: Undo2, phase: 3 },
   { key: "warehouse.stock", group: "warehouse", label: "الأرصدة", href: "/warehouse/stock", icon: Boxes, phase: 3 },
 
-  { key: "custody.mine", group: "custody", label: "عهدتي", href: "/custody", icon: Package, phase: 3, mobile: true },
+  { key: "custody.mine", group: "custody", label: "عهدتي", href: "/custody", icon: Package, phase: 2, mobile: true },
   { key: "custody.apartments", group: "custody", label: "عهدة الشقق", href: "/custody/apartments", icon: Home, phase: 3 },
   { key: "custody.move", group: "custody", label: "نقل العهدة", href: "/custody/move", icon: ArrowLeftRight, phase: 3 },
 
@@ -112,6 +113,7 @@ export const SCREENS = [
   { key: "admin.users", group: "admin", label: "المستخدمون", href: "/users", icon: Users, phase: 1, adminOnly: true },
   { key: "admin.roles", group: "admin", label: "الأدوار", href: "/roles", icon: ShieldCheck, phase: 1, adminOnly: true },
   { key: "admin.settings", group: "admin", label: "الإعدادات", href: "/settings", icon: Settings, phase: 1, adminOnly: true },
+  { key: "admin.opening", group: "admin", label: "الرصيد الافتتاحي", href: "/opening", icon: FileSpreadsheet, phase: 2, adminOnly: true },
   { key: "admin.audit", group: "admin", label: "سجل التعديلات", href: "/audit", icon: FileClock, phase: 1, adminOnly: true },
   { key: "admin.history", group: "admin", label: "السجل (History)", href: "/history", icon: History, phase: 8 },
 ] as const satisfies readonly Screen[];

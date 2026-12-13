@@ -20,3 +20,6 @@ supabase/.branches/
 .DS_Store
 npm-debug.log*
 *.pem
+
+# real company files (test templates only, never commit)
+data/

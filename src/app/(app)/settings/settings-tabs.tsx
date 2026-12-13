@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { DepartmentRow, RoleRow } from "@/lib/data/admin";
+import type { PartyRow, VehicleRow, WarehouseRow } from "@/lib/data/projects";
 import {
   AI_PROVIDERS,
   APPROVAL_OPS,
@@ -29,8 +30,10 @@ import {
   renameDepartmentAction,
   saveSettingAction,
 } from "./actions";
+import { CompanyTab, PartiesTab, WarehousesTab } from "./structure-tabs";
 
 const TABS: [string, string][] = [
+  ["company", "عام"],
   ["sla", "المدد"],
   ["approvals", "الاعتماد"],
   ["notifications", "الإشعارات"],
@@ -39,6 +42,8 @@ const TABS: [string, string][] = [
   ["evaluation", "التقييم"],
   ["maintenance", "الصيانة والبوابة"],
   ["departments", "الأقسام"],
+  ["warehouses", "المستودعات والمركبات"],
+  ["parties", "الجهات الخارجية"],
 ];
 
 type Dept = DepartmentRow & { used: boolean };
@@ -49,14 +54,22 @@ export function SettingsTabs({
   roles,
   departments,
   aiKeySet,
+  structure,
 }: {
   initialTab: string;
   settings: AllSettings;
   roles: RoleRow[];
   departments: Dept[];
   aiKeySet: boolean;
+  structure: {
+    warehouses: WarehouseRow[];
+    vehicles: VehicleRow[];
+    parties: PartyRow[];
+    projects: { id: string; name: string }[];
+    people: { id: string; name: string; roleKey: string }[];
+  };
 }) {
-  const [tab, setTab] = useState(TABS.some(([k]) => k === initialTab) ? initialTab : "sla");
+  const [tab, setTab] = useState(TABS.some(([k]) => k === initialTab) ? initialTab : "company");
   function changeTab(t: string) {
     setTab(t);
     const url = new URL(window.location.href);
@@ -74,6 +87,15 @@ export function SettingsTabs({
           ))}
         </TabsList>
       </div>
+      <TabsContent value="company">
+        <CompanyTab initial={settings.company} />
+      </TabsContent>
+      <TabsContent value="warehouses">
+        <WarehousesTab warehouses={structure.warehouses} vehicles={structure.vehicles} people={structure.people} />
+      </TabsContent>
+      <TabsContent value="parties">
+        <PartiesTab parties={structure.parties} projects={structure.projects} />
+      </TabsContent>
       <TabsContent value="sla">
         <SlaTab initial={settings.sla} />
       </TabsContent>

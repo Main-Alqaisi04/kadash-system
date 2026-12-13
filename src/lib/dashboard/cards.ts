@@ -87,9 +87,9 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
     icon: HandPlatter,
     sections: ["warehouse", "projects"],
     screen: "projects.tools",
-    phase: 3,
+    phase: 2,
     metrics: [{ label: "مسلَّمة", tone: "info" }, { label: "في المستودع", tone: "success" }, { label: "تالفة/مفقودة", tone: "danger" }],
-    tables: [],
+    tables: ["transfers", "items"],
   },
   {
     key: "reports",
@@ -108,8 +108,8 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
     sections: ["projects"],
     screen: "projects.list",
     phase: 2,
-    metrics: [{ label: "مشاريع نشطة", tone: "info" }, { label: "شقق" }, { label: "شقق بتجاوز", tone: "danger" }],
-    tables: [],
+    metrics: [{ label: "مشاريع نشطة", tone: "info" }, { label: "مباني" }, { label: "شقق" }, { label: "شقق بتجاوز", tone: "danger" }],
+    tables: ["projects", "apartments"],
   },
   {
     key: "items",
@@ -118,8 +118,8 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
     sections: ["projects", "warehouse"],
     screen: "projects.items",
     phase: 2,
-    metrics: [{ label: "عدد المواد" }, { label: "تحت الحد", tone: "warning" }, { label: "طلبات بانتظار الاعتماد", tone: "warning" }],
-    tables: [],
+    metrics: [{ label: "عدد المواد" }, { label: "مستهلكة", tone: "info" }, { label: "أصول" }, { label: "عدة" }],
+    tables: ["items", "transfers"],
   },
   {
     key: "maintenance",

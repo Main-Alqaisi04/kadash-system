@@ -12,7 +12,11 @@ import {
   listUsers,
   statusOf,
 } from "@/lib/data/admin";
+import { Suspense } from "react";
 import { describe } from "@/lib/audit-format";
+import { CardListSkeleton } from "@/components/common/states";
+import { CustodyByProject } from "@/components/custody/custody-by-project";
+import { listProjects, userProjectLinks } from "@/lib/data/projects";
 import { UserProfile } from "./user-profile";
 
 export const metadata: Metadata = { title: "ملف المستخدم" };
@@ -36,6 +40,7 @@ export default async function UserProfilePage({ params, searchParams }: PageProp
     getAudit({ target: id, limit: 50 }),
     getNames(users),
   ]);
+  const [projects, links] = await Promise.all([listProjects(), userProjectLinks()]);
 
   const tab = typeof sp.tab === "string" && (TABS as readonly string[]).includes(sp.tab) ? sp.tab : "account";
   const others = users.filter((u) => u.id !== id);
@@ -56,6 +61,13 @@ export default async function UserProfilePage({ params, searchParams }: PageProp
         .filter((u) => u.isActive && !teamIds.includes(u.id))
         .map((u) => ({ id: u.id, fullName: u.fullName, username: u.username, roleName: u.roleName }))}
       allUsers={others.map((u) => ({ id: u.id, fullName: u.fullName, username: u.username, roleName: u.roleName }))}
+      projects={projects.map((p) => ({ id: p.id, name: p.name }))}
+      userProjectIds={links.filter((l) => l.user_id === id).map((l) => l.project_id)}
+      custody={
+        <Suspense fallback={<CardListSkeleton count={2} />}>
+          <CustodyByProject userId={id} self={false} />
+        </Suspense>
+      }
       activity={activity.map((a) => ({ id: a.id, at: a.created_at, text: describe(a, names), actor: a.actor_id ? names.users[a.actor_id] ?? "مستخدم" : "النظام" }))}
     />
   );

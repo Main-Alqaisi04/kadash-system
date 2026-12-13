@@ -42,7 +42,11 @@ export const CYCLES = [
 export type EvaluationSetting = { default_cycle: (typeof CYCLES)[number]["key"] };
 export type MaintenanceSetting = { problem_types: string[]; portal_daily_limit: number };
 
+/** Printed on documents (PDF headers). Typed by the admin, never hardcoded (decision 64). */
+export type CompanySetting = { name_ar: string; name_en: string };
+
 export type AllSettings = {
+  company: CompanySetting;
   sla: SlaSetting;
   approvals: ApprovalsSetting;
   notifications: NotificationsSetting;
@@ -67,6 +71,10 @@ export function validateSetting(key: SettingKey, v: unknown): string | null {
   const o = v as Record<string, unknown>;
   if (!o || typeof o !== "object") return "قيمة غير صالحة";
   switch (key) {
+    case "company":
+      if (typeof o.name_ar !== "string" || typeof o.name_en !== "string") return "قيمة غير صالحة";
+      if (o.name_ar.length > 120 || o.name_en.length > 120) return "الاسم طويل جداً";
+      return null;
     case "sla":
       for (const op of SLA_OPS) {
         const r = o[op.key] as { warn: unknown; late: unknown } | undefined;
