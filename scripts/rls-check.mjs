@@ -74,6 +74,24 @@ console.log("Employee (driver)");
   ok(lines.data?.length === 1, "reads only his own reporting line");
 }
 
+console.log("Screen placement (Phase 1.5)");
+{
+  const a = await as("admin");
+  const me = (await a.rpc("get_me")).data;
+  ok(me?.role_placement?.["admin.users"] === "main" && me?.role_placement?.["warehouse.receive"] === "more",
+    "get_me returns the admin role placement (users=main, receive=more)");
+  const m = (await (await as("mgr.warehouse")).rpc("get_me")).data;
+  ok(m?.role_placement?.["warehouse.receive"] === "main" && m?.role_placement?.["projects.tools"] === "more",
+    "mgr_warehouse: receive in menu, tools in المزيد");
+  const d = await as("driver");
+  const w1 = await d.from("role_screens").update({ placement: "more" }).neq("screen_key", "").select();
+  ok((w1.data ?? []).length === 0, "employee cannot change role placement");
+  const w2 = await d.from("user_screens").insert({ user_id: ids.driver, screen_key: "tasks.mine", placement: "more" });
+  ok(!!w2.error, "employee cannot write his own screen overrides");
+  const bad = await a.from("role_screens").update({ placement: "side" }).eq("screen_key", "admin.users").select();
+  ok(!!bad.error, "placement only accepts main / more");
+}
+
 console.log("Employee with override (keeper)");
 {
   const c = await as("keeper");

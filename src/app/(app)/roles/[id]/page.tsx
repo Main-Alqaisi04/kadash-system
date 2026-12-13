@@ -17,7 +17,11 @@ export default async function RolePage({ params }: PageProps<"/roles/[id]">) {
     <RoleEditor
       key={id}
       role={role}
-      screens={Object.entries(defaults.screens).filter(([, v]) => v).map(([k]) => k)}
+      screens={Object.fromEntries(
+        Object.entries(defaults.screens)
+          .filter(([, v]) => v)
+          .map(([k]) => [k, defaults.placement[k] ?? "main"]),
+      )}
       perms={defaults.perms}
       memberCount={users.filter((u) => u.roleId === id).length}
     />

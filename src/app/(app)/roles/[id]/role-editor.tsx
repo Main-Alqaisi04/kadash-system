@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { RoleRow } from "@/lib/data/admin";
-import { KIND_LABEL, type Kind } from "@/lib/permissions";
+import { KIND_LABEL, type Kind, type Placement } from "@/lib/permissions";
 import { useAction } from "@/lib/use-action";
 import { deleteRoleAction, saveRoleAction } from "../actions";
 
@@ -24,13 +24,13 @@ export function RoleEditor({
   memberCount,
 }: {
   role: RoleRow;
-  screens: string[];
+  screens: Record<string, Placement>;
   perms: string[];
   memberCount: number;
 }) {
   const [name, setName] = useState(role.name_ar);
   const [kind, setKind] = useState<Kind>(role.kind);
-  const [screenSet, setScreenSet] = useState(() => new Set(screens));
+  const [screenMap, setScreenMap] = useState<Record<string, Placement>>(() => screens);
   const [permSet, setPermSet] = useState(() => new Set(perms));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, run] = useAction();
@@ -87,7 +87,7 @@ export function RoleEditor({
           </TabsTrigger>
         </TabsList>
         <TabsContent value="screens">
-          <RoleScreenToggles kind={kind} value={screenSet} onChange={setScreenSet} />
+          <RoleScreenToggles kind={kind} value={screenMap} onChange={setScreenMap} />
         </TabsContent>
         <TabsContent value="perms">
           {kind === "admin" ? (
@@ -108,7 +108,7 @@ export function RoleEditor({
           className="max-md:w-full"
           onClick={() =>
             run(
-              () => saveRoleAction(role.id, { name, kind, screens: [...screenSet], perms: [...permSet] }),
+              () => saveRoleAction(role.id, { name, kind, screens: screenMap, perms: [...permSet] }),
               `تم حفظ دور ${name.trim()} ✓`,
             )
           }

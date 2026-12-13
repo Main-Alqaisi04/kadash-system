@@ -71,7 +71,7 @@ export function BulkEditSheet({
   function build(): BulkInput | string {
     const input: BulkInput = { userIds };
     if (part === "screens") {
-      const s = Object.fromEntries(Object.entries(screens).filter(([, v]) => v !== "none")) as Record<string, "show" | "hide">;
+      const s = Object.fromEntries(Object.entries(screens).filter(([, v]) => v !== "none")) as Record<string, "main" | "more" | "hide">;
       if (!Object.keys(s).length) return "اختر إظهار أو إخفاء لواجهة واحدة على الأقل";
       input.screens = s;
     } else if (part === "perms") {

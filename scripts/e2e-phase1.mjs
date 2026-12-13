@@ -63,7 +63,15 @@ try {
   await admin.login("admin");
   ok((await admin.url()) === "/dashboard", "admin lands on اللوحة", await admin.url());
   const am = await menu(admin);
-  ok(am.includes("المستخدمون") && am.includes("الأدوار") && am.includes("سجل التعديلات") && am.length >= 30, `admin sees the full menu (${am.length})`);
+  ok(
+    JSON.stringify(am) === JSON.stringify(["تقييمات الشقق", "تقييمات الصيانة", "طلبات صيانة الزبائن", "رابط البوابة", "اللوحة", "المستخدمون", "الأدوار", "الإعدادات", "سجل التعديلات", "السجل (History)"]),
+    "admin main menu = الزبائن + management screens",
+    am.join("،"),
+  );
+  await admin.click("المزيد", "nav[aria-label='القائمة الرئيسية'] button");
+  const tiles = await admin.evaluate("[...document.querySelectorAll('nav[aria-label=\"المزيد\"] a')].map(a => a.innerText.trim())");
+  ok(tiles.length === 25 && tiles.includes("استلام بضاعة") && tiles.includes("مهامي"), `المزيد panel has the 25 operational screens (${tiles.length})`);
+  await admin.press("Escape");
   await admin.goto("/users");
   ok((await admin.text()).includes("مدير النظام") && (await admin.text()).includes("محمود"), "users list loads");
   await admin.fill("بحث", "أحمد");
@@ -201,11 +209,60 @@ try {
   ok(await admin.waitForText("تم التراجع عن التعديل ✓"), "revert toast");
   ok((await service.from("settings").select("value").eq("key", "incidents").single()).data.value.photo_required === true, "value restored");
 
-  console.log("14. Manager scope");
+  console.log("14. Placement override (keeper: المواد? no — مهامي to المزيد)");
+  const keeperId = await idOf("keeper");
+  await admin.goto(`/users/${keeperId}?tab=screens`);
+  await admin.clickExpr("[...document.querySelectorAll('[role=radiogroup][aria-label=\"مكان ظهور مهامي\"] button')].find(b => b.innerText === 'المزيد')");
+  await admin.click("حفظ", "button");
+  ok(await admin.waitForText("تم حفظ الواجهات ✓"), "placement saved");
+  const kp = (await service.from("user_screens").select("placement").eq("user_id", keeperId).eq("screen_key", "tasks.mine").maybeSingle()).data;
+  ok(kp?.placement === "more", "DB has the override (placement=more)", JSON.stringify(kp));
+  await other.logout();
+  await other.login("keeper");
+  ok(!(await menu(other)).includes("مهامي"), "keeper's main menu no longer has مهامي");
+  await admin.goto(`/users/${keeperId}?tab=screens`);
+  await admin.click("إرجاع كل شيء لإعدادات الدور", "button");
+  await admin.waitForText("تم إرجاع الواجهات لإعدادات الدور ✓");
+
+  console.log("15. Dashboard");
+  await admin.goto("/dashboard");
+  const cards = await admin.evaluate("document.querySelectorAll('main section[aria-labelledby^=card-]').length");
+  const soon = await admin.evaluate("[...document.querySelectorAll('main section[aria-labelledby^=card-]')].filter(s => s.innerText.includes('قريباً')).length");
+  ok(cards === 11 && soon === 10, `11 cards, 10 coming soon (${cards}/${soon})`);
+  ok(await admin.waitForText("مباشر", 15000), "Realtime connected");
+  // a change by a real user (system changes are hidden from the activity card)
+  const a2 = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  await a2.auth.signInWithPassword({ email: "admin2@ops.internal", password: "Demo-2026!" });
+  const probe = `قسم مباشر ${Date.now() % 100000}`;
+  await sleep(1500);
+  await a2.from("departments").insert({ name: probe });
+  ok(await admin.waitForText(`إنشاء القسم ${probe}`, 15000), "a change appears on the dashboard without reload");
+  await a2.from("departments").delete().eq("name", probe);
+
+  console.log("16. Users by hierarchy");
+  await admin.goto("/users");
+  const heads = await admin.evaluate("[...document.querySelectorAll('main h2[id^=level-]')].map(h => h.innerText.replace(/\\s+/g,' ').trim())");
+  ok(JSON.stringify(heads) === JSON.stringify(["الإدارة 2", "المدراء 4", "الموظفون 8"]), "levels: الإدارة 2 / المدراء 4 / الموظفون 8 (7 + e2e.test1)", heads.join("|"));
+  await admin.click("شجرة", "[role=radio]");
+  await sleep(300);
+  ok((await admin.url()).includes("view=tree"), "tree view in the URL");
+  const path = await admin.evaluate("(() => { const a = [...document.querySelectorAll('main li')].find(l => l.querySelector(':scope > div a')?.innerText.startsWith('يوسف')); const out=[]; let el=a; while(el){ const n=el.querySelector(':scope > div a span'); if(n) out.unshift(n.innerText); el=el.parentElement?.closest('li'); } return out; })()");
+  ok(JSON.stringify(path) === JSON.stringify(["مدير النظام", "خالد (مستودعات)", "يوسف"]), "keeper sits under خالد under مدير النظام", path.join(" > "));
+  await admin.fill("بحث", "عمر");
+  await sleep(400);
+  const vis = await admin.evaluate("[...document.querySelectorAll('main li > div a span:first-child')].map(s => s.innerText)");
+  ok(JSON.stringify(vis) === JSON.stringify(["مدير النظام", "سامر (صيانة)", "عمر"]), "search shows the chain to عمر", vis.join(" > "));
+
+  console.log("17. Manager scope");
   await other.logout();
   await other.login("mgr.warehouse");
   const mm = await menu(other);
-  ok(mm.includes("استلام بضاعة") && !mm.includes("المستخدمون") && !mm.includes("الإعدادات"), "manager menu: his screens, no admin pages", mm.join("،"));
+  ok(mm.includes("استلام بضاعة") && !mm.includes("المستخدمون") && !mm.includes("الإعدادات") && !mm.includes("العدة"), "manager menu: his screens, العدة in المزيد", mm.join("،"));
+  await other.goto("/dashboard");
+  const mc = await other.evaluate("[...document.querySelectorAll('main section[aria-labelledby^=card-] h2')].map(h => h.innerText)");
+  ok(!mc.includes("النشاط والحسابات") && mc.includes("المستودع") && !mc.includes("الصيانة"), "manager dashboard: his sections only", mc.join("،"));
 } catch (e) {
   failed++;
   console.log("  ✗ crashed:", e.message);

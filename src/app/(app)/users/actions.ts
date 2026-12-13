@@ -4,7 +4,7 @@ import { adminAction, check, ActionError, type ActionResult } from "@/lib/action
 import { usernameToEmail } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SCREEN_KEYS } from "@/lib/nav";
-import { PERMISSION_KEYS } from "@/lib/permissions";
+import { type Placement, PERMISSION_KEYS } from "@/lib/permissions";
 import { passwordProblem, usernameProblem } from "@/lib/password";
 
 type Supa = Parameters<Parameters<typeof adminAction>[0]>[0]["supabase"];
@@ -200,15 +200,18 @@ export async function updateRoleLineAction(
 // ---------------------------------------------------------------------------
 // Screens, permissions, selection lists (diff-based: only real changes reach the audit log)
 // ---------------------------------------------------------------------------
-export type ScreenOverride = { key: string; visible: boolean | null; sort: number | null };
+export type ScreenOverride = { key: string; visible: boolean | null; sort: number | null; placement?: Placement | null };
 
 async function writeUserScreens(supabase: Supa, userId: string, rows: ScreenOverride[]) {
   const valid = new Set<string>(SCREEN_KEYS);
   const desired = new Map(
-    rows.filter((r) => valid.has(r.key) && (r.visible !== null || r.sort !== null)).map((r) => [r.key, r]),
+    rows
+      .map((r) => ({ ...r, placement: r.placement === "main" || r.placement === "more" ? r.placement : null }))
+      .filter((r) => valid.has(r.key) && (r.visible !== null || r.sort !== null || r.placement !== null))
+      .map((r) => [r.key, r]),
   );
   const { data: existing } = check(
-    await supabase.from("user_screens").select("id, screen_key, visible, sort_order").eq("user_id", userId),
+    await supabase.from("user_screens").select("id, screen_key, visible, sort_order, placement").eq("user_id", userId),
   );
   const toDelete = (existing ?? []).filter((e) => !desired.has(e.screen_key)).map((e) => e.id);
   if (toDelete.length) check(await supabase.from("user_screens").delete().in("id", toDelete));
@@ -216,9 +219,9 @@ async function writeUserScreens(supabase: Supa, userId: string, rows: ScreenOver
   const upserts = [...desired.values()]
     .filter((r) => {
       const e = byKey.get(r.key);
-      return !e || e.visible !== r.visible || e.sort_order !== r.sort;
+      return !e || e.visible !== r.visible || e.sort_order !== r.sort || e.placement !== r.placement;
     })
-    .map((r) => ({ user_id: userId, screen_key: r.key, visible: r.visible, sort_order: r.sort }));
+    .map((r) => ({ user_id: userId, screen_key: r.key, visible: r.visible, sort_order: r.sort, placement: r.placement }));
   if (upserts.length) check(await supabase.from("user_screens").upsert(upserts, { onConflict: "user_id,screen_key" }));
 }
 
@@ -274,7 +277,8 @@ export async function saveRecipientsAction(
 // ---------------------------------------------------------------------------
 export type BulkInput = {
   userIds: string[];
-  screens?: Record<string, "show" | "hide">;
+  /** main / more = show it there; hide = hide it */
+  screens?: Record<string, "main" | "more" | "hide">;
   perms?: Record<string, "grant" | "revoke">;
   roleId?: string;
   managerId?: string | "none";
@@ -290,14 +294,22 @@ export async function bulkApplyAction(input: BulkInput): Promise<ActionResult<nu
     for (const userId of ids) {
       if (input.screens && Object.keys(input.screens).length) {
         const { data: existing } = check(
-          await supabase.from("user_screens").select("screen_key, visible, sort_order").eq("user_id", userId),
+          await supabase.from("user_screens").select("screen_key, visible, sort_order, placement").eq("user_id", userId),
         );
         const rows = new Map<string, ScreenOverride>(
-          (existing ?? []).map((e) => [e.screen_key, { key: e.screen_key, visible: e.visible, sort: e.sort_order }]),
+          (existing ?? []).map((e) => [
+            e.screen_key,
+            { key: e.screen_key, visible: e.visible, sort: e.sort_order, placement: e.placement as Placement | null },
+          ]),
         );
         for (const [key, op] of Object.entries(input.screens)) {
           const prev = rows.get(key);
-          rows.set(key, { key, visible: op === "show", sort: prev?.sort ?? null });
+          rows.set(
+            key,
+            op === "hide"
+              ? { key, visible: false, sort: prev?.sort ?? null, placement: prev?.placement ?? null }
+              : { key, visible: true, sort: prev?.sort ?? null, placement: op },
+          );
         }
         await writeUserScreens(supabase, userId, [...rows.values()]);
       }
@@ -358,7 +370,7 @@ export async function copySettingsAction(
   return adminAction(async ({ supabase }) => {
     const [src, screens, perms, recips, line] = await Promise.all([
       supabase.from("users").select("role_id").eq("id", sourceId).single(),
-      supabase.from("user_screens").select("screen_key, visible, sort_order").eq("user_id", sourceId),
+      supabase.from("user_screens").select("screen_key, visible, sort_order, placement").eq("user_id", sourceId),
       supabase.from("user_permission_overrides").select("permission_key, granted").eq("user_id", sourceId),
       supabase.from("allowed_recipients").select("recipient_id, context").eq("user_id", sourceId),
       supabase.from("reporting_lines").select("manager_id").eq("user_id", sourceId).maybeSingle(),
@@ -375,7 +387,12 @@ export async function copySettingsAction(
         await writeUserScreens(
           supabase,
           userId,
-          (screens.data ?? []).map((s) => ({ key: s.screen_key, visible: s.visible, sort: s.sort_order })),
+          (screens.data ?? []).map((s) => ({
+            key: s.screen_key,
+            visible: s.visible,
+            sort: s.sort_order,
+            placement: s.placement as Placement | null,
+          })),
         );
       if (parts.perms)
         await writeUserPerms(

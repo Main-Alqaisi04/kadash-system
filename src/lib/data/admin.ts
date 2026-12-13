@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { Kind, UserScreenRow } from "@/lib/permissions";
+import type { Placement, Kind, UserScreenRow } from "@/lib/permissions";
 
 /** Read helpers for the admin pages. They run as the signed-in user, so RLS applies. */
 
@@ -104,18 +104,24 @@ export async function listUsers(): Promise<UserRow[]> {
   });
 }
 
-export type RoleDefaults = { screens: Record<string, boolean>; perms: string[] };
+export type RoleDefaults = {
+  screens: Record<string, boolean>;
+  /** where each visible screen appears (decision 49) */
+  placement: Record<string, Placement>;
+  perms: string[];
+};
 
 export async function getRoleDefaults(roleId: string): Promise<RoleDefaults> {
   const supabase = await createClient();
   const [screens, perms] = await Promise.all([
-    supabase.from("role_screens").select("screen_key, visible").eq("role_id", roleId),
+    supabase.from("role_screens").select("screen_key, visible, placement").eq("role_id", roleId),
     supabase.from("role_permissions").select("permission_key").eq("role_id", roleId),
   ]);
   if (screens.error) throw screens.error;
   if (perms.error) throw perms.error;
   return {
     screens: Object.fromEntries((screens.data ?? []).map((r) => [r.screen_key, r.visible])),
+    placement: Object.fromEntries((screens.data ?? []).map((r) => [r.screen_key, r.placement as Placement])),
     perms: (perms.data ?? []).map((r) => r.permission_key as string),
   };
 }
@@ -124,14 +130,19 @@ export async function getRoleDefaults(roleId: string): Promise<RoleDefaults> {
 export async function getAllRoleDefaults(): Promise<Record<string, RoleDefaults>> {
   const supabase = await createClient();
   const [screens, perms] = await Promise.all([
-    supabase.from("role_screens").select("role_id, screen_key, visible"),
+    supabase.from("role_screens").select("role_id, screen_key, visible, placement"),
     supabase.from("role_permissions").select("role_id, permission_key"),
   ]);
   if (screens.error) throw screens.error;
   if (perms.error) throw perms.error;
   const out: Record<string, RoleDefaults> = {};
-  for (const r of screens.data ?? []) (out[r.role_id] ??= { screens: {}, perms: [] }).screens[r.screen_key] = r.visible;
-  for (const r of perms.data ?? []) (out[r.role_id] ??= { screens: {}, perms: [] }).perms.push(r.permission_key);
+  const blank = (): RoleDefaults => ({ screens: {}, placement: {}, perms: [] });
+  for (const r of screens.data ?? []) {
+    const d = (out[r.role_id] ??= blank());
+    d.screens[r.screen_key] = r.visible;
+    d.placement[r.screen_key] = r.placement as Placement;
+  }
+  for (const r of perms.data ?? []) (out[r.role_id] ??= blank()).perms.push(r.permission_key);
   return out;
 }
 
@@ -144,7 +155,7 @@ export type UserOverrides = {
 export async function getUserOverrides(userId: string): Promise<UserOverrides> {
   const supabase = await createClient();
   const [screens, perms, recipients] = await Promise.all([
-    supabase.from("user_screens").select("screen_key, visible, sort_order").eq("user_id", userId),
+    supabase.from("user_screens").select("screen_key, visible, sort_order, placement").eq("user_id", userId),
     supabase.from("user_permission_overrides").select("permission_key, granted").eq("user_id", userId),
     supabase.from("allowed_recipients").select("recipient_id, context").eq("user_id", userId),
   ]);
@@ -152,7 +163,12 @@ export async function getUserOverrides(userId: string): Promise<UserOverrides> {
   if (perms.error) throw perms.error;
   if (recipients.error) throw recipients.error;
   return {
-    screens: (screens.data ?? []).map((r) => ({ key: r.screen_key, visible: r.visible, sort: r.sort_order })),
+    screens: (screens.data ?? []).map((r) => ({
+      key: r.screen_key,
+      visible: r.visible,
+      sort: r.sort_order,
+      placement: r.placement as Placement | null,
+    })),
     perms: Object.fromEntries((perms.data ?? []).map((r) => [r.permission_key, r.granted])),
     recipients: {
       deliver: (recipients.data ?? []).filter((r) => r.context === "deliver").map((r) => r.recipient_id),

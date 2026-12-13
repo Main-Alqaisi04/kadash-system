@@ -31,10 +31,12 @@ export async function launch({ width = 1366, height = 900, scheme = "light", bas
   let id = 0;
   const pending = new Map();
   const events = [];
+  /** every CDP event since launch (for debugging) */
+  const log = [];
   ws.addEventListener("message", (e) => {
     const m = JSON.parse(e.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
-    else if (m.method) events.push(m);
+    else if (m.method) { events.push(m); if (log.length < 5000) log.push(m); }
   });
   const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 
@@ -52,6 +54,7 @@ export async function launch({ width = 1366, height = 900, scheme = "light", bas
 
   const page = {
     send,
+    log,
     evaluate,
     async goto(path) {
       events.length = 0;

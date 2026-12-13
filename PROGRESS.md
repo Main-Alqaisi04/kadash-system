@@ -3,9 +3,10 @@
 > Resume rule: when told "continue from PROGRESS.md", read this file, then `BUILD_PLAN.md` (checked items + "قرارات أثناء البناء"), then continue with **Next**.
 
 ## Status
-- **Current phase:** Phase 1 done. **Waiting at checkpoint 2** for the user to test and say "continue".
+- **Current phase:** Phase 1.5 done (menu placement, dashboard, users by hierarchy). **Waiting for the user to test it** and say "continue".
 - **Next:** Phase 2 (structure and materials: projects, buildings, floors, apartment types, apartments, items, Excel template + import), then Phase 3, then stop at **checkpoint 3**.
-- **Checkpoints:** stop after Phase 0 (done), Phase 1 (now) and Phase 3.
+- **Checkpoints:** stop after Phase 0 (done), Phase 1 (done), Phase 1.5 (now, requested by the user) and Phase 3.
+- **Rule for every later phase:** fill that phase's dashboard card with real numbers + Realtime (BUILD_PLAN Phase 1.5, decisions 53–54).
 
 ## Done
 ### Phase 0 (setup)
@@ -26,6 +27,13 @@
 - Pages: `/users` (list, search, filters, bulk edit), `/users/new`, `/users/[id]` (9 tabs + copy settings), `/roles` + `/roles/[id]`, `/settings` (8 tabs), `/audit` (diff + revert), `/account` (own password), `/no-access`; unbuilt screens show ComingSoon behind the screen guard.
 - Scripts: `npm run seed` (idempotent), `npm run rls:check` (34 DB checks), `node scripts/e2e-phase1.mjs` (browser click-through, needs a running server; set `BASE_URL`).
 - Fix: Radix components are wrapped in an RTL direction provider (switches/tabs were LTR).
+
+### Phase 1.5 (menu placement, dashboard, users by hierarchy)
+- Migration `0004_screen_placement.sql`: `placement` (main|more) on `role_screens` / `user_screens`, role defaults, `get_me` returns `role_placement`, `audit_log` added to Realtime. Applied.
+- Placement UI: "القائمة | المزيد" beside every screen switch (profile, roles, bulk edit 4-state, copy settings); group menu "نقل المجموعة إلى".
+- Shell: sidebar المزيد item + panel of tiles (`src/components/shell/more-panel.tsx`); mobile bottom bar 3 screens + المزيد + حسابي (`bottomBarFor` in `src/lib/nav.ts`).
+- Dashboard `/dashboard`: card registry `src/lib/dashboard/cards.ts`, loaders `src/lib/data/dashboard.ts` (only النشاط والحسابات is real now), live updates `src/components/dashboard/live-refresh.tsx`.
+- Users: levels view (الإدارة / المدراء / الموظفون) + tree view (`?view=tree`, `src/lib/users-tree.ts`).
 
 ## Commands
 | What | Command |

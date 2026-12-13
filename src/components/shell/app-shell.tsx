@@ -20,8 +20,10 @@ import { Sidebar } from "./sidebar";
 export type ShellUser = { name: string; roleLabel: string };
 
 type Props = {
-  /** the user's menu screen keys, in order (role defaults + user_screens overrides) */
-  allowedScreens: readonly string[];
+  /** the user's main-menu screen keys, in order (role defaults + user_screens overrides) */
+  mainScreens: readonly string[];
+  /** screens placed in المزيد, in order */
+  moreScreens?: readonly string[];
   user: ShellUser;
   showBell?: boolean;
   unreadCount?: number;
@@ -77,9 +79,9 @@ function UserMenu({ user }: { user: ShellUser }) {
   );
 }
 
-export function AppShell({ allowedScreens, user, showBell = true, unreadCount = 0, children }: Props) {
+export function AppShell({ mainScreens, moreScreens = [], user, showBell = true, unreadCount = 0, children }: Props) {
   const pathname = usePathname();
-  const items = navFor(allowedScreens);
+  const items = navFor(mainScreens, moreScreens);
   const title = titleForPath(pathname);
 
   return (

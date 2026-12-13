@@ -16,7 +16,8 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   return (
     <AppShell
-      allowedScreens={user.menu}
+      mainScreens={user.main}
+      moreScreens={user.more}
       user={{ name: user.fullName, roleLabel: user.roleName }}
       showBell={user.isAdmin || user.access.has("tasks.notifications")}
       unreadCount={0}

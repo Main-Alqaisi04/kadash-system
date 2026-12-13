@@ -46,6 +46,7 @@ const FIELD_LABELS: Record<string, string> = {
   screen_key: "الواجهة",
   visible: "الظهور",
   sort_order: "الترتيب",
+  placement: "مكان الظهور",
   permission_key: "الصلاحية",
   granted: "الصلاحية",
   name_ar: "اسم الدور",
@@ -105,6 +106,8 @@ export function formatValue(field: string, v: unknown, names: Names): string {
   if (v === null || v === undefined || v === "") return "—";
   const s = String(v);
   switch (field) {
+    case "placement":
+      return s === "more" ? "المزيد" : s === "main" ? "القائمة" : s;
     case "role_id":
       return names.roles[s] ?? "دور محذوف";
     case "department_id":

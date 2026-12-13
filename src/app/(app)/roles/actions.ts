@@ -2,7 +2,7 @@
 
 import { adminAction, check, ActionError, type ActionResult } from "@/lib/actions";
 import { SCREEN_KEYS } from "@/lib/nav";
-import { PERMISSION_KEYS, type Kind } from "@/lib/permissions";
+import { type Placement, PERMISSION_KEYS, type Kind } from "@/lib/permissions";
 
 const KINDS: Kind[] = ["admin", "manager", "employee"];
 
@@ -22,7 +22,8 @@ export async function createRoleAction(name: string, kind: Kind): Promise<Action
 /** Saves name + default screens + default permissions. Only real changes are written (audit stays readable). */
 export async function saveRoleAction(
   roleId: string,
-  input: { name: string; kind?: Kind; screens: string[]; perms: string[] },
+  /** screens: the visible screens and where each appears */
+  input: { name: string; kind?: Kind; screens: Record<string, Placement>; perms: string[] },
 ): Promise<ActionResult> {
   const nameAr = String(input.name ?? "").trim();
   if (nameAr.length < 2) return { ok: false, error: "اكتب اسم الدور" };
@@ -33,14 +34,27 @@ export async function saveRoleAction(
     if (input.kind && !role!.is_system && input.kind !== role!.kind && KINDS.includes(input.kind)) patch.kind = input.kind;
     if (Object.keys(patch).length) check(await supabase.from("roles").update(patch).eq("id", roleId));
 
-    // Screens: one row per visible screen.
+    // Screens: one row per visible screen, with its placement.
     const validScreens = new Set<string>(SCREEN_KEYS);
-    const want = new Set(input.screens.filter((k) => validScreens.has(k)));
-    const { data: rs } = check(await supabase.from("role_screens").select("id, screen_key, visible").eq("role_id", roleId));
+    const want = new Map(
+      Object.entries(input.screens ?? {})
+        .filter(([k]) => validScreens.has(k))
+        .map(([k, p]) => [k, p === "more" ? ("more" as const) : ("main" as const)]),
+    );
+    const { data: rs } = check(
+      await supabase.from("role_screens").select("id, screen_key, visible, placement").eq("role_id", roleId),
+    );
     const del = (rs ?? []).filter((r) => !want.has(r.screen_key) || !r.visible).map((r) => r.id);
     if (del.length) check(await supabase.from("role_screens").delete().in("id", del));
-    const have = new Set((rs ?? []).filter((r) => r.visible).map((r) => r.screen_key));
-    const add = [...want].filter((k) => !have.has(k)).map((screen_key) => ({ role_id: roleId, screen_key, visible: true }));
+    const have = new Map((rs ?? []).filter((r) => r.visible).map((r) => [r.screen_key, r]));
+    for (const [screen_key, placement] of want) {
+      const row = have.get(screen_key);
+      if (row && row.placement !== placement)
+        check(await supabase.from("role_screens").update({ placement }).eq("id", row.id));
+    }
+    const add = [...want]
+      .filter(([k]) => !have.has(k))
+      .map(([screen_key, placement]) => ({ role_id: roleId, screen_key, visible: true, placement }));
     if (add.length) check(await supabase.from("role_screens").insert(add));
 
     // Permissions (admins have all implicitly; nothing to store).

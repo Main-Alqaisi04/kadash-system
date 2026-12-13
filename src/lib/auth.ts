@@ -3,7 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { screenByKey } from "@/lib/nav";
-import { resolvePermissions, resolveScreens, type Kind, type UserScreenRow } from "@/lib/permissions";
+import { resolvePermissions, resolveScreens, type Kind, type Placement, type UserScreenRow } from "@/lib/permissions";
 
 export const INTERNAL_EMAIL_DOMAIN = "ops.internal";
 export const usernameToEmail = (username: string) => `${username.trim().toLowerCase()}@${INTERNAL_EMAIL_DOMAIN}`;
@@ -23,6 +23,9 @@ export type CurrentUser = {
   access: Set<string>;
   /** menu screen keys, in order */
   menu: string[];
+  /** the menu split by placement: main menu / المزيد panel */
+  main: string[];
+  more: string[];
   permissions: Set<string>;
 };
 
@@ -39,6 +42,7 @@ type MeRow = {
   manager_name: string | null;
   session_ok: boolean;
   role_screens: Record<string, boolean>;
+  role_placement: Record<string, Placement>;
   user_screens: UserScreenRow[];
   role_perms: string[];
   user_perms: Record<string, boolean>;
@@ -58,7 +62,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const me = data as MeRow;
   if (!me.is_active || !me.session_ok) return null;
 
-  const { access, menu } = resolveScreens(me.kind, me.role_screens ?? {}, me.user_screens ?? []);
+  const { access, menu, main, more } = resolveScreens(
+    me.kind,
+    me.role_screens ?? {},
+    me.user_screens ?? [],
+    me.role_placement ?? {},
+  );
   return {
     id: me.id,
     username: me.username,
@@ -72,6 +81,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     managerName: me.manager_name,
     access,
     menu,
+    main,
+    more,
     permissions: resolvePermissions(me.kind, me.role_perms ?? [], me.user_perms ?? {}),
   };
 });

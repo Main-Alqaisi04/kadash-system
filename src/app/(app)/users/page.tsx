@@ -9,8 +9,9 @@ import { UsersList } from "./users-list";
 
 export const metadata: Metadata = { title: "المستخدمون" };
 
-export default async function UsersPage() {
+export default async function UsersPage({ searchParams }: PageProps<"/users">) {
   await requireAdmin();
+  const { view } = await searchParams;
   const [users, roles, departments] = await Promise.all([listUsers(), getRoles(), getDepartments()]);
   return (
     <>
@@ -28,6 +29,7 @@ export default async function UsersPage() {
         users={users.map((u) => ({ ...u, status: statusOf(u) }))}
         roles={roles}
         departments={departments}
+        initialView={view === "tree" ? "tree" : "levels"}
       />
     </>
   );

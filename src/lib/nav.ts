@@ -140,17 +140,43 @@ export type NavItem = {
   group?: GroupKey;
   mobile?: boolean;
   sidebar?: boolean;
+  /** main menu or the المزيد panel (حسابي has none) */
+  placement?: "main" | "more";
 };
 
-/** Build the menu from the user's visible screen keys (already ordered). */
-export function navFor(visible: readonly string[]): NavItem[] {
+/** Build the menu from the user's screen keys (each list already ordered), plus حسابي. */
+export function navFor(main: readonly string[], more: readonly string[] = []): NavItem[] {
   const items: NavItem[] = [];
-  for (const key of visible) {
-    const s = screenByKey(key);
-    if (s) items.push({ key: s.key, label: s.label, href: s.href, icon: s.icon, group: s.group, mobile: s.mobile, sidebar: true });
+  for (const [list, placement] of [[main, "main"], [more, "more"]] as const) {
+    for (const key of list) {
+      const s = screenByKey(key);
+      if (s)
+        items.push({ key: s.key, label: s.label, href: s.href, icon: s.icon, group: s.group, mobile: s.mobile, sidebar: true, placement });
+    }
   }
   items.push({ ...ACCOUNT_ITEM, mobile: true, sidebar: false });
   return items;
+}
+
+/** How many screens fit in the mobile bottom bar, besides المزيد and حسابي (decision 50). */
+export const BOTTOM_BAR_SCREENS = 3;
+
+/**
+ * Mobile bottom bar: main screens flagged `mobile` (مهامي، عهدتي، بلاغ سريع), then the user's الإدارة
+ * screens (اللوحة، المستخدمون، الأدوار for an admin), then other main screens; at most 3.
+ * Everything else (main or المزيد) goes into the mobile المزيد panel.
+ */
+export function bottomBarFor(items: NavItem[]): { bar: NavItem[]; rest: NavItem[] } {
+  const screens = items.filter((i) => i.sidebar);
+  const main = screens.filter((i) => i.placement === "main");
+  const flagged = main.filter((i) => i.mobile);
+  const adminGroup = main.filter((i) => !i.mobile && i.group === "admin");
+  const others = main.filter((i) => !i.mobile && i.group !== "admin");
+  const bar = [...flagged, ...adminGroup, ...others].slice(0, BOTTOM_BAR_SCREENS);
+  // keep the user's menu order inside the bar
+  bar.sort((a, b) => screens.indexOf(a) - screens.indexOf(b));
+  const inBar = new Set(bar.map((i) => i.key));
+  return { bar, rest: screens.filter((i) => !inBar.has(i.key)) };
 }
 
 /** Pages that are not menu screens but still need a title in the mobile top bar. */

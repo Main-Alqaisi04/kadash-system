@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building, PanelRightClose } from "lucide-react";
+import { Building, EllipsisVertical, PanelRightClose } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GROUPS, isActive, type NavItem } from "@/lib/nav";
+import { MorePanel } from "./more-panel";
 
 function toggleCollapsed() {
   const c = document.documentElement.classList;
@@ -15,14 +17,21 @@ function toggleCollapsed() {
   } catch {}
 }
 
-/** Desktop sidebar on the right (RTL), 260px, collapsible to icons. Items are grouped by screen group. */
+/**
+ * Desktop sidebar on the right (RTL), 260px, collapsible to icons. Main-menu items are grouped by screen group;
+ * screens placed in المزيد open in a panel from the المزيد item.
+ */
 export function Sidebar({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
-  const sideItems = items.filter((i) => i.sidebar);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const all = items.filter((i) => i.sidebar);
+  const sideItems = all.filter((i) => i.placement !== "more");
+  const moreItems = all.filter((i) => i.placement === "more");
   // Longest matching href wins, so /custody does not light up on /custody/apartments.
-  const activeHref = sideItems
+  const activeHref = all
     .filter((i) => isActive(pathname, i.href))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const moreActive = moreItems.some((i) => i.href === activeHref);
 
   const groups = GROUPS.map((g) => ({ ...g, items: sideItems.filter((i) => i.group === g.key) })).filter(
     (g) => g.items.length > 0,
@@ -67,7 +76,26 @@ export function Sidebar({ items }: { items: NavItem[] }) {
             </div>
           </div>
         ))}
+        {moreItems.length > 0 && (
+          <div className="mt-4 border-t pt-3">
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              title="المزيد"
+              aria-haspopup="dialog"
+              className={cn(
+                "flex h-11 w-full items-center gap-3 rounded-lg px-3 text-base font-medium transition-colors collapsed:justify-center collapsed:px-0",
+                moreActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-primary-soft hover:text-primary",
+              )}
+            >
+              <EllipsisVertical className="size-5 shrink-0" />
+              <span className="flex-1 truncate text-start collapsed:hidden">المزيد</span>
+              <span className={cn("text-sm collapsed:hidden", moreActive ? "" : "text-muted-foreground")}>{moreItems.length}</span>
+            </button>
+          </div>
+        )}
       </nav>
+      <MorePanel open={moreOpen} onOpenChange={setMoreOpen} items={moreItems} mobile={false} />
 
       <button
         type="button"

@@ -42,7 +42,13 @@ export function actionLabel(a: string) {
 
 export type Kind = "admin" | "manager" | "employee";
 
-export type UserScreenRow = { key: string; visible: boolean | null; sort: number | null };
+export type Placement = "main" | "more";
+export const PLACEMENTS: { key: Placement; label: string }[] = [
+  { key: "main", label: "القائمة" },
+  { key: "more", label: "المزيد" },
+];
+
+export type UserScreenRow = { key: string; visible: boolean | null; sort: number | null; placement?: Placement | null };
 
 /** Screens a non-admin may be given from the admin group (decision 38). */
 const NON_ADMIN_ALLOWED_ADMIN_SCREENS = new Set(["admin.dashboard", "admin.history"]);
@@ -59,14 +65,16 @@ export function canHoldScreen(kind: Kind, key: string) {
 /**
  * Effective screens.
  * - access: what the user may open (admin: everything).
- * - menu: what shows in the menu, in order (admin hiding a screen only removes it from the menu).
+ * - menu: every screen that shows in a menu, in order (admin hiding a screen only removes it from the menu).
+ * - main / more: the menu split by placement (decision 49).
  * Priority: user override > role default.
  */
 export function resolveScreens(
   kind: Kind,
   roleScreens: Record<string, boolean>,
   userScreens: UserScreenRow[],
-): { access: Set<string>; menu: string[] } {
+  rolePlacement: Record<string, Placement> = {},
+): { access: Set<string>; menu: string[]; main: string[]; more: string[] } {
   const overrides = new Map(userScreens.map((u) => [u.key, u]));
   const visible = (key: string) => {
     const o = overrides.get(key);
@@ -86,7 +94,13 @@ export function resolveScreens(
   const baseIndex = new Map<string, number>(SCREENS.map((s, i) => [s.key, i]));
   const sortOf = (key: string) => overrides.get(key)?.sort ?? baseIndex.get(key)! * 10;
   menuKeys.sort((a, b) => sortOf(a) - sortOf(b));
-  return { access, menu: menuKeys };
+  const placeOf = (key: string): Placement => overrides.get(key)?.placement ?? rolePlacement[key] ?? "main";
+  return {
+    access,
+    menu: menuKeys,
+    main: menuKeys.filter((k) => placeOf(k) === "main"),
+    more: menuKeys.filter((k) => placeOf(k) === "more"),
+  };
 }
 
 export function resolvePermissions(

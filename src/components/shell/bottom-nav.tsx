@@ -1,44 +1,67 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { EllipsisVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { isActive, type NavItem } from "@/lib/nav";
+import { bottomBarFor, isActive, type NavItem } from "@/lib/nav";
+import { MorePanel } from "./more-panel";
 
-/** Mobile bottom bar: مهامي، عهدتي، بلاغ سريع، حسابي (only those the user may see). */
+const cell = "relative flex h-16 w-full flex-col items-center justify-center gap-1 text-[13px] font-medium";
+
+/** Mobile bottom bar: up to 3 screens, then المزيد (everything else), then حسابي (decision 50). */
 export function BottomNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
-  const mobileItems = items.filter((i) => i.mobile);
-  if (mobileItems.length === 0) return null;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const { bar, rest } = bottomBarFor(items);
+  const account = items.find((i) => !i.sidebar);
+  const all = [...bar, ...rest, ...(account ? [account] : [])];
+  const activeHref = all
+    .filter((i) => isActive(pathname, i.href))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const moreActive = rest.some((i) => i.href === activeHref);
+
+  const link = (item: NavItem) => {
+    const active = item.href === activeHref;
+    const Icon = item.icon;
+    const danger = item.key === "reports.new";
+    return (
+      <li key={item.key} className="flex-1">
+        <Link
+          href={item.href}
+          aria-current={active ? "page" : undefined}
+          className={cn(cell, active ? "text-primary" : danger ? "text-danger" : "text-muted-foreground")}
+        >
+          {active && <span className="absolute inset-x-4 top-0 h-[3px] rounded-b bg-primary" />}
+          <Icon className="size-6" />
+          <span className="max-w-full truncate px-1">{item.label}</span>
+        </Link>
+      </li>
+    );
+  };
 
   return (
-    <nav
-      aria-label="التنقل السفلي"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-safe md:hidden"
-    >
+    <nav aria-label="التنقل السفلي" className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-safe md:hidden">
       <ul className="mx-auto flex max-w-lg">
-        {mobileItems.map((item) => {
-          const active = isActive(pathname, item.href);
-          const Icon = item.icon;
-          const danger = item.key === "reports.new";
-          return (
-            <li key={item.key} className="flex-1">
-              <Link
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "relative flex h-16 flex-col items-center justify-center gap-1 text-[13px] font-medium",
-                  active ? "text-primary" : danger ? "text-danger" : "text-muted-foreground",
-                )}
-              >
-                {active && <span className="absolute inset-x-4 top-0 h-[3px] rounded-b bg-primary" />}
-                <Icon className="size-6" />
-                {item.label}
-              </Link>
-            </li>
-          );
-        })}
+        {bar.map(link)}
+        {rest.length > 0 && (
+          <li className="flex-1">
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              aria-haspopup="dialog"
+              className={cn(cell, moreActive || moreOpen ? "text-primary" : "text-muted-foreground")}
+            >
+              {moreActive && <span className="absolute inset-x-4 top-0 h-[3px] rounded-b bg-primary" />}
+              <EllipsisVertical className="size-6" />
+              المزيد
+            </button>
+          </li>
+        )}
+        {account && link(account)}
       </ul>
+      <MorePanel open={moreOpen} onOpenChange={setMoreOpen} items={rest} mobile />
     </nav>
   );
 }

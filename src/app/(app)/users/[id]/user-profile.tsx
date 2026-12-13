@@ -165,6 +165,7 @@ export function UserProfile(props: {
             kind={user.kind}
             isSelf={isSelf}
             roleScreens={props.roleDefaults.screens}
+            rolePlacement={props.roleDefaults.placement}
             overrides={props.overrides.screens}
           />
         </TabsContent>
