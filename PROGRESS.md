@@ -3,9 +3,9 @@
 > Resume rule: when told "continue from PROGRESS.md", read this file, then `BUILD_PLAN.md` (checked items + "قرارات أثناء البناء"), then continue with **Next**.
 
 ## Status
-- **Current phase:** Phase 2 done (structure, items, units, opening custody balances). **Waiting for the user to test it** and say "continue".
-- **Next:** Phase 3 (warehouse receive/issue, driver handover, tasks, custody actions on top of the opening balances), then stop at **checkpoint 3**.
-- **Checkpoints:** stop after Phase 0, 1, 1.5, 2 (done, all requested) and Phase 3.
+- **Current phase:** Phase 3 done (warehouse, driver, custody handovers). **Waiting for the user to test it** (checkpoint 3) and say "continue".
+- **Next:** Phase 4 (incident reports: the table, the quick-report form, follow-up until closed; it links to the shortage transfers made in Phase 3).
+- **Checkpoints:** stop after Phase 0, 1, 1.5, 2, 3 (all done).
 - **Rule for every later phase:** fill that phase's dashboard card with real numbers + Realtime (BUILD_PLAN Phase 1.5, decisions 53–54).
 
 ## Done
@@ -43,6 +43,14 @@
 - Libraries added: SheetJS (official CDN tarball), `@react-pdf/renderer`.
 - Tests: `rls:check` (+20 Phase 2 checks), `scripts/e2e-phase2.mjs` (imports the real file through the page, reverse, re-import, PDF, access), `scripts/check-custody-file.mjs` (parser counts on the file). The e2e helper now waits for React hydration before typing.
 
+### Phase 3 (warehouse, driver, custody handovers)
+- Migrations `0009_custody_workflows.sql` (tasks, notifications, private bucket `transfer-photos`, `available_qty`, all workflow functions, `can_see_holder` extended), `0010_drivers_deliver_anywhere.sql`, `0011_transfer_lists.sql` (`recent_transfers`, `custody_move_to`). Applied.
+- Screens: مهامي (cards: receive with استلمت كاملاً / جزئياً / رفضت, waiting, open custody with سلّمت لفلان / إرجاع فائض / استهلكت / إنهاء العملية, shortage alerts), استلام بضاعة, تسليم بضاعة, استلام فائض, الأرصدة, عهدتي (actions), عهدة الشقق, نقل العهدة (+ admin correction), الإشعارات.
+- Receipt PDF per movement: `/api/pdf/custody?transfer=<id>` (button after every confirmed handover).
+- Dashboard: النقل والسائقين، المستودع، العهدة are live.
+- Tests: `scripts/lib/rls-phase3.mjs` (52 checks inside `npm run rls:check`), `scripts/e2e-phase3.mjs` (browser, keeper → driver → engineer → manager → admin). Both use their own test items and clean up only those.
+- Fix: browser test helper waits for React hydration; note/reason fields have accessible names.
+
 ## Commands
 | What | Command |
 | --- | --- |
@@ -53,6 +61,7 @@
 | DB permission checks | `npm run rls:check` |
 | Browser e2e | `BASE_URL=http://localhost:3000 node scripts/e2e-phase1.mjs` (then `npm run seed`) |
 | Browser e2e Phase 2 | `BASE_URL=http://localhost:3000 node scripts/e2e-phase2.mjs` (needs `data/custody_sample.xlsx`; resets the ledger at start and end) |
+| Browser e2e Phase 3 | `BASE_URL=http://localhost:3000 node scripts/e2e-phase3.mjs` (does NOT reset the ledger; removes only its own test items) |
 | Parser check on the file | `node scripts/check-custody-file.mjs` |
 | Empty the demo custody ledger (dev only) | `node scripts/reset-custody.mjs --yes` |
 | Screenshots (dev helper) | `node scripts/shot.mjs <outDir> 360 780 light /tasks …` (Git Bash: prefix `MSYS_NO_PATHCONV=1`) |
@@ -87,6 +96,9 @@ All passwords: **`Demo-2026!`** (demo only; removed in Phase 12).
 Overrides for testing: `special` has the extra screen الأرصدة; `keeper` has تصدير in المستودع.
 
 ## Open issues / notes
+- The database held no imported custody file when Phase 3 was built (0 items, 0 opening imports; every deletion in the audit log is a test cleanup). Import `data/custody_sample.xlsx` from الرصيد الافتتاحي to test with real data.
+- Receivers on a handover to a contractor/apartment need a confirmer (supervisor/engineer/project manager) chosen on the form.
+- Open: incidents table and closing shortages (Phase 4); the bell in the top bar (Phase 8); no cron for SLA yet.
 - `data/` is git-ignored. `data/custody_sample.xlsx` holds real names: never commit it, never copy names into code.
 - The company header on PDFs is empty until the admin fills الإعدادات → عام.
 - Item codes come from a sequence, so after test resets they start above ITM-00001 (cosmetic).

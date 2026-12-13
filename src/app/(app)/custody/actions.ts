@@ -1,0 +1,214 @@
+"use server";
+
+import { ActionError, check, userAction, type ActionResult } from "@/lib/actions";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { Condition } from "@/lib/import/normalize";
+
+/** Server actions of the custody workflows (Phase 3). The database functions are the real guard (RLS + checks). */
+
+export type LineInput = { itemId: string; condition: Condition; qty: string };
+export type DocResult = { id: string; docNo: string };
+export type RespondResult = { status: "confirmed" | "partial" | "rejected"; docNo: string; id: string };
+
+const CONDITIONS: Condition[] = ["new", "used", "damaged", "lost"];
+const text = (v: unknown) => String(v ?? "").trim();
+const everyone = () => true;
+
+function toLines(lines: LineInput[]) {
+  const out = lines
+    .filter((l) => l.itemId && text(l.qty) !== "")
+    .map((l) => {
+      const qty = Number(l.qty);
+      if (!(qty > 0)) throw new ActionError("الكمية يجب أن تكون أكبر من صفر.");
+      if (!CONDITIONS.includes(l.condition)) throw new ActionError("اختر حالة المادة.");
+      return { item_id: l.itemId, qty, condition: l.condition };
+    });
+  if (!out.length) throw new ActionError("أضف مادة واحدة على الأقل.");
+  return out;
+}
+
+type RpcDoc = { id: string; doc_no: string };
+const doc = (d: unknown): DocResult => ({ id: (d as RpcDoc).id, docNo: (d as RpcDoc).doc_no });
+
+export async function receiveGoodsAction(input: {
+  warehouseId: string;
+  partyId: string | null;
+  lines: LineInput[];
+  notes: string;
+}): Promise<ActionResult<DocResult>> {
+  return userAction(everyone, async ({ supabase }) => {
+    if (!input.warehouseId) throw new ActionError("اختر المستودع.");
+    const res = check(
+      await supabase.rpc("receive_goods", {
+        p_warehouse: input.warehouseId,
+        p_party: input.partyId || null,
+        p_lines: toLines(input.lines),
+        p_notes: text(input.notes) || null,
+      }),
+    );
+    return doc(res.data);
+  });
+}
+
+export type SendInput = {
+  type: "issue" | "handover" | "return";
+  fromHolder: string;
+  toKind: "user" | "party" | "apartment" | "floor" | "warehouse";
+  toRef: string;
+  toProject: string | null;
+  confirmer: string | null;
+  chain: string | null;
+  lines: LineInput[];
+  notes: string;
+};
+
+export async function sendTransferAction(input: SendInput): Promise<ActionResult<DocResult>> {
+  return userAction(everyone, async ({ supabase }) => {
+    if (!input.fromHolder) throw new ActionError("اختر العهدة التي تسلّم منها.");
+    if (!input.toRef) throw new ActionError("اختر المستلم.");
+    const res = check(
+      await supabase.rpc("create_transfer", {
+        p_type: input.type,
+        p_from: input.fromHolder,
+        p_to_kind: input.toKind,
+        p_to_ref: input.toRef,
+        p_to_project: input.toProject,
+        p_confirmer: input.confirmer,
+        p_chain: input.chain,
+        p_lines: toLines(input.lines),
+        p_notes: text(input.notes) || null,
+      }),
+    );
+    return doc(res.data);
+  });
+}
+
+/**
+ * The receiver answers. FormData: id, decision (full|partial|reject), note, lines (JSON [{line_id, qty_received}]),
+ * photo (optional image ≤ 5 MB). The photo is stored privately after the database accepted the answer.
+ */
+export async function respondTransferAction(form: FormData): Promise<ActionResult<RespondResult>> {
+  return userAction(everyone, async ({ supabase }) => {
+    const id = text(form.get("id"));
+    const decision = text(form.get("decision"));
+    const note = text(form.get("note"));
+    let lines: unknown = [];
+    try {
+      lines = JSON.parse(text(form.get("lines")) || "[]");
+    } catch {
+      throw new ActionError("بيانات غير صالحة.");
+    }
+    const photo = form.get("photo");
+    if (photo instanceof File && photo.size > 0) {
+      if (!photo.type.startsWith("image/")) throw new ActionError("الملف المرفق يجب أن يكون صورة.");
+      if (photo.size > 5 * 1024 * 1024) throw new ActionError("الصورة أكبر من 5 ميغابايت.");
+    }
+    const res = check(await supabase.rpc("respond_transfer", { p_id: id, p_decision: decision, p_lines: lines, p_note: note || null, p_photo: null }));
+    const out = res.data as { status: RespondResult["status"]; doc_no: string };
+
+    if (photo instanceof File && photo.size > 0 && out.status !== "confirmed") {
+      // the answer is already saved and authorized; attach the evidence to the lines that came up short
+      const admin = createAdminClient();
+      const path = `${id}/${Date.now()}.${(photo.type.split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "")}`;
+      const up = await admin.storage.from("transfer-photos").upload(path, Buffer.from(await photo.arrayBuffer()), { contentType: photo.type });
+      if (!up.error) {
+        const { data: ls } = await admin.from("transfer_lines").select("id, qty, qty_received").eq("transfer_id", id);
+        const short = (ls ?? []).filter((l) => Number(l.qty_received ?? l.qty) < Number(l.qty)).map((l) => l.id);
+        if (short.length) await admin.from("transfer_lines").update({ photo_path: path }).in("id", short);
+      }
+    }
+    return { status: out.status, docNo: out.doc_no, id };
+  });
+}
+
+export async function cancelTransferAction(id: string): Promise<ActionResult> {
+  return userAction(everyone, async ({ supabase }) => {
+    check(await supabase.rpc("cancel_transfer", { p_id: id }));
+  });
+}
+
+export async function consumeAction(input: { holderId: string; lines: LineInput[]; notes: string }): Promise<ActionResult<DocResult>> {
+  return userAction(everyone, async ({ supabase }) => {
+    const res = check(
+      await supabase.rpc("consume_goods", { p_holder: input.holderId, p_lines: toLines(input.lines), p_notes: text(input.notes) || null }),
+    );
+    return doc(res.data);
+  });
+}
+
+export async function finishOperationAction(taskId: string): Promise<ActionResult> {
+  return userAction(everyone, async ({ supabase }) => {
+    check(await supabase.rpc("finish_operation", { p_task: taskId }));
+  });
+}
+
+export async function completeTaskAction(taskId: string): Promise<ActionResult> {
+  return userAction(everyone, async ({ supabase }) => {
+    check(await supabase.rpc("complete_task", { p_task: taskId }));
+  });
+}
+
+export async function confirmersAction(projectId: string): Promise<ActionResult<{ id: string; name: string; role: string }[]>> {
+  return userAction(everyone, async ({ supabase }) => {
+    const res = check(await supabase.rpc("project_confirmers", { p_project: projectId }));
+    return ((res.data ?? []) as { id: string; full_name: string; role_name: string }[]).map((u) => ({ id: u.id, name: u.full_name, role: u.role_name }));
+  });
+}
+
+// ---- admin / custody.edit ---------------------------------------------------------------------------------------
+
+export async function adminCorrectAction(input: {
+  holderId: string;
+  itemId: string;
+  condition: Condition;
+  delta: string;
+  reason: string;
+}): Promise<ActionResult<DocResult>> {
+  return userAction(everyone, async ({ supabase }) => {
+    const delta = Number(input.delta);
+    if (!input.holderId || !input.itemId) throw new ActionError("اختر الجهة والمادة.");
+    if (!delta) throw new ActionError("اكتب الفرق: موجب للإضافة وسالب للخصم.");
+    if (!text(input.reason)) throw new ActionError("اكتب سبب التصحيح.");
+    const res = check(
+      await supabase.rpc("admin_correct", {
+        p_holder: input.holderId,
+        p_item: input.itemId,
+        p_cond: input.condition,
+        p_delta: delta,
+        p_reason: text(input.reason),
+      }),
+    );
+    return doc(res.data);
+  });
+}
+
+export async function custodyMoveAction(input: {
+  fromHolder: string;
+  toKind: "user" | "party" | "warehouse" | "apartment" | "floor";
+  toRef: string;
+  toProject: string | null;
+  lines: LineInput[];
+  reason: string;
+}): Promise<ActionResult<DocResult>> {
+  return userAction(everyone, async ({ supabase }) => {
+    if (!input.fromHolder || !input.toRef) throw new ActionError("اختر الجهتين.");
+    if (!text(input.reason)) throw new ActionError("اكتب سبب النقل.");
+    const res = check(
+      await supabase.rpc("custody_move_to", {
+        p_from: input.fromHolder,
+        p_to_kind: input.toKind,
+        p_to_ref: input.toRef,
+        p_to_project: input.toProject,
+        p_lines: toLines(input.lines),
+        p_reason: text(input.reason),
+      }),
+    );
+    return doc(res.data);
+  });
+}
+
+export async function markNotificationsReadAction(): Promise<ActionResult> {
+  return userAction(everyone, async ({ supabase, user }) => {
+    check(await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.id).is("read_at", null));
+  });
+}

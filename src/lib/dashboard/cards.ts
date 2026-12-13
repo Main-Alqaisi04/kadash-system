@@ -54,7 +54,7 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
       { label: "سُلّم اليوم", tone: "success" },
       { label: "متأخر", tone: "danger" },
     ],
-    tables: [],
+    tables: ["transfers"],
   },
   {
     key: "warehouse",
@@ -69,7 +69,7 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
       { label: "فائض مُرجع" },
       { label: "بانتظار التأكيد", tone: "warning" },
     ],
-    tables: [],
+    tables: ["transfers"],
   },
   {
     key: "custody",
@@ -79,7 +79,7 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
     screen: "custody.apartments",
     phase: 3,
     metrics: [{ label: "عهد مفتوحة", tone: "warning" }, { label: "عهدة الشقق" }, { label: "نقلات اليوم", tone: "info" }],
-    tables: [],
+    tables: ["transfers", "tasks"],
   },
   {
     key: "tools",

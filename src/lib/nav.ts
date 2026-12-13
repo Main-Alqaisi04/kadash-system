@@ -73,7 +73,7 @@ export type Screen = {
 
 export const SCREENS = [
   { key: "tasks.mine", group: "tasks", label: "مهامي", href: "/tasks", icon: ClipboardCheck, phase: 3, mobile: true },
-  { key: "tasks.notifications", group: "tasks", label: "الإشعارات", href: "/notifications", icon: Bell, phase: 8 },
+  { key: "tasks.notifications", group: "tasks", label: "الإشعارات", href: "/notifications", icon: Bell, phase: 3 },
   { key: "tasks.team", group: "tasks", label: "فريقي", href: "/team", icon: UsersRound, phase: 9 },
 
   { key: "warehouse.receive", group: "warehouse", label: "استلام بضاعة", href: "/warehouse/receive", icon: ArrowDownToLine, phase: 3 },

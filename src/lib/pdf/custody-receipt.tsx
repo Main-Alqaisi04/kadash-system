@@ -24,7 +24,15 @@ function registerFonts() {
 }
 
 export type ReceiptLine = { name: string; qty: string; unit: string; condition: string };
-export type Receipt = { holderName: string; roleName: string; projectName: string | null; lines: ReceiptLine[] };
+export type Receipt = {
+  holderName: string;
+  roleName: string;
+  projectName: string | null;
+  lines: ReceiptLine[];
+  /** set on the receipt of one handover (سند التسليم) */
+  docNo?: string;
+  fromName?: string;
+};
 
 const BORDER = "#9aa3ae";
 const s = StyleSheet.create({
@@ -75,6 +83,18 @@ function ReceiptPage({ r, company, date }: { r: Receipt; company: { ar: string; 
           {date}
         </Text>
       </View>
+      {r.docNo && (
+        <View style={s.infoRow}>
+          <Text style={s.info}>
+            <Text style={s.label}>رقم السند: </Text>
+            {r.docNo}
+          </Text>
+          <Text style={s.info}>
+            <Text style={s.label}>المسلِّم: </Text>
+            {r.fromName || "—"}
+          </Text>
+        </View>
+      )}
       <View style={s.infoRow}>
         <Text style={s.info}>
           <Text style={s.label}>المشروع: </Text>
@@ -108,7 +128,7 @@ function ReceiptPage({ r, company, date }: { r: Receipt; company: { ar: string; 
 
       <View style={s.sign} wrap={false}>
         <Text style={s.signBox}>توقيع المستلم: {r.holderName}</Text>
-        <Text style={s.signBox}>توقيع المسلِّم</Text>
+        <Text style={s.signBox}>توقيع المسلِّم{r.fromName ? `: ${r.fromName}` : ""}</Text>
       </View>
 
       <View style={s.footer} fixed>

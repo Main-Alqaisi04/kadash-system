@@ -7,6 +7,8 @@ import { ITEM_CLASS_UI, ITEM_SOURCE_UI } from "@/lib/ui-labels";
 import { getAudit, getNames, listUsers, statusOf } from "./admin";
 import { listProjects } from "./projects";
 import { COUNTABLE_UNITS, getHolders, getStock } from "./stock";
+import { getRecentTransfers } from "./transfers";
+import { TRANSFER_TYPE_UI } from "@/lib/ui-labels";
 
 /** Projects the user works on (admins: all). Project rows are reference data, so scope them here. */
 async function scopeProjects(user: CurrentUser) {
@@ -19,6 +21,24 @@ async function scopeProjects(user: CurrentUser) {
 }
 
 const fmt = (n: number) => Math.round(n * 1000) / 1000;
+
+type TransferLite = { id: string; type: string; status: string; sent_at: string | null; confirmed_at: string | null };
+
+/** Transfers of the last week plus everything still pending, as the user sees them (RLS). */
+async function recentTransfers(): Promise<TransferLite[]> {
+  const supabase = await createClient();
+  const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const { data } = await supabase
+    .from("transfers")
+    .select("id, type, status, sent_at, confirmed_at")
+    .neq("type", "opening")
+    .or(`status.eq.pending,sent_at.gte.${since}`);
+  return (data ?? []) as TransferLite[];
+}
+
+const startOfToday = () => new Date(new Date().setHours(0, 0, 0, 0)).getTime();
+const isToday = (iso: string | null) => !!iso && new Date(iso).getTime() >= startOfToday();
+const DONE = ["confirmed", "partial", "closed"];
 
 export type CardData = {
   metrics: { label: string; value: number | string; tone?: Tone }[];
@@ -121,6 +141,81 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
           return { id, text: `${h.name}${h.projectName ? ` · ${h.projectName}` : ""} — ${fmt(n)} قطعة` };
         }),
         ...(meters > 0 ? [{ id: "meters", text: `+ ${fmt(meters)} متر (لا تُجمع مع القطع)` }] : []),
+      ],
+    };
+  },
+
+  async transport() {
+    const supabase = await createClient();
+    const [rows, { data: sla }, latest] = await Promise.all([
+      recentTransfers(),
+      supabase.from("settings").select("value").eq("key", "sla").maybeSingle(),
+      getRecentTransfers(["issue", "handover", "return"], ["pending"], 5),
+    ]);
+    const lateHours = Number((sla?.value as { handover?: { late?: number } } | null)?.handover?.late ?? 24);
+    const moves = rows.filter((r) => ["issue", "handover", "return"].includes(r.type));
+    const pending = moves.filter((r) => r.status === "pending");
+    const late = pending.filter((r) => r.sent_at && Date.now() - new Date(r.sent_at).getTime() >= lateHours * 3_600_000);
+    return {
+      metrics: [
+        { label: "استُلم", value: moves.filter((r) => r.type === "issue" && DONE.includes(r.status) && isToday(r.confirmed_at)).length, tone: "info" as const },
+        { label: "بالطريق", value: pending.length, tone: "warning" as const },
+        { label: "سُلّم اليوم", value: moves.filter((r) => r.type === "handover" && DONE.includes(r.status) && isToday(r.confirmed_at)).length, tone: "success" as const },
+        { label: "متأخر", value: late.length, tone: "danger" as const },
+      ],
+      items: latest.map((t) => ({
+        id: t.id,
+        text: `${t.docNo} · ${t.from ?? "—"} ← ${t.to ?? "—"} · بانتظار التأكيد`,
+        at: t.at ?? undefined,
+        tone: "warning" as const,
+      })),
+    };
+  },
+
+  async warehouse() {
+    const [rows, latest] = await Promise.all([recentTransfers(), getRecentTransfers(["receive_in", "issue", "return"], ["confirmed", "partial", "pending"], 5)]);
+    const today = (type: string, ok: (s: string) => boolean) => rows.filter((r) => r.type === type && ok(r.status) && isToday(r.sent_at)).length;
+    return {
+      metrics: [
+        { label: "استلام اليوم", value: today("receive_in", (s) => DONE.includes(s)), tone: "info" as const },
+        { label: "تسليم اليوم", value: today("issue", (s) => !["cancelled", "rejected"].includes(s)), tone: "success" as const },
+        { label: "فائض مُرجع", value: today("return", (s) => DONE.includes(s)) },
+        { label: "بانتظار التأكيد", value: rows.filter((r) => r.status === "pending" && ["issue", "return"].includes(r.type)).length, tone: "warning" as const },
+      ],
+      items: latest.map((t) => ({
+        id: t.id,
+        text: `${t.docNo} · ${TRANSFER_TYPE_UI[t.type]} · ${t.lines.length} مادة${t.status === "pending" ? " · معلق" : ""}`,
+        at: t.at ?? undefined,
+        tone: t.status === "pending" ? ("warning" as const) : ("neutral" as const),
+      })),
+    };
+  },
+
+  async custody() {
+    const supabase = await createClient();
+    const [rows, { data: open }, holders, stock] = await Promise.all([
+      recentTransfers(),
+      supabase.from("tasks").select("id, title, created_at").eq("type", "return").eq("status", "open").order("created_at").limit(50),
+      getHolders(),
+      getStock(),
+    ]);
+    const apartmentHolders = new Set<string>();
+    let lost = 0;
+    for (const s of stock) {
+      const h = holders.get(s.holderId);
+      if (!h) continue;
+      if (["apartment", "floor", "party"].includes(h.kind)) apartmentHolders.add(h.id);
+      if (h.kind === "loss" && COUNTABLE_UNITS.has(s.unitName)) lost += s.qty;
+    }
+    return {
+      metrics: [
+        { label: "عهد مفتوحة", value: (open ?? []).length, tone: "warning" as const },
+        { label: "عهدة الشقق", value: apartmentHolders.size },
+        { label: "نقلات اليوم", value: rows.filter((r) => ["handover", "custody_move"].includes(r.type) && DONE.includes(r.status) && isToday(r.confirmed_at)).length, tone: "info" as const },
+      ],
+      items: [
+        ...(lost > 0 ? [{ id: "loss", text: `فاقد قيد التحقيق: ${fmt(lost)} قطعة`, tone: "danger" as const }] : []),
+        ...(open ?? []).slice(0, lost > 0 ? 4 : 5).map((t) => ({ id: t.id, text: t.title, at: t.created_at, tone: "warning" as const })),
       ],
     };
   },

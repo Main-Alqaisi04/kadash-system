@@ -1,0 +1,74 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { Boxes } from "lucide-react";
+import { CardListSkeleton, EmptyState, PageHeader } from "@/components/common/states";
+import { StatusBadge } from "@/components/common/status-badge";
+import { LiveRefresh } from "@/components/dashboard/live-refresh";
+import { requireScreen } from "@/lib/auth";
+import { getHolders, getStock } from "@/lib/data/stock";
+import { formatNumber } from "@/lib/format";
+import { CONDITION_UI, ITEM_CLASS_UI } from "@/lib/ui-labels";
+
+export const metadata: Metadata = { title: "الأرصدة" };
+
+async function Body() {
+  const [holders, stock] = await Promise.all([getHolders(), getStock()]);
+  const groups = [
+    { title: "المستودعات", rows: stock.filter((s) => holders.get(s.holderId)?.kind === "warehouse") },
+    { title: "فاقد قيد التحقيق", rows: stock.filter((s) => holders.get(s.holderId)?.kind === "loss"), danger: true },
+  ];
+  if (groups.every((g) => !g.rows.length)) return <EmptyState icon={Boxes} title="لا توجد أرصدة في المستودع" description="تظهر هنا الأرصدة بعد أول استلام بضاعة." />;
+  return (
+    <div className="space-y-6">
+      {groups.map((g) =>
+        g.rows.length ? (
+          <section key={g.title}>
+            <h2 className={`mb-2 text-lg font-bold ${g.danger ? "text-danger" : ""}`}>{g.title}</h2>
+            <div className="overflow-x-auto rounded-lg border bg-card">
+              <table className="w-full text-base">
+                <thead className="bg-muted/60 text-sm text-muted-foreground">
+                  <tr>
+                    <th className="p-3 text-start">المادة</th>
+                    <th className="p-3 text-start">النوع</th>
+                    <th className="p-3 text-start">الحالة</th>
+                    <th className="p-3 text-end">الكمية</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {g.rows.map((s) => (
+                    <tr key={`${s.holderId}-${s.itemId}-${s.condition}`}>
+                      <td className="p-3">
+                        {s.itemName}
+                        {(holders.get(s.holderId)?.kind === "warehouse" && stock.some((x) => x !== s && x.holderId !== s.holderId && holders.get(x.holderId)?.kind === "warehouse")) ? (
+                          <span className="text-sm text-muted-foreground"> · {holders.get(s.holderId)?.name}</span>
+                        ) : null}
+                      </td>
+                      <td className="p-3"><StatusBadge tone={ITEM_CLASS_UI[s.itemClass].tone}>{ITEM_CLASS_UI[s.itemClass].label}</StatusBadge></td>
+                      <td className="p-3">{CONDITION_UI[s.condition].label}</td>
+                      <td className="p-3 text-end font-bold">{formatNumber(s.qty)} <span className="font-normal text-muted-foreground">{s.unitName}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null,
+      )}
+    </div>
+  );
+}
+
+export default async function StockPage() {
+  await requireScreen("warehouse.stock");
+  return (
+    <>
+      <PageHeader title="الأرصدة" description="ما في المستودع الآن، محسوب من الحركات المؤكدة فقط. «فاقد قيد التحقيق» هو النقص الذي يُسجَّل عند الاستلام الجزئي." />
+      <div className="mb-3">
+        <LiveRefresh tables={["transfers"]} />
+      </div>
+      <Suspense fallback={<CardListSkeleton count={2} />}>
+        <Body />
+      </Suspense>
+    </>
+  );
+}

@@ -34,3 +34,15 @@ export const CONDITION_UI: Record<"new" | "used" | "damaged" | "lost", { label: 
 };
 
 export const PARTY_KIND_UI: Record<"supplier" | "contractor", string> = { supplier: "مورد", contractor: "مقاول" };
+
+export type TransferType = "receive_in" | "issue" | "handover" | "return" | "consume" | "correction" | "custody_move" | "opening";
+export const TRANSFER_TYPE_UI: Record<TransferType, string> = {
+  receive_in: "استلام بضاعة",
+  issue: "تسليم من المستودع",
+  handover: "تسليم لشخص",
+  return: "إرجاع فائض",
+  consume: "استهلاك",
+  correction: "تصحيح",
+  custody_move: "نقل عهدة",
+  opening: "رصيد افتتاحي",
+};

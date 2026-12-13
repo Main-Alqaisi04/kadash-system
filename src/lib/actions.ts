@@ -23,6 +23,18 @@ export function friendlyError(e: unknown): string {
   if (msg.includes("LATER_MOVEMENTS")) return "لا يمكن عكس الاستيراد لأن عهدة هؤلاء تحركت بعده. صحّح بحركة تصحيح.";
   if (msg.includes("FRACTION_NOT_ALLOWED")) return "كمية بكسور على وحدة لا تقبل الكسور. صحّح الملف أو فعّل الكسور للوحدة.";
   if (msg.includes("UNKNOWN_UNIT")) return "وحدة غير معروفة في الملف. راجع قسم الوحدات.";
+  if (msg.includes("INSUFFICIENT_STOCK")) return "الكمية المتاحة لا تكفي (تشمل ما هو معلق في تسليمات أخرى).";
+  if (msg.includes("NOT_ALLOWED_RECEIVER")) return "لا يمكنك التسليم لهذا المستلم. اختر من القائمة.";
+  if (msg.includes("CONFIRMER_REQUIRED")) return "اختر من يؤكد الاستلام.";
+  if (msg.includes("NOT_PENDING")) return "تمت معالجة هذا التسليم من قبل.";
+  if (msg.includes("NOTE_REQUIRED")) return "اكتب ملاحظة تشرح النقص أو سبب الرفض.";
+  if (msg.includes("ASSET_NOT_CONSUMABLE")) return "الأصول والعدة لا تُستهلك: سلّمها أو أرجعها.";
+  if (msg.includes("OPEN_BALANCE")) return "ما زال عندك مواد مستهلكة من هذه العملية. سجّل الاستهلاك أو أرجع الفائض أولاً.";
+  if (msg.includes("PENDING_OUT")) return "عندك تسليم لم يؤكده المستلم بعد. انتظر تأكيده أو ألغِه.";
+  if (msg.includes("SAME_HOLDER")) return "المُسلِّم والمستلم هما نفس الجهة.";
+  if (msg.includes("NO_LINES")) return "أضف مادة واحدة على الأقل.";
+  if (msg.includes("INVALID_QTY")) return "الكمية يجب أن تكون أكبر من صفر.";
+  if (msg.includes("NOT_ALLOWED")) return "لا تملك صلاحية لهذه العملية.";
   if (msg.includes("FORBIDDEN")) return "لا تملك صلاحية لهذه العملية.";
   if (err?.code === "23505") return "القيمة مستخدمة من قبل. اختر قيمة أخرى.";
   if (err?.code === "23503") return "لا يمكن الحذف لأنه مستخدم في مكان آخر. يمكنك إيقافه بدلاً من حذفه.";

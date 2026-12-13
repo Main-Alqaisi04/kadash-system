@@ -23,10 +23,12 @@ export async function GET(req: NextRequest) {
   const holderId = sp.get("holder");
   const projectId = sp.get("project");
   const importId = sp.get("import");
-  const id = holderId ?? projectId ?? importId;
+  const transferId = sp.get("transfer");
+  const id = holderId ?? projectId ?? importId ?? transferId;
   if (!id || !UUID.test(id)) return NextResponse.json({ error: "طلب غير صالح" }, { status: 400 });
 
   const supabase = await createClient();
+  if (transferId) return transferReceipt(supabase, transferId);
   const holders = await getHolders();
   let targets: HolderInfo[] = [];
   if (holderId) {
@@ -41,11 +43,7 @@ export async function GET(req: NextRequest) {
   }
   if (!targets.length) return NextResponse.json({ error: "لا توجد عهدة تملك صلاحية طباعتها" }, { status: 404 });
 
-  const [stock, { data: setting }] = await Promise.all([
-    getStock({ holderIds: targets.map((h) => h.id) }),
-    supabase.from("settings").select("value").eq("key", "company").maybeSingle(),
-  ]);
-  const company = (setting?.value ?? {}) as { name_ar?: string; name_en?: string };
+  const stock = await getStock({ holderIds: targets.map((h) => h.id) });
 
   const order = (h: HolderInfo) => `${h.projectName ?? "~"}|${h.kind === "warehouse" ? "z" : h.roleName}|${h.name}`;
   const receipts: Receipt[] = targets
@@ -61,14 +59,21 @@ export async function GET(req: NextRequest) {
     .filter((r) => r.lines.length > 0);
   if (!receipts.length) return NextResponse.json({ error: "لا توجد عهدة للطباعة" }, { status: 404 });
 
+  const name = receipts.length === 1 ? `custody-${receipts[0].projectName ?? "receipt"}` : "custody-receipts";
+  return pdfResponse(supabase, receipts, name);
+}
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+async function pdfResponse(supabase: Supabase, receipts: Receipt[], name: string) {
+  const { data: setting } = await supabase.from("settings").select("value").eq("key", "company").maybeSingle();
+  const company = (setting?.value ?? {}) as { name_ar?: string; name_en?: string };
   const doc = createElement(CustodyReceiptDocument, {
     receipts,
     company: { ar: company.name_ar ?? "", en: company.name_en ?? "" },
     date: formatDate(new Date()),
   }) as unknown as React.ReactElement<DocumentProps>;
   const pdf = await renderToBuffer(doc);
-
-  const name = receipts.length === 1 ? `custody-${receipts[0].projectName ?? "receipt"}` : "custody-receipts";
   return new NextResponse(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
@@ -76,4 +81,28 @@ export async function GET(req: NextRequest) {
       "Cache-Control": "private, no-store",
     },
   });
+}
+
+/** One handover: the receipt of that movement (who gave, who received, what, in which condition). */
+async function transferReceipt(supabase: Supabase, id: string) {
+  const { data } = await supabase.rpc("transfer_receipt", { p_id: id });
+  const t = data as {
+    doc_no: string;
+    status: string;
+    from: string | null;
+    to: string | null;
+    to_role: string | null;
+    project: string | null;
+    lines: { name: string; qty: number; unit: string; condition: keyof typeof CONDITION_UI }[];
+  } | null;
+  if (!t || !t.lines.length) return NextResponse.json({ error: "لا يوجد إيصال لهذا السند أو لا تملك صلاحية طباعته" }, { status: 404 });
+  const receipt: Receipt = {
+    holderName: (t.to ?? "—").split(" · ")[0],
+    roleName: t.to_role ?? "",
+    projectName: t.project,
+    docNo: t.doc_no,
+    fromName: t.from ? t.from.split(" · ")[0] : undefined,
+    lines: t.lines.map((l) => ({ name: l.name, qty: formatNumber(Number(l.qty)), unit: l.unit, condition: CONDITION_UI[l.condition]?.label ?? "" })),
+  };
+  return pdfResponse(supabase, [receipt], `receipt-${t.doc_no}`);
 }
