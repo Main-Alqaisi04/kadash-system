@@ -1,0 +1,46 @@
+"use server";
+
+import { createClient as createPlainClient } from "@supabase/supabase-js";
+import { getCurrentUser, usernameToEmail } from "@/lib/auth";
+import { friendlyError, type ActionResult } from "@/lib/actions";
+import { passwordProblem } from "@/lib/password";
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
+import { createClient } from "@/lib/supabase/server";
+
+export type PasswordFields = { current?: string; next?: string; confirm?: string };
+
+/** حسابي → تغيير كلمة المرور: current password + new password twice. */
+export async function changeOwnPasswordAction(
+  current: string,
+  next: string,
+  confirm: string,
+): Promise<ActionResult<undefined> & { fields?: PasswordFields }> {
+  const fields: PasswordFields = {};
+  if (!current) fields.current = "اكتب كلمة المرور الحالية";
+  const p = passwordProblem(next ?? "");
+  if (p) fields.next = p;
+  if (!fields.next && next !== confirm) fields.confirm = "الكلمتان غير متطابقتين";
+  if (!fields.next && next === current) fields.next = "اختر كلمة مختلفة عن الحالية";
+  if (Object.keys(fields).length) return { ok: false, error: "راجع الحقول", fields };
+
+  try {
+    const me = await getCurrentUser();
+    if (!me) return { ok: false, error: "انتهت جلستك. ادخل من جديد." };
+
+    // Check the current password with a throwaway client, so this device's session is untouched.
+    const probe = createPlainClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const { error: wrong } = await probe.auth.signInWithPassword({ email: usernameToEmail(me.username), password: current });
+    if (wrong) return { ok: false, error: "كلمة المرور الحالية غير صحيحة", fields: { current: "كلمة المرور الحالية غير صحيحة" } };
+    await probe.auth.signOut({ scope: "local" });
+
+    const supabase = await createClient();
+    const { error } = await supabase.auth.updateUser({ password: next });
+    if (error) throw error;
+    await supabase.rpc("audit_event", { p_action: "password_change", p_table: "users", p_record: me.id, p_target: me.id });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: friendlyError(e) };
+  }
+}

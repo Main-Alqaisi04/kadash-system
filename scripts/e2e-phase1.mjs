@@ -1,0 +1,219 @@
+// Click-through test of the Phase 1 flows in a real (headless) browser. Needs `npm run start` (or dev) on :3000
+// and `npm run seed`. Creates a temporary user "e2e.test1" and removes it at the end; re-run `npm run seed` after.
+import { createClient } from "@supabase/supabase-js";
+import { launch, sleep } from "./lib/cdp.mjs";
+
+process.loadEnvFile(".env.local");
+const service = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+let failed = 0;
+const ok = (cond, label, extra = "") => {
+  console.log(`  ${cond ? "✓" : "✗"} ${label}${cond ? "" : " " + extra}`);
+  if (!cond) failed++;
+};
+const idOf = async (u) => (await service.from("users").select("id").eq("username", u).maybeSingle()).data?.id;
+const menu = (p) => p.evaluate("[...document.querySelectorAll('nav[aria-label=\"القائمة الرئيسية\"] a')].map(a => a.innerText.trim())");
+
+// clean leftovers from a previous run
+async function removeTestUser() {
+  const id = await idOf("e2e.test1");
+  if (id) await service.auth.admin.deleteUser(id);
+}
+await removeTestUser();
+
+const admin = await launch({ width: 1366, height: 900 });
+const other = await launch({ width: 1366, height: 900 });
+
+try {
+  console.log("1. Signed out");
+  await other.goto("/users");
+  ok((await other.url()).startsWith("/login?next=%2Fusers"), "/users redirects to /login with next", await other.url());
+  await other.fill("username", "driver");
+  await other.fill("password", "wrong-password");
+  await other.click("دخول", "button");
+  ok(await other.waitForText("اسم المستخدم أو كلمة المرور غير صحيحة"), "wrong password shows the generic Arabic error");
+
+  console.log("2. Driver");
+  await other.login("driver");
+  ok((await other.url()) === "/tasks", "driver lands on مهامي", await other.url());
+  const dm = await menu(other);
+  ok(dm.includes("مهامي") && dm.includes("عهدتي") && dm.includes("بلاغ سريع") && !dm.includes("المستخدمون"), "driver menu is limited", dm.join("،"));
+  await other.goto("/users");
+  ok((await other.url()) === "/no-access" && (await other.text()).includes("لا تملك صلاحية"), "driver gets no-access on /users");
+  await other.goto("/warehouse/receive");
+  ok((await other.url()) === "/no-access", "driver gets no-access on a hidden screen");
+  await other.goto("/nope-xyz");
+  ok((await other.text()).includes("404") || (await other.text()).includes("غير موجودة"), "unknown path is 404");
+
+  console.log("3. Driver changes own password");
+  await other.goto("/account");
+  await other.fill("pw-current", "Demo-2026!");
+  await other.fill("pw-next", "Driver-New-1");
+  await other.fill("pw-confirm", "Driver-New-1");
+  await other.click("حفظ كلمة المرور", "button");
+  ok(await other.waitForText("تم تغيير كلمة المرور ✓"), "password changed toast");
+  await other.logout();
+  await other.login("driver", "Driver-New-1");
+  ok((await other.url()) === "/tasks", "driver logs in with the new password");
+  await other.logout();
+
+  console.log("4. Admin");
+  await admin.login("admin");
+  ok((await admin.url()) === "/dashboard", "admin lands on اللوحة", await admin.url());
+  const am = await menu(admin);
+  ok(am.includes("المستخدمون") && am.includes("الأدوار") && am.includes("سجل التعديلات") && am.length >= 30, `admin sees the full menu (${am.length})`);
+  await admin.goto("/users");
+  ok((await admin.text()).includes("مدير النظام") && (await admin.text()).includes("محمود"), "users list loads");
+  await admin.fill("بحث", "أحمد");
+  await sleep(300);
+  const rows = await admin.evaluate("document.querySelectorAll('tbody tr').length");
+  ok(rows === 1, `search "أحمد" → 1 row (${rows})`);
+
+  console.log("5. Create user");
+  await admin.goto("/users/new");
+  await admin.fill("fullName", "مستخدم اختبار");
+  await admin.fill("username", "e2e.test1");
+  await admin.fill("password", "Test-Pass-123");
+  await admin.clickExpr("[...document.querySelectorAll('[role=combobox]')].find(b => b.innerText.includes('اختر الدور'))");
+  await admin.click("سائق", "[role=option]");
+  await admin.click("إنشاء الحساب", "button");
+  ok(await admin.waitForText("تم إنشاء حساب مستخدم اختبار"), "account created card");
+  const testId = await idOf("e2e.test1");
+  ok(!!testId, "user exists in DB");
+  const testRole = (await service.from("users").select("role:roles(key)").eq("id", testId).single()).data?.role?.key;
+  ok(testRole === "driver", `created with role driver (${testRole})`);
+  await other.login("e2e.test1", "Test-Pass-123");
+  ok((await other.url()) === "/tasks", "new user can log in");
+
+  console.log("6. Screens override");
+  await admin.goto(`/users/${testId}?tab=screens`);
+  await admin.clickExpr("document.querySelector('[aria-label=\"المستودع: تشغيل أو إيقاف المجموعة كاملة\"]')");
+  await admin.click("حفظ", "button");
+  ok(await admin.waitForText("تم حفظ الواجهات ✓"), "screens saved");
+  await other.goto("/tasks");
+  ok((await menu(other)).includes("استلام بضاعة"), "test user's menu now has المستودع screens");
+  await other.goto("/warehouse/receive");
+  ok((await other.url()) === "/warehouse/receive", "and can open استلام بضاعة");
+
+  console.log("7. Role default change keeps the personal override");
+  const driverRole = (await service.from("roles").select("id").eq("key", "driver").single()).data.id;
+  await admin.goto(`/roles/${driverRole}`);
+  await admin.click("التقييم");
+  await admin.clickExpr("[...document.querySelectorAll('label')].find(l => l.innerText.trim() === 'تقييمي')");
+  await admin.click("حفظ", "button");
+  ok(await admin.waitForText("تم حفظ دور سائق ✓"), "role saved");
+  await other.goto("/tasks");
+  const tm = await menu(other);
+  ok(!tm.includes("تقييمي") && tm.includes("استلام بضاعة"), "test user lost تقييمي but kept المستودع override", tm.join("،"));
+  // put it back
+  await admin.clickExpr("[...document.querySelectorAll('label')].find(l => l.innerText.trim() === 'تقييمي')");
+  await admin.click("حفظ", "button");
+  await admin.waitForText("تم حفظ دور سائق ✓");
+
+  console.log("8. Bulk edit");
+  await admin.goto("/users");
+  await admin.clickExpr("document.querySelector('[aria-label=\"تحديد مستخدم اختبار\"]')");
+  await admin.clickExpr("document.querySelector('[aria-label=\"تحديد محمود\"]')");
+  await admin.click("تعديل جماعي (2)", "button");
+  await admin.clickExpr("[...document.querySelectorAll('[role=dialog] button')].find(b => b.innerText.startsWith('البلاغات'))");
+  await admin.clickExpr("[...document.querySelector('[role=dialog] [aria-label=\"بلاغ سريع\"]').querySelectorAll('button')].find(b => b.innerText === 'إخفاء')");
+  await admin.click("تطبيق على 2 مستخدمين", "button");
+  ok(await admin.waitForText("تم التطبيق على 2 مستخدمين ✓"), "bulk applied");
+  await other.goto("/tasks");
+  ok(!(await menu(other)).includes("بلاغ سريع"), "بلاغ سريع hidden for the test user");
+
+  console.log("9. Lockout");
+  const locker = await launch({ width: 1366, height: 900 });
+  for (let i = 0; i < 10; i++) {
+    await locker.goto("/login");
+    await locker.fill("username", "special");
+    await locker.fill("password", "bad-" + i);
+    await locker.click("دخول", "button");
+    await locker.waitForText("غير صحيحة", 5000);
+  }
+  ok((await locker.text()).includes("الحساب مقفل مؤقتاً"), "10th wrong password locks the account");
+  await locker.goto("/login");
+  await locker.fill("username", "special");
+  await locker.fill("password", "Demo-2026!");
+  await locker.click("دخول", "button");
+  ok(await locker.waitForText("الحساب مقفل مؤقتاً"), "even the right password is refused while locked");
+  await admin.goto(`/users/${await idOf("special")}`);
+  await admin.click("فتح القفل", "button");
+  ok(await admin.waitForText("تم فتح قفل حساب نور ✓"), "admin unlocks");
+  await locker.login("special");
+  ok((await locker.url()) === "/tasks", "special can log in after unlock");
+  locker.close();
+
+  console.log("10. Deactivate kicks the session");
+  await admin.goto(`/users/${testId}`);
+  await admin.click("إيقاف الحساب", "button");
+  await admin.clickExpr("[...document.querySelectorAll('[role=dialog] button')].find(b => b.innerText === 'إيقاف الحساب')");
+  ok(await admin.waitForText("تم إيقاف حساب مستخدم اختبار ✓"), "deactivated");
+  await other.goto("/tasks");
+  ok((await other.url()).startsWith("/login"), "deactivated user's open session is thrown out", await other.url());
+  await other.fill("username", "e2e.test1");
+  await other.fill("password", "Test-Pass-123");
+  await other.click("دخول", "button");
+  ok(await other.waitForText("الحساب موقوف"), "and cannot log in again");
+
+  console.log("11. Last admin");
+  await admin.goto(`/users/${await idOf("admin2")}`);
+  await admin.click("إيقاف الحساب", "button");
+  await admin.clickExpr("[...document.querySelectorAll('[role=dialog] button')].find(b => b.innerText === 'إيقاف الحساب')");
+  ok(await admin.waitForText("تم إيقاف حساب أدمن ثاني ✓"), "admin2 deactivated");
+  await admin.goto(`/users/${await idOf("admin")}`);
+  await admin.click("إيقاف الحساب", "button");
+  await admin.clickExpr("[...document.querySelectorAll('[role=dialog] button')].find(b => b.innerText === 'إيقاف الحساب')");
+  ok(await admin.waitForText("لا يمكن إيقاف آخر أدمن نشط"), "last admin refused with Arabic message");
+  await admin.press("Escape");
+  await admin.goto(`/users/${await idOf("admin2")}`);
+  await admin.click("تفعيل الحساب", "button");
+  ok(await admin.waitForText("تم تفعيل حساب أدمن ثاني ✓"), "admin2 re-activated");
+
+  console.log("12. Admin hides a screen from his own menu");
+  await admin.goto(`/users/${await idOf("admin")}?tab=screens`);
+  await admin.clickExpr("[...document.querySelectorAll('button[aria-expanded]')].find(b => b.innerText.includes('الإدارة'))");
+  await admin.clickExpr("[...document.querySelectorAll('label')].find(l => l.innerText.trim() === 'اللوحة')");
+  await admin.click("حفظ", "button");
+  await admin.waitForText("تم حفظ الواجهات ✓");
+  await admin.goto("/users");
+  ok(!(await menu(admin)).includes("اللوحة"), "اللوحة gone from admin menu");
+  await admin.goto("/dashboard");
+  ok((await admin.url()) === "/dashboard", "but /dashboard still opens");
+  await admin.goto(`/users/${await idOf("admin")}?tab=screens`);
+  await admin.click("إرجاع كل شيء لإعدادات الدور", "button");
+  await admin.waitForText("تم إرجاع الواجهات لإعدادات الدور ✓");
+
+  console.log("13. Settings + audit revert");
+  await admin.goto("/settings?tab=incidents");
+  await admin.clickExpr("document.getElementById('صورة-بلاغ-التلف-إلزامية')");
+  await admin.click("حفظ", "button");
+  ok(await admin.waitForText("تم حفظ إعدادات البلاغات ✓"), "setting saved");
+  ok((await service.from("settings").select("value").eq("key", "incidents").single()).data.value.photo_required === false, "DB value changed");
+  await admin.goto("/audit");
+  ok(await admin.waitForText("تعديل الإعدادات: البلاغات"), "audit shows the change");
+  await admin.clickExpr("[...document.querySelectorAll('tbody tr')].find(r => r.innerText.includes('تعديل الإعدادات: البلاغات'))");
+  await admin.click("تراجع", "button");
+  await admin.fill("confirm-reason", "اختبار التراجع");
+  await admin.click("تراجع عن التعديل", "button");
+  ok(await admin.waitForText("تم التراجع عن التعديل ✓"), "revert toast");
+  ok((await service.from("settings").select("value").eq("key", "incidents").single()).data.value.photo_required === true, "value restored");
+
+  console.log("14. Manager scope");
+  await other.logout();
+  await other.login("mgr.warehouse");
+  const mm = await menu(other);
+  ok(mm.includes("استلام بضاعة") && !mm.includes("المستخدمون") && !mm.includes("الإعدادات"), "manager menu: his screens, no admin pages", mm.join("،"));
+} catch (e) {
+  failed++;
+  console.log("  ✗ crashed:", e.message);
+} finally {
+  admin.close();
+  other.close();
+  await removeTestUser();
+}
+
+console.log(failed ? `\n${failed} e2e check(s) FAILED` : "\nAll Phase 1 e2e checks passed ✓");
+process.exit(failed ? 1 : 0);

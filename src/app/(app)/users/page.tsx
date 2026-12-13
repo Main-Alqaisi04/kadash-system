@@ -1,8 +1,34 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/common/coming-soon";
+import Link from "next/link";
+import { UserPlus } from "lucide-react";
+import { PageHeader } from "@/components/common/states";
+import { buttonVariants } from "@/components/ui/button";
+import { requireAdmin } from "@/lib/auth";
+import { getRoles, getDepartments, listUsers, statusOf } from "@/lib/data/admin";
+import { UsersList } from "./users-list";
 
 export const metadata: Metadata = { title: "المستخدمون" };
 
-export default function Page() {
-  return <ComingSoon title="المستخدمون" phase={1} description="إضافة المستخدمين، الأدوار، المدير المباشر، الواجهات والصلاحيات وقوائم الاختيار." />;
+export default async function UsersPage() {
+  await requireAdmin();
+  const [users, roles, departments] = await Promise.all([listUsers(), getRoles(), getDepartments()]);
+  return (
+    <>
+      <PageHeader
+        title="المستخدمون"
+        description={`${users.length} مستخدم. الأدمن فقط ينشئ الحسابات.`}
+        actions={
+          <Link href="/users/new" className={buttonVariants()}>
+            <UserPlus className="size-5" />
+            إضافة مستخدم
+          </Link>
+        }
+      />
+      <UsersList
+        users={users.map((u) => ({ ...u, status: statusOf(u) }))}
+        roles={roles}
+        departments={departments}
+      />
+    </>
+  );
 }

@@ -9,7 +9,9 @@
     "lint": "eslint",
     "db:push": "node scripts/db-push.mjs",
     "db:dry": "node scripts/db-push.mjs --dry-run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "seed": "node scripts/seed.mjs",
+    "rls:check": "node scripts/rls-check.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

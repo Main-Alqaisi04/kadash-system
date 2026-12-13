@@ -1,32 +1,35 @@
 "use client";
 
-import { useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
-import { toast } from "sonner";
+import { useActionState, useState } from "react";
+import { Eye, EyeOff, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { loginAction, type LoginState } from "./actions";
 
-// Phase 0: UI only. Phase 1 wires this to Supabase Auth (username → internal email).
-export function LoginForm() {
-  const [errors, setErrors] = useState<{ username?: string; password?: string }>({});
+export function LoginForm({ next, notice }: { next: string; notice?: string }) {
+  const [state, formAction, pending] = useActionState<LoginState, FormData>(loginAction, {});
   const [show, setShow] = useState(false);
-
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const username = String(fd.get("username") ?? "").trim();
-    const password = String(fd.get("password") ?? "");
-    const next: typeof errors = {};
-    if (!username) next.username = "اكتب اسم المستخدم";
-    if (!password) next.password = "اكتب كلمة المرور";
-    setErrors(next);
-    if (Object.keys(next).length) return;
-    toast.info("تسجيل الدخول يُفعَّل في المرحلة 1");
-  }
+  const errors = state.fields ?? {};
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-5 rounded-lg border bg-card p-6 shadow-card">
+    <form action={formAction} noValidate className="space-y-5 rounded-lg border bg-card p-6 shadow-card">
+      <input type="hidden" name="next" value={next} />
+
+      {(state.error || notice) && (
+        <div
+          role="alert"
+          className={
+            state.error
+              ? "flex gap-2 rounded-md border border-danger/40 bg-danger/10 p-3 text-danger"
+              : "rounded-md border border-info/40 bg-info/10 p-3"
+          }
+        >
+          {state.error && <TriangleAlert className="mt-0.5 size-5 shrink-0" />}
+          <p>{state.error ?? notice}</p>
+        </div>
+      )}
+
       <div className="space-y-2">
         <Label htmlFor="username" className="text-base">
           اسم المستخدم
@@ -34,6 +37,7 @@ export function LoginForm() {
         <Input
           id="username"
           name="username"
+          defaultValue={state.username}
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
@@ -80,10 +84,10 @@ export function LoginForm() {
         )}
       </div>
 
-      <Button type="submit" size="block">
-        دخول
+      <Button type="submit" size="block" disabled={pending}>
+        {pending ? "جارٍ الدخول…" : "دخول"}
       </Button>
-      <p className="text-center text-sm text-muted-foreground">نسيت كلمة المرور؟ تواصل مع المسؤول.</p>
+      <p className="text-center text-sm text-muted-foreground">نسيت كلمة المرور؟ اطلب من الأدمن تعيين كلمة جديدة.</p>
     </form>
   );
 }

@@ -1,10 +1,25 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Building } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "تسجيل الدخول" };
 
-export default function LoginPage() {
+const NOTICES: Record<string, string> = {
+  session: "انتهت جلستك أو تم إيقاف الحساب. ادخل من جديد.",
+  signout: "تم تسجيل الخروج ✓",
+  password: "تم تغيير كلمة المرور. ادخل بالكلمة الجديدة.",
+};
+
+async function LoginFormWithParams({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
+  const sp = await searchParams;
+  const next = typeof sp.next === "string" ? sp.next : "/";
+  const reason = typeof sp.reason === "string" ? sp.reason : undefined;
+  return <LoginForm next={next} notice={reason ? NOTICES[reason] : undefined} />;
+}
+
+export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="flex min-h-dvh items-center justify-center p-4">
       <div className="w-full max-w-sm">
@@ -15,7 +30,9 @@ export default function LoginPage() {
           <h1 className="text-2xl font-bold">منظومة العمليات</h1>
           <p className="text-muted-foreground">ادخل باسم المستخدم وكلمة المرور التي أعطاك إياها المسؤول.</p>
         </div>
-        <LoginForm />
+        <Suspense fallback={<Skeleton className="h-80 w-full rounded-lg" />}>
+          <LoginFormWithParams searchParams={searchParams} />
+        </Suspense>
       </div>
     </main>
   );

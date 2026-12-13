@@ -1,0 +1,108 @@
+import "server-only";
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { screenByKey } from "@/lib/nav";
+import { resolvePermissions, resolveScreens, type Kind, type UserScreenRow } from "@/lib/permissions";
+
+export const INTERNAL_EMAIL_DOMAIN = "ops.internal";
+export const usernameToEmail = (username: string) => `${username.trim().toLowerCase()}@${INTERNAL_EMAIL_DOMAIN}`;
+
+export type CurrentUser = {
+  id: string;
+  username: string;
+  fullName: string;
+  phone: string | null;
+  roleKey: string;
+  roleName: string;
+  kind: Kind;
+  isAdmin: boolean;
+  department: string | null;
+  managerName: string | null;
+  /** screens the user may open */
+  access: Set<string>;
+  /** menu screen keys, in order */
+  menu: string[];
+  permissions: Set<string>;
+};
+
+type MeRow = {
+  id: string;
+  username: string;
+  full_name: string;
+  phone: string | null;
+  is_active: boolean;
+  role_key: string;
+  role_name: string;
+  kind: Kind;
+  department: string | null;
+  manager_name: string | null;
+  session_ok: boolean;
+  role_screens: Record<string, boolean>;
+  user_screens: UserScreenRow[];
+  role_perms: string[];
+  user_perms: Record<string, boolean>;
+};
+
+/**
+ * The signed-in user, or null. One RPC (get_me) per request, deduplicated with React cache.
+ * Returns null when signed out, deactivated, or the session was ended by an admin ("sign out everywhere").
+ */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  if (!claims?.claims) return null;
+
+  const { data, error } = await supabase.rpc("get_me");
+  if (error || !data) return null;
+  const me = data as MeRow;
+  if (!me.is_active || !me.session_ok) return null;
+
+  const { access, menu } = resolveScreens(me.kind, me.role_screens ?? {}, me.user_screens ?? []);
+  return {
+    id: me.id,
+    username: me.username,
+    fullName: me.full_name,
+    phone: me.phone,
+    roleKey: me.role_key,
+    roleName: me.role_name,
+    kind: me.kind,
+    isAdmin: me.kind === "admin",
+    department: me.department,
+    managerName: me.manager_name,
+    access,
+    menu,
+    permissions: resolvePermissions(me.kind, me.role_perms ?? [], me.user_perms ?? {}),
+  };
+});
+
+/** For pages: the user, or a redirect to /login. */
+export async function requireUser(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/auth/signout?reason=session");
+  return user;
+}
+
+/** For pages: the user must be allowed to open this screen (admins always are). */
+export async function requireScreen(...keys: string[]): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (user.isAdmin || keys.some((k) => user.access.has(k))) return user;
+  redirect("/no-access");
+}
+
+export async function requireAdmin(): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (!user.isAdmin) redirect("/no-access");
+  return user;
+}
+
+/** Where to land after login: admins on the dashboard, everyone else on مهامي (or their first screen). */
+export function homeFor(user: Pick<CurrentUser, "isAdmin" | "menu" | "access">): string {
+  if (user.isAdmin) return "/dashboard";
+  if (user.access.has("tasks.mine")) return "/tasks";
+  return user.menu.length ? (screenHref(user.menu[0]) ?? "/account") : "/account";
+}
+
+function screenHref(key: string) {
+  return screenByKey(key)?.href;
+}

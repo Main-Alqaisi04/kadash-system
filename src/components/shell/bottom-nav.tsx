@@ -20,7 +20,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
         {mobileItems.map((item) => {
           const active = isActive(pathname, item.href);
           const Icon = item.icon;
-          const danger = item.key === "report";
+          const danger = item.key === "reports.new";
           return (
             <li key={item.key} className="flex-1">
               <Link

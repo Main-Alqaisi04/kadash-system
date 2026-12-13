@@ -1,11 +1,26 @@
+import { Suspense } from "react";
 import { AppShell } from "@/components/shell/app-shell";
-import { SCREEN_KEYS } from "@/lib/nav";
+import { ShellSkeleton } from "@/components/shell/shell-skeleton";
+import { requireUser } from "@/lib/auth";
 
-// Phase 0: every screen is visible and the user is a placeholder.
-// Phase 1 replaces this with the signed-in user, their role defaults and user_screens overrides.
+// The signed-in user is read per request, so the shell streams in behind a Suspense boundary (Cache Components).
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <AppShell allowedScreens={SCREEN_KEYS} user={{ name: "مستخدم تجريبي", roleLabel: "قبل تفعيل الدخول" }} unreadCount={3}>
+    <Suspense fallback={<ShellSkeleton />}>
+      <AuthedShell>{children}</AuthedShell>
+    </Suspense>
+  );
+}
+
+async function AuthedShell({ children }: { children: React.ReactNode }) {
+  const user = await requireUser();
+  return (
+    <AppShell
+      allowedScreens={user.menu}
+      user={{ name: user.fullName, roleLabel: user.roleName }}
+      showBell={user.isAdmin || user.access.has("tasks.notifications")}
+      unreadCount={0}
+    >
       {children}
     </AppShell>
   );
