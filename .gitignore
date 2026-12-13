@@ -1,0 +1,22 @@
+# secrets
+.env
+.env*.local
+
+# deps / build
+node_modules/
+.next/
+out/
+build/
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+
+# supabase cli
+supabase/.temp/
+supabase/.branches/
+
+# misc
+.dist/
+.DS_Store
+npm-debug.log*
+*.pem
