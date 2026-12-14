@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/common/form-sheet";
-import { LinePicker, newLine, selectClass, type PickLine, type PickOption } from "@/components/custody/line-picker";
+import { newLine, selectClass, type PickLine, type PickOption } from "@/components/custody/line-picker";
+import { ItemPicker } from "@/components/custody/item-picker";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { receiveGoodsAction } from "@/app/(app)/custody/actions";
@@ -66,7 +67,7 @@ export function ReceiveForm({
         </Field>
       </div>
       <Field label="ما استلمته فعلاً" required hint="اكتب العدد الذي عددته بنفسك والحالة.">
-        <LinePicker options={options} lines={lines} onChange={setLines} fromBalance={false} />
+        <ItemPicker options={options} lines={lines} onChange={setLines} fromBalance={false} />
       </Field>
       <Field label="ملاحظة">
         <Textarea rows={2} aria-label="ملاحظة" value={notes} onChange={(e) => setNotes(e.target.value)} />

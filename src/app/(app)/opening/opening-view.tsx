@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { StatusBadge } from "@/components/common/status-badge";
+import { FlexMapper } from "./flex-mapper";
 import { PreviewTable, type PreviewRow } from "@/components/import/preview-table";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,6 +31,7 @@ import {
   parseCustodyWorkbook,
   type Directory,
   type HolderChoice,
+  type Grid,
   type LayoutColumn,
   type ParsedLayout,
 } from "@/lib/import/custody-layout";
@@ -88,11 +90,13 @@ export function OpeningView({
   const [decisions, setDecisions] = useState<Record<string, UnitDecision>>({});
   const [skipErrors, setSkipErrors] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [flex, setFlex] = useState<{ name: string; hash: string; grids: Grid[]; importedAt: string | null } | null>(null);
   const [pending, run] = useAction();
 
   async function onFile(f: File | undefined) {
     setFileError(null);
     setResult(null);
+    setFlex(null);
     if (!f) return;
     if (f.size > MAX_FILE_BYTES) return setFileError("الملف أكبر من 10 ميغابايت.");
     setReading(true);
@@ -100,11 +104,12 @@ export function OpeningView({
       const buf = await f.arrayBuffer();
       const [grids, hash] = await Promise.all([readGrids(buf), sha256(buf)]);
       const layout = parseCustodyWorkbook(grids);
+      const check = await checkHashAction(hash);
       if (!layout.columns.length) {
-        setFileError("الملف لا يتبع شكل ملف استلام العهدة (لم يُعثر على أعمدة الكمية والوحدة والحالة).");
+        setFile(null);
+        setFlex({ name: f.name, hash, grids, importedAt: check.ok ? (check.data?.importedAt ?? null) : null });
         return;
       }
-      const check = await checkHashAction(hash);
       setFile({ name: f.name, hash, layout, importedAt: check.ok ? (check.data?.importedAt ?? null) : null });
       setDate(layout.date ?? new Date().toISOString().slice(0, 10));
       setOverrides({});
@@ -178,6 +183,22 @@ export function OpeningView({
             <input type="file" accept={XLSX_ACCEPT} className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
           {fileError && <Alert tone="danger">{fileError}</Alert>}
+          {flex?.importedAt && <Alert tone="danger">هذا الملف استُورد بتاريخ {formatDateTime(flex.importedAt)}. اعكس الاستيراد السابق من السجل أدناه لإعادته.</Alert>}
+          {flex && !flex.importedAt && (
+            <FlexMapper
+              grids={flex.grids}
+              fileName={flex.name}
+              onCancel={() => setFlex(null)}
+              onBuild={(layout) => {
+                setFile({ name: flex.name, hash: flex.hash, layout, importedAt: null });
+                setDate(new Date().toISOString().slice(0, 10));
+                setOverrides({});
+                setDecisions({});
+                setSkipErrors(false);
+                setFlex(null);
+              }}
+            />
+          )}
           {blocked && (
             <Alert tone="danger">
               هذا الملف استُورد بتاريخ {formatDateTime(file!.importedAt!)}. لا يمكن استيراده مرة ثانية. لإعادته، اعكس الاستيراد السابق من

@@ -29,6 +29,8 @@ export type ApprovalsSetting = {
 
 export type NotificationsSetting = { quiet_from: string; quiet_to: string; urgent_overrides: boolean };
 export type IncidentsSetting = { photo_required: boolean };
+/** V2 B3: block a delivery above the recorded balance (default OFF: only a yellow warning, balance may go negative). */
+export type CustodySetting = { block_over_balance: boolean };
 export type FeaturesSetting = {
   prices: boolean;
   ai: { enabled: boolean; provider: string; monthly_limit: number | null; summarize_feedback: boolean };
@@ -51,6 +53,7 @@ export type AllSettings = {
   approvals: ApprovalsSetting;
   notifications: NotificationsSetting;
   incidents: IncidentsSetting;
+  custody: CustodySetting;
   features: FeaturesSetting;
   evaluation: EvaluationSetting;
   maintenance: MaintenanceSetting;
@@ -99,6 +102,8 @@ export function validateSetting(key: SettingKey, v: unknown): string | null {
       if (!HHMM.test(String(o.quiet_from)) || !HHMM.test(String(o.quiet_to))) return "اكتب الوقت بصيغة 22:00";
       if (typeof o.urgent_overrides !== "boolean") return "قيمة غير صالحة";
       return null;
+    case "custody":
+      return typeof o.block_over_balance === "boolean" ? null : "قيمة غير صالحة";
     case "incidents":
       return typeof o.photo_required === "boolean" ? null : "قيمة غير صالحة";
     case "features": {

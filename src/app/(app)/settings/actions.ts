@@ -3,7 +3,7 @@
 import { adminAction, check, ActionError, type ActionResult } from "@/lib/actions";
 import { validateSetting, type SettingKey } from "@/lib/settings";
 
-const KEYS: SettingKey[] = ["company", "sla", "approvals", "notifications", "incidents", "features", "evaluation", "maintenance"];
+const KEYS: SettingKey[] = ["company", "sla", "approvals", "notifications", "incidents", "custody", "features", "evaluation", "maintenance"];
 
 export async function saveSettingAction(key: SettingKey, value: unknown): Promise<ActionResult> {
   if (!KEYS.includes(key)) return { ok: false, error: "إعداد غير معروف" };

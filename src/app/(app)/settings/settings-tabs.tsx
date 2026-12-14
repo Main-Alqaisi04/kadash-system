@@ -40,6 +40,7 @@ const TABS: [string, string][] = [
   ["approvals", "الاعتماد"],
   ["notifications", "الإشعارات"],
   ["incidents", "البلاغات"],
+  ["custody", "العهدة"],
   ["features", "الميزات الاختيارية"],
   ["evaluation", "التقييم"],
   ["maintenance", "الصيانة والبوابة"],
@@ -56,6 +57,7 @@ const TAB_HELP: Record<string, string> = {
   sla: "المدد التي تتحول بعدها المهام من جديد إلى معلق (أصفر) ثم متأخر (أحمر). تؤثر على شاشتي واللوحة والتنبيهات.",
   approvals: "العمليات التي تحتاج اعتماداً قبل الإغلاق ومن يعتمدها. تؤثر على طلبات المواد وإغلاق البلاغات والصيانة وشاشة فريقي.",
   notifications: "ساعات الهدوء وسلوك الإشعارات العاجلة على الجوال. تؤثر على الجرس وإشعارات الدفع.",
+  custody: "هل يُمنع تسليم كمية أكبر من الرصيد المسجّل؟ تؤثر على التسليم والاستلام والأرصدة.",
   incidents: "قواعد البلاغ السريع، مثل إلزام الصورة. تؤثر على شاشة بلاغ سريع وقائمة البلاغات.",
   features: "تشغيل الميزات الاختيارية (أسعار المواد والذكاء الاصطناعي). النظام يعمل كاملاً وهي مطفأة.",
   evaluation: "دورة التقييم الافتراضية. تؤثر على بناء الفورمات وإرسال دورات التقييم.",
@@ -130,6 +132,9 @@ export function SettingsTabs({
       </TabsContent>
       <TabsContent value="notifications">
         <NotificationsTab initial={settings.notifications} />
+      </TabsContent>
+      <TabsContent value="custody">
+        <CustodyTab initial={settings.custody ?? { block_over_balance: false }} />
       </TabsContent>
       <TabsContent value="incidents">
         <IncidentsTab initial={settings.incidents} />
@@ -354,6 +359,27 @@ function NotificationsTab({ initial }: { initial: AllSettings["notifications"] }
           onChange={(x) => setV({ ...v, urgent_overrides: x })}
         />
         <SaveBar k="notifications" value={v} label="إعدادات الإشعارات" />
+      </CardContent>
+    </Card>
+  );
+}
+
+function CustodyTab({ initial }: { initial: AllSettings["custody"] }) {
+  const [v, setV] = useState(initial);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>التسليم والرصيد</CardTitle>
+        <p className="text-sm text-muted-foreground">الافتراضي مطفأ: يُسمح بالتسليم مع تحذير أصفر، ويظهر الرصيد السالب بالأحمر في الأرصدة.</p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <SwitchRow
+          label="منع التسليم بأكثر من الرصيد"
+          hint="عند التشغيل يرفض النظام أي تسليم أكبر من الرصيد المسجّل"
+          checked={v.block_over_balance}
+          onChange={(x) => setV({ block_over_balance: x })}
+        />
+        <SaveBar k="custody" value={v} label="إعدادات العهدة" />
       </CardContent>
     </Card>
   );

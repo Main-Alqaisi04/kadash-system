@@ -7,16 +7,23 @@ import { Field, FormSheet } from "@/components/common/form-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { copyRulesAction, deleteRuleAction, saveRuleAction } from "@/app/(app)/requests/actions";
+import { saveItemAction } from "@/app/(app)/items/actions";
 import { selectClass } from "@/components/custody/line-picker";
 import type { ItemOption, RuleRow } from "@/lib/data/waste";
 import { formatNumber } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 
+/** V2 B6: the form speaks in plain numbers (expected N, green up to G, yellow up to M, red above); the database keeps percentages. */
 type Form = { id?: string; itemId: string; scope: "apartment" | "floor"; typeId: string; projectId: string; expected: string; green: string; yellow: string; notes: string };
-const EMPTY: Form = { itemId: "", scope: "apartment", typeId: "", projectId: "", expected: "", green: "100", yellow: "125", notes: "" };
+const EMPTY: Form = { itemId: "", scope: "apartment", typeId: "", projectId: "", expected: "", green: "", yellow: "", notes: "" };
+const pctOf = (qty: string, expected: string) => String(Math.round((Number(qty) / Number(expected)) * 100));
+const qtyOf = (pct: number, expected: number) => String(Math.round(((expected * pct) / 100) * 1000) / 1000);
 
 /** Consumption rules: expected quantity per item × apartment type (or floor), with the green / yellow limits in percent. */
-export function RulesManager({ rules, items, types, projects, canEdit }: { rules: RuleRow[]; items: ItemOption[]; types: { id: string; name: string }[]; projects: { id: string; name: string }[]; canEdit: boolean }) {
+export function RulesManager({ rules, items: baseItems, types, projects, units, canEdit }: { rules: RuleRow[]; items: ItemOption[]; types: { id: string; name: string }[]; projects: { id: string; name: string }[]; units: { id: string; name: string }[]; canEdit: boolean }) {
+  const [extra, setExtra] = useState<ItemOption[]>([]);
+  const [newItem, setNewItem] = useState<{ name: string; unitId: string } | null>(null);
+  const items = [...baseItems, ...extra];
   const [form, setForm] = useState<Form | null>(null);
   const [copy, setCopy] = useState<{ from: string; to: string; overwrite: boolean } | null>(null);
   const [del, setDel] = useState<RuleRow | null>(null);
@@ -31,7 +38,7 @@ export function RulesManager({ rules, items, types, projects, canEdit }: { rules
     if (!form) return;
     setError(null);
     run(
-      () => saveRuleAction({ id: form.id, itemId: form.itemId, scope: form.scope, typeId: form.typeId || null, projectId: form.projectId || null, expected: form.expected, green: form.green, yellow: form.yellow, notes: form.notes }),
+      () => saveRuleAction({ id: form.id, itemId: form.itemId, scope: form.scope, typeId: form.typeId || null, projectId: form.projectId || null, expected: form.expected, green: pctOf(form.green || form.expected, form.expected), yellow: pctOf(form.yellow || String(Number(form.expected) * 1.25), form.expected), notes: form.notes }),
       "تم حفظ القاعدة ✓",
       () => setForm(null),
     );
@@ -61,13 +68,13 @@ export function RulesManager({ rules, items, types, projects, canEdit }: { rules
                 <div className="min-w-0">
                   <p className="font-bold">{r.itemName}</p>
                   <p className="text-sm text-muted-foreground">
-                    المتوقع {formatNumber(r.expectedQty)} {r.unitName} · أخضر حتى {r.greenPct}% · أصفر حتى {r.yellowPct}% · أحمر أعلى
+                    المتوقع {formatNumber(r.expectedQty)} {r.unitName} · أخضر حتى {formatNumber(Number(qtyOf(r.greenPct, r.expectedQty)))} · أصفر حتى {formatNumber(Number(qtyOf(r.yellowPct, r.expectedQty)))} · أحمر فوق ذلك
                     {r.projectName ? ` · مشروع ${r.projectName}` : ""}
                   </p>
                 </div>
                 {canEdit && (
                   <div className="flex gap-2">
-                    <Button variant="outline" aria-label={`تعديل ${r.itemName}`} onClick={() => setForm({ id: r.id, itemId: r.itemId, scope: r.scope, typeId: r.typeId ?? "", projectId: r.projectId ?? "", expected: String(r.expectedQty), green: String(r.greenPct), yellow: String(r.yellowPct), notes: r.notes ?? "" })}>
+                    <Button variant="outline" aria-label={`تعديل ${r.itemName}`} onClick={() => setForm({ id: r.id, itemId: r.itemId, scope: r.scope, typeId: r.typeId ?? "", projectId: r.projectId ?? "", expected: String(r.expectedQty), green: qtyOf(r.greenPct, r.expectedQty), yellow: qtyOf(r.yellowPct, r.expectedQty), notes: r.notes ?? "" })}>
                       <Pencil className="size-5" />
                     </Button>
                     <Button variant="outline" aria-label={`حذف ${r.itemName}`} onClick={() => setDel(r)}>
@@ -93,6 +100,28 @@ export function RulesManager({ rules, items, types, projects, canEdit }: { rules
               ))}
             </select>
           </Field>
+          {!form.id && (
+            <div className="space-y-2">
+              {!newItem ? (
+                <Button type="button" variant="outline" onClick={() => setNewItem({ name: "", unitId: units[0]?.id ?? "" })}>
+                  <Plus className="size-5" />
+                  المادة غير موجودة؟ أنشئها الآن
+                </Button>
+              ) : (
+                <div className="space-y-2 rounded-lg border border-dashed p-3">
+                  <Input aria-label="اسم المادة الجديدة" placeholder="اسم المادة" value={newItem.name} onChange={(e) => setNewItem({ ...newItem, name: e.target.value })} />
+                  <select className={selectClass} aria-label="وحدة المادة الجديدة" value={newItem.unitId} onChange={(e) => setNewItem({ ...newItem, unitId: e.target.value })}>
+                    {units.map((u) => (
+                      <option key={u.id} value={u.id}>{u.name}</option>
+                    ))}
+                  </select>
+                  <Button type="button" disabled={pending || !newItem.name.trim()} onClick={() => run(() => saveItemAction({ name: newItem.name, itemClass: "consumable", category: "", unitId: newItem.unitId, shape: "", size: "", estPrice: "", notes: "", active: true, conversions: [] }), "أُنشئت المادة ✓", (id) => { if (!id) return; setExtra((x) => [...x, { id, name: newItem.name.trim(), unit: units.find((u) => u.id === newItem.unitId)?.name ?? "", itemClass: "consumable", shape: null, size: null }]); patch({ itemId: id }); setNewItem(null); })}>
+                    إنشاء واختيارها
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
           <Field label="تنطبق على" required>
             <select className={selectClass} value={form.scope} onChange={(e) => patch({ scope: e.target.value as Form["scope"] })} aria-label="تنطبق على" disabled={!!form.id}>
               <option value="apartment">شقة (حسب النموذج)</option>
@@ -125,11 +154,11 @@ export function RulesManager({ rules, items, types, projects, canEdit }: { rules
             <Input type="number" inputMode="decimal" min={0} step="any" aria-label="الكمية المتوقعة" value={form.expected} onChange={(e) => patch({ expected: e.target.value })} />
           </Field>
           <div className="grid grid-cols-2 gap-2">
-            <Field label="الأخضر حتى %" required>
-              <Input type="number" inputMode="numeric" aria-label="حد الأخضر" value={form.green} onChange={(e) => patch({ green: e.target.value })} />
+            <Field label="أخضر حتى (كمية)" required hint="حتى هذه الكمية أخضر.">
+              <Input type="number" inputMode="decimal" step="any" aria-label="أخضر حتى" placeholder={form.expected} value={form.green} onChange={(e) => patch({ green: e.target.value })} />
             </Field>
-            <Field label="الأصفر حتى %" required hint="فوقه أحمر.">
-              <Input type="number" inputMode="numeric" aria-label="حد الأصفر" value={form.yellow} onChange={(e) => patch({ yellow: e.target.value })} />
+            <Field label="أصفر حتى (كمية)" required hint="فوقه أحمر.">
+              <Input type="number" inputMode="decimal" step="any" aria-label="أصفر حتى" placeholder={form.expected ? String(Number(form.expected) * 1.25) : ""} value={form.yellow} onChange={(e) => patch({ yellow: e.target.value })} />
             </Field>
           </div>
           <Field label="ملاحظة">

@@ -8,7 +8,8 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { completeTicketAction, startTicketAction, uploadJobPhotosAction } from "@/app/(app)/maintenance/actions";
-import { LinePicker, newLine, type PickLine, type PickOption } from "@/components/custody/line-picker";
+import { newLine, type PickLine, type PickOption } from "@/components/custody/line-picker";
+import { ItemPicker } from "@/components/custody/item-picker";
 import type { TicketRow } from "@/lib/data/maintenance";
 import { formatTime } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
@@ -127,7 +128,7 @@ export function JobCard({ ticket: t, before, after, options }: { ticket: TicketR
             children: started ? (
               <div className="space-y-2 rounded-xl border bg-card p-3">
                 {options.length > 0 ? (
-                  <LinePicker options={options} lines={lines} onChange={setLines} fromBalance addLabel="إضافة مادة" />
+                  <ItemPicker options={options} lines={lines} onChange={setLines} fromBalance addLabel="إضافة مادة" />
                 ) : (
                   <p className="text-muted-foreground">لا توجد مواد في عهدتك.</p>
                 )}

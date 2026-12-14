@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/common/form-sheet";
-import { LinePicker, newLine, selectClass, type PickLine } from "@/components/custody/line-picker";
+import { newLine, selectClass, type PickLine } from "@/components/custody/line-picker";
+import { ItemPicker } from "@/components/custody/item-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -49,7 +50,7 @@ function MoveForm({ stocks, receivers }: { stocks: HolderStock[]; receivers: Rec
           {stocks.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
       </Field>
-      {src && <Field label="المواد" required><LinePicker options={src.options} lines={lines} onChange={setLines} fromBalance /></Field>}
+      {src && <Field label="المواد" required><ItemPicker options={src.options} lines={lines} onChange={setLines} fromBalance /></Field>}
       <Field label="إلى" required>
         <select className={selectClass} value={to} onChange={(e) => setTo(e.target.value)} aria-label="إلى">
           <option value="">اختر…</option>

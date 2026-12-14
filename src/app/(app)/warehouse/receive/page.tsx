@@ -14,10 +14,10 @@ async function Form() {
   const [{ data: wh }, { data: parties }, { data: items }] = await Promise.all([
     supabase.from("warehouses").select("id, name").eq("active", true).order("name"),
     supabase.from("external_parties").select("id, name").eq("kind", "supplier").eq("active", true).order("name"),
-    supabase.from("items").select("id, name, units(name, allow_decimal)").eq("active", true).order("name"),
+    supabase.from("items").select("id, name, item_class, units(name, allow_decimal), item_groups(name)").eq("active", true).order("name"),
   ]);
-  type It = { id: string; name: string; units: { name: string; allow_decimal: boolean } | null };
-  const options = ((items ?? []) as unknown as It[]).map((i) => ({ itemId: i.id, name: i.name, unit: i.units?.name ?? "", decimal: !!i.units?.allow_decimal }));
+  type It = { id: string; name: string; item_class: "consumable" | "asset" | "tool"; units: { name: string; allow_decimal: boolean } | null; item_groups: { name: string } | null };
+  const options = ((items ?? []) as unknown as It[]).map((i) => ({ itemId: i.id, name: i.name, unit: i.units?.name ?? "", decimal: !!i.units?.allow_decimal, group: i.item_groups?.name, itemClass: i.item_class }));
   return <ReceiveForm warehouses={wh ?? []} suppliers={parties ?? []} options={options} />;
 }
 

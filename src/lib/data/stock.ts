@@ -35,6 +35,7 @@ export type StockRow = {
   unitName: string;
   condition: Condition;
   qty: number;
+  groupName: string | null;
 };
 
 type HolderDb = {
@@ -100,17 +101,18 @@ export type ItemInfo = {
   itemClass: ItemClass;
   unitId: string;
   unitName: string;
+  groupName: string | null;
 };
 
 export const getItemIndex = cache(async (): Promise<Map<string, ItemInfo>> => {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("items").select("id, code, name, item_class, unit_id, units(name)");
+  const { data, error } = await supabase.from("items").select("id, code, name, item_class, unit_id, units(name), item_groups(name)");
   if (error) throw error;
-  type Row = { id: string; code: string; name: string; item_class: ItemClass; unit_id: string; units: { name: string } | null };
+  type Row = { id: string; code: string; name: string; item_class: ItemClass; unit_id: string; units: { name: string } | null; item_groups: { name: string } | null };
   return new Map(
     ((data ?? []) as unknown as Row[]).map((i) => [
       i.id,
-      { id: i.id, code: i.code, name: i.name, itemClass: i.item_class, unitId: i.unit_id, unitName: i.units?.name ?? "" },
+      { id: i.id, code: i.code, name: i.name, itemClass: i.item_class, unitId: i.unit_id, unitName: i.units?.name ?? "", groupName: i.item_groups?.name ?? null },
     ]),
   );
 });
@@ -137,6 +139,7 @@ export async function getStock(opts: { holderIds?: string[]; itemId?: string } =
         itemName: it?.name ?? "—",
         itemClass: it?.itemClass ?? "asset",
         unitName: it?.unitName ?? "",
+        groupName: it?.groupName ?? null,
         condition: r.condition,
         qty: Number(r.qty),
       };

@@ -38,10 +38,18 @@ export async function saveItemAction(input: ItemInput): Promise<ActionResult<str
     if (conversions.some((c) => c.unit_id === input.unitId)) throw new ActionError("وحدة التعبئة لا تكون نفس وحدة المادة");
     if (new Set(conversions.map((c) => c.unit_id)).size !== conversions.length) throw new ActionError("كل وحدة تعبئة مرة واحدة");
 
+    // the group is the source of truth for the category text: find or create it by name
+    const catName = t(input.category) || null;
+    let groupId: string | null = null;
+    if (catName) {
+      const { data: g } = check(await supabase.from("item_groups").select("id").eq("name", catName).maybeSingle());
+      groupId = g?.id ?? check(await supabase.from("item_groups").insert({ name: catName }).select("id").single()).data!.id;
+    }
     const row = {
       name,
       item_class: input.itemClass,
-      category: t(input.category) || null,
+      category: catName,
+      group_id: groupId,
       unit_id: input.unitId,
       shape: t(input.shape) || null,
       size: t(input.size) || null,
@@ -190,5 +198,45 @@ export async function addToolAction(input: ToolInput): Promise<ActionResult> {
 export async function deleteToolAction(id: string): Promise<ActionResult> {
   return userAction(canEditCatalog, async ({ supabase }) => {
     check(await supabase.from("tools").delete().eq("id", id));
+  });
+}
+
+// V2 B1/B4: groups, review of items typed on the spot, balance correction ----------------------------------------------
+export async function saveGroupAction(input: { id?: string; name: string }): Promise<ActionResult> {
+  return userAction(canEditCatalog, async ({ supabase }) => {
+    const name = t(input.name);
+    if (!name) throw new ActionError("اكتب اسم المجموعة");
+    if (input.id) check(await supabase.from("item_groups").update({ name }).eq("id", input.id));
+    else check(await supabase.from("item_groups").insert({ name }));
+  });
+}
+
+export async function deleteGroupAction(id: string): Promise<ActionResult> {
+  return userAction(canEditCatalog, async ({ supabase }) => {
+    check(await supabase.from("items").update({ group_id: null, category: null }).eq("group_id", id));
+    check(await supabase.from("item_groups").delete().eq("id", id));
+  });
+}
+
+export async function approveItemAction(id: string, name: string): Promise<ActionResult> {
+  return userAction(canEditCatalog, async ({ supabase }) => {
+    check(await supabase.rpc("approve_item", { p_id: id, p_name: t(name) || null }));
+  });
+}
+
+export async function mergeItemsAction(from: string, into: string): Promise<ActionResult> {
+  return userAction(canEditCatalog, async ({ supabase }) => {
+    if (!into) throw new ActionError("اختر المادة التي تُدمج فيها");
+    check(await supabase.rpc("merge_items", { p_from: from, p_into: into }));
+  });
+}
+
+/** Set a holder's balance of one item to a number by adding a correction movement (never editing the old ones). */
+export async function correctBalanceAction(input: { holderId: string; itemId: string; condition: string; newQty: string; reason: string }): Promise<ActionResult> {
+  return userAction(canEditCatalog, async ({ supabase }) => {
+    const q = Number(input.newQty);
+    if (!(q >= 0) || input.newQty === "") throw new ActionError("اكتب الرصيد الصحيح (رقم)");
+    if (!t(input.reason)) throw new ActionError("اكتب سبب التصحيح");
+    check(await supabase.rpc("correct_balance", { p_holder: input.holderId, p_item: input.itemId, p_cond: input.condition, p_new_qty: q, p_reason: t(input.reason) }));
   });
 }

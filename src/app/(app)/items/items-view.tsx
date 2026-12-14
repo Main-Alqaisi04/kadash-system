@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { ItemRow, UnitFull } from "@/lib/data/items";
+import type { GroupRow, ItemRow, PendingItem, UnitFull } from "@/lib/data/items";
 import { downloadXlsx } from "@/lib/excel";
 import { formatNumber } from "@/lib/format";
 import { ITEM_CLASS_UI, type ItemClass } from "@/lib/ui-labels";
@@ -19,6 +19,7 @@ import { useAction } from "@/lib/use-action";
 import { setItemsActiveAction, setItemsClassAction } from "./actions";
 import { ItemSheet } from "./item-sheet";
 import { ItemsImport, downloadTemplate } from "./items-import";
+import { GroupsTab, ReviewTab } from "./groups-tab";
 import { UnitsTab } from "./units-tab";
 
 const ALL = "all";
@@ -27,6 +28,8 @@ const CLASSES = Object.keys(ITEM_CLASS_UI) as ItemClass[];
 export function ItemsView({
   items,
   units,
+  groups,
+  pendingItems,
   canEdit,
   canExport,
   prices,
@@ -34,6 +37,8 @@ export function ItemsView({
 }: {
   items: ItemRow[];
   units: UnitFull[];
+  groups: GroupRow[];
+  pendingItems: PendingItem[];
   canEdit: boolean;
   canExport: boolean;
   prices: boolean;
@@ -117,6 +122,12 @@ export function ItemsView({
       <TabsList>
         <TabsTrigger value="items" className="px-3">
           المواد
+        </TabsTrigger>
+        <TabsTrigger value="groups" className="px-3">
+          المجموعات
+        </TabsTrigger>
+        <TabsTrigger value="review" className="px-3">
+          بانتظار المراجعة{pendingItems.length ? ` (${pendingItems.length})` : ""}
         </TabsTrigger>
         <TabsTrigger value="units" className="px-3">
           الوحدات
@@ -316,6 +327,12 @@ export function ItemsView({
         )}
       </TabsContent>
 
+      <TabsContent value="groups">
+        <GroupsTab groups={groups} canEdit={canEdit} />
+      </TabsContent>
+      <TabsContent value="review">
+        <ReviewTab pendingItems={pendingItems} items={items} canEdit={canEdit} />
+      </TabsContent>
       <TabsContent value="units">
         <UnitsTab units={units} canEdit={canEdit} />
       </TabsContent>

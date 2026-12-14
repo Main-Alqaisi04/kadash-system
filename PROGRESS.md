@@ -3,7 +3,7 @@
 > Resume rule: when told "continue from PROGRESS.md", read this file, then `BUILD_PLAN.md` (checked items + "قرارات أثناء البناء"), then continue with **Next**.
 
 ## Status
-- **Current phase:** Phase 13 (V2). Batch A done (build/lint/tsc clean, e2e-phaseA passes). **Next:** Batch B (materials, groups, ItemPicker, external parties, flexible import, rules), then Batch C, then full regression + one combined test list. Phases 8+9 await the user's tests.
+- **Current phase:** Phase 13 (V2). Batches A and B done (build/lint/tsc clean, e2e-phaseA + e2e-phaseB pass). **Next:** Batch C (notifications + sound + categories, admin messages, WhatsApp, persistent session, rating exports), then full regression + one combined test list.
 - **Next:** Phase 13 batch B → C → regression; then Phase 10/12.
 - **Checkpoints:** stop after Phase 0, 1, 1.5, 2, 3 (all done). Phases 4+5 and 6+11 were built together on request.
 - **Rule for every later phase:** fill that phase's dashboard card with real numbers + Realtime (BUILD_PLAN Phase 1.5, decisions 53–54).
@@ -87,6 +87,10 @@
 - Migrations 0021–0023 (user_prefs, labels, dashboard defaults, get_me v2, warehouse.board). Screens per design-refs: keeper board, driver receive card, technician job card, admin dashboard, engineer board. Screenshots: scripts/shots/A. Test: scripts/e2e-phaseA.mjs.
 - Settings: menu manager (drag/↑↓, القائمة/المزيد/مخفي per role/user/self), التسميات tab, help line per tab, number-input overlap fixed. Account: phone/desktop switch.
 - Known: rls:check phase 3 fails on the real imported data (decision 109); older e2e scripts still use old UI texts (مهامي, تمت الصيانة, استلمت كاملاً) — updated in the final regression.
+
+### Phase 13 / Batch B (V2): materials, groups, picker, external parties, import, rules
+- Migrations 0024–0025: item_groups (+trigger sync with items.category), more units, custody.block_over_balance, transfers.proof_path, create_pending_item / receive_external / approve_item / merge_items / correct_balance.
+- ItemPicker everywhere; items page tabs المجموعات + بانتظار المراجعة; stock page: تصحيح + red negative; settings tab العهدة; /rules in plain numbers with item creation; flexible import (flex-mapper) in /opening; proof photo on handover. Test: scripts/e2e-phaseB.mjs.
 
 ## Commands
 | What | Command |

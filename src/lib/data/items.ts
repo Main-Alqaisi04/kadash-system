@@ -91,3 +91,33 @@ export async function listItems(): Promise<ItemRow[]> {
     balance: Math.round((bal.get(i.id) ?? 0) * 1000) / 1000,
   }));
 }
+
+export type GroupRow = { id: string; name: string; count: number };
+export async function listGroups(): Promise<GroupRow[]> {
+  const supabase = await createClient();
+  const [{ data, error }, { data: used }] = await Promise.all([
+    supabase.from("item_groups").select("id, name").eq("active", true).order("sort").order("name"),
+    supabase.from("items").select("group_id").not("group_id", "is", null),
+  ]);
+  if (error) throw error;
+  const n = new Map<string, number>();
+  for (const r of used ?? []) n.set(r.group_id as string, (n.get(r.group_id as string) ?? 0) + 1);
+  return (data ?? []).map((g) => ({ id: g.id as string, name: g.name as string, count: n.get(g.id as string) ?? 0 }));
+}
+
+export type PendingItem = { id: string; name: string; unitName: string; unitId: string; by: string | null; createdAt: string; balance: number };
+export async function listPendingItems(): Promise<PendingItem[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("items")
+    .select("id, name, unit_id, created_at, units(name), users:proposed_by(full_name)")
+    .eq("review_status", "pending")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  const ids = (data ?? []).map((i) => i.id as string);
+  const { data: stock } = ids.length ? await supabase.from("v_stock").select("item_id, qty").in("item_id", ids) : { data: [] };
+  const bal = new Map<string, number>();
+  for (const s of stock ?? []) bal.set(s.item_id as string, (bal.get(s.item_id as string) ?? 0) + Number(s.qty));
+  type R = { id: string; name: string; unit_id: string; created_at: string; units: { name: string } | null; users: { full_name: string } | null };
+  return ((data ?? []) as unknown as R[]).map((i) => ({ id: i.id, name: i.name, unitId: i.unit_id, unitName: i.units?.name ?? "", by: i.users?.full_name ?? null, createdAt: i.created_at, balance: bal.get(i.id) ?? 0 }));
+}

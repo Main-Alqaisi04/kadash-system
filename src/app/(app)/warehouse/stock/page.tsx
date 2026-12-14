@@ -3,8 +3,9 @@ import { Suspense } from "react";
 import { Boxes } from "lucide-react";
 import { CardListSkeleton, EmptyState, PageHeader } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/status-badge";
+import { CorrectBalance } from "@/components/custody/correct-balance";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
-import { requireScreen } from "@/lib/auth";
+import { requireScreen, getCurrentUser } from "@/lib/auth";
 import { getHolders, getStock } from "@/lib/data/stock";
 import { formatNumber } from "@/lib/format";
 import { CONDITION_UI, ITEM_CLASS_UI } from "@/lib/ui-labels";
@@ -12,6 +13,8 @@ import { CONDITION_UI, ITEM_CLASS_UI } from "@/lib/ui-labels";
 export const metadata: Metadata = { title: "الأرصدة" };
 
 async function Body() {
+  const me = await getCurrentUser();
+  const canFix = !!me && (me.isAdmin || me.permissions.has("warehouse.edit"));
   const [holders, stock] = await Promise.all([getHolders(), getStock()]);
   const groups = [
     { title: "المستودعات", rows: stock.filter((s) => holders.get(s.holderId)?.kind === "warehouse") },
@@ -32,6 +35,7 @@ async function Body() {
                     <th className="p-3 text-start">النوع</th>
                     <th className="p-3 text-start">الحالة</th>
                     <th className="p-3 text-end">الكمية</th>
+                    {canFix && <th className="p-3" />}
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -45,7 +49,8 @@ async function Body() {
                       </td>
                       <td className="p-3"><StatusBadge tone={ITEM_CLASS_UI[s.itemClass].tone}>{ITEM_CLASS_UI[s.itemClass].label}</StatusBadge></td>
                       <td className="p-3">{CONDITION_UI[s.condition].label}</td>
-                      <td className="p-3 text-end font-bold">{formatNumber(s.qty)} <span className="font-normal text-muted-foreground">{s.unitName}</span></td>
+                      <td className={`p-3 text-end font-bold ${s.qty < 0 ? "text-danger" : ""}`} data-negative={s.qty < 0 || undefined}>{formatNumber(s.qty)} <span className="font-normal text-muted-foreground">{s.unitName}</span>{s.qty < 0 && <span className="block text-sm font-medium">رصيد سالب: سُلّم أكثر من المسجّل</span>}</td>
+                      {canFix && (<td className="p-3 text-end"><CorrectBalance holderId={s.holderId} itemId={s.itemId} condition={s.condition} name={s.itemName} qty={s.qty} unit={s.unitName} /></td>)}
                     </tr>
                   ))}
                 </tbody>

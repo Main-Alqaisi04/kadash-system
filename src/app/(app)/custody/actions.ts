@@ -217,3 +217,39 @@ export async function markNotificationsReadAction(): Promise<ActionResult> {
     check(await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.id).is("read_at", null));
   });
 }
+
+// V2 B4: "استلمت من جهة خارجية" and an item typed on the spot (awaiting admin review) ------------------------------
+export async function receiveExternalAction(input: { partyId: string; lines: LineInput[]; notes: string }): Promise<ActionResult<DocResult>> {
+  return userAction(everyone, async ({ supabase }) => {
+    if (!input.partyId) throw new ActionError("اختر الجهة الخارجية.");
+    const res = check(await supabase.rpc("receive_external", { p_party: input.partyId, p_lines: toLines(input.lines), p_notes: text(input.notes) || null }));
+    return doc(res.data);
+  });
+}
+
+export async function createPendingItemAction(input: { name: string; unitId: string; itemClass: "consumable" | "asset" | "tool" }): Promise<ActionResult<string>> {
+  return userAction(everyone, async ({ supabase }) => {
+    if (!text(input.name)) throw new ActionError("اكتب اسم المادة.");
+    if (!input.unitId) throw new ActionError("اختر الوحدة.");
+    const res = check(await supabase.rpc("create_pending_item", { p_name: text(input.name), p_unit: input.unitId, p_class: input.itemClass }));
+    return res.data as string;
+  });
+}
+
+/** Optional proof photo of a handover ("إرفاق صورة الإثبات"): stored privately, linked to the transfer the caller created. */
+export async function attachProofAction(form: FormData): Promise<ActionResult> {
+  return userAction(everyone, async ({ supabase, user }) => {
+    const id = text(form.get("id"));
+    const photo = form.get("photo");
+    if (!(photo instanceof File) || photo.size === 0) throw new ActionError("لا توجد صورة.");
+    if (!photo.type.startsWith("image/")) throw new ActionError("الملف المرفق يجب أن يكون صورة.");
+    if (photo.size > 5 * 1024 * 1024) throw new ActionError("الصورة أكبر من 5 ميغابايت.");
+    const { data } = check(await supabase.from("transfers").select("id, created_by").eq("id", id).maybeSingle());
+    if (!data || data.created_by !== user.id) throw new ActionError("لا يمكنك إرفاق صورة بهذه الحركة.");
+    const admin = createAdminClient();
+    const path = `${id}/proof-${Date.now()}.${(photo.type.split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "")}`;
+    const up = await admin.storage.from("transfer-photos").upload(path, Buffer.from(await photo.arrayBuffer()), { contentType: photo.type });
+    if (up.error) throw new ActionError("تعذر رفع الصورة.");
+    await admin.from("transfers").update({ proof_path: path }).eq("id", id);
+  });
+}

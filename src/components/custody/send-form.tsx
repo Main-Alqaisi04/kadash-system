@@ -5,9 +5,10 @@ import { toast } from "sonner";
 import { Field, FormSheet } from "@/components/common/form-sheet";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { confirmersAction, sendTransferAction, type SendInput } from "@/app/(app)/custody/actions";
+import { attachProofAction, confirmersAction, sendTransferAction, type SendInput } from "@/app/(app)/custody/actions";
 import type { Receiver } from "@/lib/data/transfers";
-import { LinePicker, newLine, selectClass, type PickLine, type PickOption } from "./line-picker";
+import { newLine, selectClass, type PickLine, type PickOption } from "./line-picker";
+import { ItemPicker } from "./item-picker";
 
 const GROUPS: { kinds: Receiver["kind"][]; label: string }[] = [
   { kinds: ["user"], label: "أشخاص" },
@@ -38,6 +39,7 @@ export function useSendForm({ mode, fromHolder, options, receivers, chain = null
   const [confirmer, setConfirmer] = useState("");
   const [confirmers, setConfirmers] = useState<{ id: string; name: string; role: string }[]>([]);
   const [notes, setNotes] = useState("");
+  const [proof, setProof] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -73,7 +75,15 @@ export function useSendForm({ mode, fromHolder, options, receivers, chain = null
         notes,
       });
       if (!res.ok) return setError(res.error);
+      if (proof && res.data?.id) {
+        const fd = new FormData();
+        fd.set("id", res.data.id);
+        fd.set("photo", proof);
+        const up = await attachProofAction(fd);
+        if (!up.ok) toast.error(up.error);
+      }
       toast.success(`تم الإرسال ${res.data?.docNo ?? ""} — بانتظار تأكيد ${target.label}`);
+      setProof(null);
       setLines([newLine()]);
       setTo("");
       setNotes("");
@@ -114,8 +124,13 @@ export function useSendForm({ mode, fromHolder, options, receivers, chain = null
         </Field>
       )}
       <Field label="المواد" required>
-        <LinePicker options={options} lines={lines} onChange={setLines} fromBalance />
+        <ItemPicker options={options} lines={lines} onChange={setLines} fromBalance />
       </Field>
+      {mode === "handover" && (
+        <Field label="إرفاق صورة الإثبات (اختياري)">
+          <input type="file" accept="image/*" capture="environment" aria-label="صورة الإثبات" className="block w-full text-base file:me-3 file:h-12 file:rounded-md file:border file:bg-card file:px-4" onChange={(e) => setProof(e.target.files?.[0] ?? null)} />
+        </Field>
+      )}
       <Field label="ملاحظة">
         <Textarea rows={2} aria-label="ملاحظة" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>

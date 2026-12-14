@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/common/states";
 import { requireScreen } from "@/lib/auth";
 import { getSettings } from "@/lib/data/admin";
-import { listItems, listUnits } from "@/lib/data/items";
+import { listGroups, listItems, listPendingItems, listUnits } from "@/lib/data/items";
 import type { AllSettings } from "@/lib/settings";
 import { ItemsView } from "./items-view";
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "المواد" };
 export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
   const user = await requireScreen("projects.items");
   const sp = await searchParams;
-  const [items, units, settings] = await Promise.all([listItems(), listUnits(), getSettings()]);
+  const [items, units, settings, groups, pendingItems] = await Promise.all([listItems(), listUnits(), getSettings(), listGroups(), listPendingItems()]);
   const prices = Boolean((settings as AllSettings).features?.prices);
   return (
     <>
@@ -22,10 +22,12 @@ export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
       <ItemsView
         items={items}
         units={units}
+        groups={groups}
+        pendingItems={pendingItems}
         canEdit={user.isAdmin || user.permissions.has("projects.edit") || user.permissions.has("warehouse.edit")}
         canExport={user.isAdmin || user.permissions.has("projects.export") || user.permissions.has("warehouse.export")}
         prices={prices}
-        initialTab={sp.tab === "units" ? "units" : "items"}
+        initialTab={sp.review ? "review" : ["units", "groups", "review"].includes(String(sp.tab)) ? String(sp.tab) : "items"}
       />
     </>
   );

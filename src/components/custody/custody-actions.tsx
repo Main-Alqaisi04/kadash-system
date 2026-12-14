@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { consumeAction } from "@/app/(app)/custody/actions";
 import type { HolderStock, Receiver } from "@/lib/data/transfers";
-import { LinePicker, newLine, selectClass, type PickLine } from "./line-picker";
+import { newLine, selectClass, type PickLine } from "./line-picker";
+import { ItemPicker } from "./item-picker";
 import { SendSheet } from "./send-form";
 
 type Mode = "handover" | "return" | "consume";
@@ -109,7 +110,7 @@ function ConsumeSheet({ holder, onClose }: { holder: HolderStock; onClose: () =>
       submitLabel="سجّلت الاستهلاك"
     >
       <Field label="المواد" required>
-        <LinePicker options={holder.consumeOptions} lines={lines} onChange={setLines} fromBalance />
+        <ItemPicker options={holder.consumeOptions} lines={lines} onChange={setLines} fromBalance />
       </Field>
       <Field label="ملاحظة">
         <Textarea rows={2} aria-label="ملاحظة" value={notes} onChange={(e) => setNotes(e.target.value)} />

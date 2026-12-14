@@ -216,7 +216,7 @@ export async function getHolderStocks(holders: HolderInfo[]): Promise<HolderStoc
   return holders
     .map((h) => {
       const rows = stock.filter((s) => s.holderId === h.id && s.qty > 0);
-      const toOption = (s: (typeof rows)[number]): PickOption => ({ itemId: s.itemId, name: s.itemName, unit: s.unitName, condition: s.condition, max: s.qty, decimal: decimal.has(s.unitName) });
+      const toOption = (s: (typeof rows)[number]): PickOption => ({ itemId: s.itemId, name: s.itemName, unit: s.unitName, condition: s.condition, max: s.qty, decimal: decimal.has(s.unitName), group: s.groupName ?? undefined, itemClass: s.itemClass });
       return {
         id: h.id,
         label: h.kind === "user" ? (h.projectName ?? "بدون مشروع") : `${h.name}${h.projectName ? ` · ${h.projectName}` : ""}`,
