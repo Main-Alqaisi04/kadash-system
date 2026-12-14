@@ -25,7 +25,7 @@ export default async function Page() {
   const user = await requireScreen("maintenance.jobs");
   return (
     <>
-      <PageHeader title="مهام الصيانة" description="تبقى المهمة ظاهرة حتى تضغط «تمت الصيانة» بعد صور قبل وبعد." />
+      <PageHeader title="مهام الصيانة" description="تبقى المهمة ظاهرة حتى تضغط «تم إنجاز الصيانة» بعد صور قبل وبعد." />
       <div className="mb-3">
         <LiveRefresh tables={["maintenance_tickets", "tasks"]} />
       </div>

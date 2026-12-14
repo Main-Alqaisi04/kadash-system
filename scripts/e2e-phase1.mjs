@@ -37,9 +37,9 @@ try {
 
   console.log("2. Driver");
   await other.login("driver");
-  ok((await other.url()) === "/tasks", "driver lands on مهامي", await other.url());
+  ok((await other.url()) === "/home", "driver lands on شاشتي", await other.url());
   const dm = await menu(other);
-  ok(dm.includes("مهامي") && dm.includes("عهدتي") && dm.includes("بلاغ سريع") && !dm.includes("المستخدمون"), "driver menu is limited", dm.join("،"));
+  ok(dm.includes("شاشتي") && dm.includes("عهدتي") && dm.includes("بلاغ سريع") && !dm.includes("المستخدمون"), "driver menu is limited", dm.join("،"));
   await other.goto("/users");
   ok((await other.url()) === "/no-access" && (await other.text()).includes("لا تملك صلاحية"), "driver gets no-access on /users");
   await other.goto("/warehouse/receive");
@@ -56,7 +56,7 @@ try {
   ok(await other.waitForText("تم تغيير كلمة المرور ✓"), "password changed toast");
   await other.logout();
   await other.login("driver", "Driver-New-1");
-  ok((await other.url()) === "/tasks", "driver logs in with the new password");
+  ok((await other.url()) === "/home", "driver logs in with the new password");
   await other.logout();
 
   console.log("4. Admin");
@@ -70,7 +70,7 @@ try {
   );
   await admin.click("المزيد", "nav[aria-label='القائمة الرئيسية'] button");
   const tiles = await admin.evaluate("[...document.querySelectorAll('nav[aria-label=\"المزيد\"] a')].map(a => a.innerText.trim())");
-  ok(tiles.length === 25 && tiles.includes("استلام بضاعة") && tiles.includes("مهامي"), `المزيد panel has the 25 operational screens (${tiles.length})`);
+  ok(tiles.length === 25 && tiles.includes("استلام بضاعة") && tiles.includes("شاشتي"), `المزيد panel has the 25 operational screens (${tiles.length})`);
   await admin.press("Escape");
   await admin.goto("/users");
   ok((await admin.text()).includes("مدير النظام") && (await admin.text()).includes("محمود"), "users list loads");
@@ -93,7 +93,7 @@ try {
   const testRole = (await service.from("users").select("role:roles(key)").eq("id", testId).single()).data?.role?.key;
   ok(testRole === "driver", `created with role driver (${testRole})`);
   await other.login("e2e.test1", "Test-Pass-123");
-  ok((await other.url()) === "/tasks", "new user can log in");
+  ok((await other.url()) === "/home", "new user can log in");
 
   console.log("6. Screens override");
   await admin.goto(`/users/${testId}?tab=screens`);
@@ -151,7 +151,7 @@ try {
   await admin.click("فتح القفل", "button");
   ok(await admin.waitForText("تم فتح قفل حساب نور ✓"), "admin unlocks");
   await locker.login("special");
-  ok((await locker.url()) === "/tasks", "special can log in after unlock");
+  ok((await locker.url()) === "/home", "special can log in after unlock");
   locker.close();
 
   console.log("10. Deactivate kicks the session");
@@ -209,17 +209,17 @@ try {
   ok(await admin.waitForText("تم التراجع عن التعديل ✓"), "revert toast");
   ok((await service.from("settings").select("value").eq("key", "incidents").single()).data.value.photo_required === true, "value restored");
 
-  console.log("14. Placement override (keeper: المواد? no — مهامي to المزيد)");
+  console.log("14. Placement override (keeper: المواد? no — شاشتي to المزيد)");
   const keeperId = await idOf("keeper");
   await admin.goto(`/users/${keeperId}?tab=screens`);
-  await admin.clickExpr("[...document.querySelectorAll('[role=radiogroup][aria-label=\"مكان ظهور مهامي\"] button')].find(b => b.innerText === 'المزيد')");
+  await admin.clickExpr("[...document.querySelectorAll('[role=radiogroup][aria-label=\"مكان ظهور شاشتي\"] button')].find(b => b.innerText === 'المزيد')");
   await admin.click("حفظ", "button");
   ok(await admin.waitForText("تم حفظ الواجهات ✓"), "placement saved");
   const kp = (await service.from("user_screens").select("placement").eq("user_id", keeperId).eq("screen_key", "tasks.mine").maybeSingle()).data;
   ok(kp?.placement === "more", "DB has the override (placement=more)", JSON.stringify(kp));
   await other.logout();
   await other.login("keeper");
-  ok(!(await menu(other)).includes("مهامي"), "keeper's main menu no longer has مهامي");
+  ok(!(await menu(other)).includes("شاشتي"), "keeper's main menu no longer has شاشتي");
   await admin.goto(`/users/${keeperId}?tab=screens`);
   await admin.click("إرجاع كل شيء لإعدادات الدور", "button");
   await admin.waitForText("تم إرجاع الواجهات لإعدادات الدور ✓");
@@ -229,7 +229,7 @@ try {
   const cards = await admin.evaluate("document.querySelectorAll('main section[aria-labelledby^=card-]').length");
   const soon = await admin.evaluate("[...document.querySelectorAll('main section[aria-labelledby^=card-]')].filter(s => s.innerText.includes('قريباً')).length");
   // Phase 1 fills اللوحة/النشاط; Phase 2 fills المشاريع والشقق، المواد والأرصدة، العدة
-  ok(cards === 11 && soon === 7, `11 cards, 7 coming soon (${cards}/${soon})`);
+  ok(cards === 11 && soon === 0, `11 cards, none coming soon (${cards}/${soon})`);
   ok(await admin.waitForText("مباشر", 15000), "Realtime connected");
   // a change by a real user (system changes are hidden from the activity card)
   const a2 = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {

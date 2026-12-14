@@ -84,7 +84,7 @@ try {
   console.log("2. Employee: self 1");
   await tech.login("tech");
   await tech.goto("/tasks");
-  ok((await tech.text()).includes("فتح التقييم"), "مهامي shows the evaluation task");
+  ok((await tech.text()).includes("فتح التقييم"), "شاشتي shows the evaluation task");
   await tech.goto("/evaluations");
   await tech.waitForText("فحص7 دورة", 10000);
   ok((await tech.text()).includes("فحص7 دورة") && (await tech.text()).includes("بانتظارك"), "تقييمي lists it as waiting");

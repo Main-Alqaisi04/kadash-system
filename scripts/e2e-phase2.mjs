@@ -54,7 +54,7 @@ try {
   console.log("1. New roles");
   await other.login("guard1");
   const gm = await menu(other);
-  ok(["مهامي", "الإشعارات", "عهدتي", "بلاغ سريع", "تقييمي"].every((x) => gm.some((m) => m.includes(x))), "guard menu: مهامي، الإشعارات، عهدتي، بلاغ سريع، تقييمي", JSON.stringify(gm));
+  ok(["شاشتي", "الإشعارات", "عهدتي", "بلاغ سريع", "تقييمي"].every((x) => gm.some((m) => m.includes(x))), "guard menu: شاشتي، الإشعارات، عهدتي، بلاغ سريع، تقييمي", JSON.stringify(gm));
   await other.goto("/custody");
   await other.settle();
   ok((await other.text()).includes("لا توجد عهدة على اسمك"), "guard: عهدتي is empty before the import");

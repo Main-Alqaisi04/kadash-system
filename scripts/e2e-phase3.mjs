@@ -89,7 +89,7 @@ try {
   console.log("3. Driver confirms partially (4 of 6)");
   await driver.login("driver");
   await driver.goto("/tasks");
-  ok((await driver.text()).includes("استلمت كاملاً") && (await driver.text()).includes(NAME), "driver sees the receive card with three choices");
+  ok((await driver.text()).includes("سليم") && (await driver.text()).includes(NAME), "driver sees the receive card with three choices");
   await driver.click("استلمت جزئياً", "button");
   await driver.fill(`الكمية المستلمة من ${NAME}`, "4");
   await driver.fill("ملاحظة", "ناقصة كرتونتين");
@@ -122,7 +122,7 @@ try {
   console.log("6. Engineer confirms in one tap, receipt prints");
   await eng.login("engineer");
   await eng.goto("/tasks");
-  await eng.click("استلمت كاملاً", "button");
+  await eng.click("سليم", "button");
   ok(await eng.waitForText("تم تأكيد الاستلام"), "confirmed in one tap");
   await driver.goto("/tasks");
   ok(!(await driver.text()).includes("بانتظار تأكيد"), "the driver's waiting task closed");
@@ -155,7 +155,7 @@ try {
   await keeper.goto("/warehouse/returns");
   ok((await keeper.text()).includes("بانتظار استلامك") && (await keeper.text()).includes(NAME), "the return shows on استلام فائض");
   await keeper.goto("/tasks");
-  await keeper.click("استلمت كاملاً", "button");
+  await keeper.click("سليم", "button");
   ok(await keeper.waitForText("تم تأكيد الاستلام"), "keeper confirms the return");
   ok((await stock(whHolder)) === 5, "warehouse back to 5");
   await driver.goto("/tasks");

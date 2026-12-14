@@ -118,8 +118,9 @@ export async function getMyTasks(userId: string): Promise<TaskRow[]> {
             type: tr.type,
             status: tr.status,
             notes: tr.notes,
-            from: tr.from_holder ? (holderMap.get(tr.from_holder)?.name ?? null) : null,
-            to: tr.to_holder ? (holderMap.get(tr.to_holder)?.name ?? null) : null,
+            // the holder row may be hidden from this user by RLS (a warehouse): the task title carries the label ("استلام من X")
+            from: (tr.from_holder ? holderMap.get(tr.from_holder)?.name : null) ?? (String(t.title ?? "").startsWith("استلام من ") ? String(t.title).slice(10) : null),
+            to: (tr.to_holder ? holderMap.get(tr.to_holder)?.name : null) ?? (String(t.title ?? "").startsWith("بانتظار تأكيد ") ? String(t.title).slice(13) : null),
             sentAt: tr.sent_at,
             lines: tr.transfer_lines.map((l) => ({
               id: l.id,

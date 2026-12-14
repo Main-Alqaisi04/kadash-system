@@ -29,6 +29,8 @@ export async function KpiRow() {
   );
 }
 
+const NOISY = new Set(["tasks", "transfer_lines", "ticket_events", "notifications", "user_prefs", "sla_marks", "message_recipients"]);
+
 const TABLE_UI: Record<string, { icon: LucideIcon; tone: StatusTone; pill: string }> = {
   transfers: { icon: Truck, tone: "warning", pill: "حركة عهدة" },
   incidents: { icon: TriangleAlert, tone: "danger", pill: "بلاغ" },
@@ -43,8 +45,9 @@ export async function FeedBlock({ user, title = "نبض الشركة - الحر�
   let items: Item[] = [];
   if (user.isAdmin) {
     const users = await listUsers();
-    const [rows, names] = await Promise.all([getAudit({ hideSystem: true, limit: 8 }), getNames(users)]);
-    items = rows.map((r) => ({ id: r.id, table: r.table_name, text: `${r.actor_id ? (names.users[r.actor_id] ?? "مستخدم") : "النظام"}: ${describe(r, names)}`, at: r.created_at }));
+    const [rows, names] = await Promise.all([getAudit({ hideSystem: true, limit: 40 }), getNames(users)]);
+    // bookkeeping tables (task and line rows) repeat what the document itself says: hide them from the pulse
+    items = rows.filter((r) => !NOISY.has(r.table_name)).slice(0, 8).map((r) => ({ id: r.id, table: r.table_name, text: `${r.actor_id ? (names.users[r.actor_id] ?? "مستخدم") : "النظام"}: ${describe(r, names)}`, at: r.created_at }));
   } else {
     const supabase = await createClient();
     const { data } = await supabase.from("notifications").select("id, title, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(8);

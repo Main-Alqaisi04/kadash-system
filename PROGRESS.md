@@ -148,3 +148,9 @@ Overrides for testing: `special` has the extra screen الأرصدة; `keeper` h
 - The file has 7 cells with quantity 0 and a unit; 6 are flagged (the 7th has unit "-", treated as blank).
 - `next start` logs "Date.now() while prerendering" warnings from the Supabase client in the session loader; pages work. To clean up in a later phase.
 - Later needs from the user: Cloudflare Turnstile keys `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (Phase 11), company logo + subdomain (Phase 12), Vercel account (Phase 12), Supabase Pro for daily backups (Phase 12), optional `AI_API_KEY` (Phase 10).
+
+## Phase 13 regression notes (2026-12-14)
+- Passing after the V2 changes: e2e phases 1 (one stale count fixed), 6, 7, A, B, C. Old UI texts in e2e 1/2/3/45/6/7/89 were updated (شاشتي, سليم, new job-card labels, new dashboard KPI labels).
+- **e2e-phase2 and e2e-phase3 call `scripts/reset-custody.mjs`**: during the regression the reset deleted every transfer_lines row (then failed on transfers). The demo ledger now has 28 transfers and 0 lines (all balances 0). Re-import data/custody_sample.xlsx from الرصيد الافتتاحي after reversing/ignoring the old import, or run the reset fully, before testing custody. Not repeated without the owner's OK.
+- e2e-phase45 and e2e-phase89 assume default settings (approvals off, nothing waiting); the database now has approvals turned ON for return/incident and 21 requests waiting, so a few checks fail for data reasons, not code.
+- rls:check phase 3 expects an empty ledger (same cause).

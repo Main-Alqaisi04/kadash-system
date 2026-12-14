@@ -18,6 +18,12 @@ export const ACTION_LABELS: Record<string, string> = {
 };
 
 export const TABLE_LABELS: Record<string, string> = {
+  tasks: "المهام",
+  transfer_lines: "أسطر الحركات",
+  ticket_events: "أحداث التذاكر",
+  user_prefs: "تفضيلات المستخدم",
+  item_groups: "مجموعات المواد",
+  admin_messages: "الرسائل",
   users: "المستخدمون",
   roles: "الأدوار",
   departments: "الأقسام",

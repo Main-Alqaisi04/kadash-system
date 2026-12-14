@@ -196,7 +196,7 @@ try {
   console.log("6. Approver approves in one tap");
   await pm.login("mgr.projects");
   await pm.goto("/tasks");
-  ok((await pm.text()).includes("اعتماد طلب مواد"), "approval card in مهامي");
+  ok((await pm.text()).includes("اعتماد طلب مواد"), "approval card in شاشتي");
   await pm.click("موافقة", "button");
   ok(await pm.waitForText("تم اعتماد الطلب"), "approved");
   ok((await service.from("material_requests").select("status").eq("id", r2.id).single()).data.status === "approved", "status approved");
@@ -207,7 +207,7 @@ try {
   await keeper.click("تسليم الطلب", "button");
   ok(await keeper.waitForText("تم التسليم"), "issued");
   await eng.goto("/tasks");
-  await eng.click("استلمت كاملاً", "button");
+  await eng.click("سليم", "button");
   ok(await eng.waitForText("تم تأكيد الاستلام"), "engineer confirms receipt");
   ok((await service.from("material_requests").select("status").eq("id", r1.id).single()).data.status === "in_use", "request in use");
   const aptHolder = await holderOf("apartment", "apartment_id", apt.id, proj);
@@ -221,7 +221,7 @@ try {
   await sub(eng);
   ok(await eng.waitForText("تم الإرسال"), "surplus return sent", await eng.evaluate("[...document.querySelectorAll('[role=alert]')].map(e=>e.innerText).join(' / ')"));
   await keeper.goto("/tasks");
-  await keeper.click("استلمت كاملاً", "button");
+  await keeper.click("سليم", "button");
   ok(await keeper.waitForText("تم تأكيد الاستلام"), "keeper confirms the return");
   await eng.goto(`/requests/${r1.id}`);
   await eng.click("إغلاق الطلب وحساب الاستهلاك", "button");
