@@ -35,6 +35,7 @@ import {
   Warehouse,
   Wrench,
   type LucideIcon,
+  MessageSquare,
 } from "lucide-react";
 
 /**
@@ -116,6 +117,7 @@ export const SCREENS = [
   { key: "admin.roles", group: "admin", label: "الأدوار", href: "/roles", icon: ShieldCheck, phase: 1, adminOnly: true },
   { key: "admin.settings", group: "admin", label: "الإعدادات", href: "/settings", icon: Settings, phase: 1, adminOnly: true },
   { key: "admin.opening", group: "admin", label: "الرصيد الافتتاحي", href: "/opening", icon: FileSpreadsheet, phase: 2, adminOnly: true },
+  { key: "admin.messages", group: "admin", label: "الرسائل", href: "/messages", icon: MessageSquare, phase: 13, adminOnly: true },
   { key: "admin.audit", group: "admin", label: "سجل التعديلات", href: "/audit", icon: FileClock, phase: 1, adminOnly: true },
   { key: "admin.history", group: "admin", label: "السجل (History)", href: "/history", icon: History, phase: 8 },
 ] as const satisfies readonly Screen[];

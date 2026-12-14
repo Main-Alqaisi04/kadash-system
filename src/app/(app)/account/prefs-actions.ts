@@ -10,3 +10,11 @@ export async function saveViewModeAction(mode: "mobile" | "desktop"): Promise<Ac
     if (error) throw error;
   });
 }
+
+/** Mute / unmute the notification sound (per user, every device). */
+export async function saveSoundMutedAction(muted: boolean): Promise<ActionResult> {
+  return userAction(() => true, async ({ supabase, user }) => {
+    const { error } = await supabase.from("user_prefs").upsert({ user_id: user.id, sound_muted: !!muted, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (error) throw error;
+  });
+}

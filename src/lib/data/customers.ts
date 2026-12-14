@@ -28,7 +28,7 @@ type Db = {
   is_read: boolean; created_at: string; projects: { name: string } | null; maintenance_tickets: { ticket_no: string } | null;
 };
 
-export async function listFeedback(kind: "apartment" | "maintenance", filter: { project?: string; satisfied?: string; apartment?: string } = {}): Promise<FeedbackRow[]> {
+export async function listFeedback(kind: "apartment" | "maintenance", filter: { project?: string; satisfied?: string; apartment?: string; from?: string; to?: string } = {}): Promise<FeedbackRow[]> {
   const supabase = await createClient();
   let q = supabase
     .from("customer_feedback")
@@ -39,6 +39,8 @@ export async function listFeedback(kind: "apartment" | "maintenance", filter: { 
   if (filter.project) q = q.eq("project_id", filter.project);
   if (filter.satisfied === "yes") q = q.eq("satisfied", true);
   if (filter.satisfied === "no") q = q.eq("satisfied", false);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(filter.from ?? "")) q = q.gte("created_at", `${filter.from}T00:00:00+03:00`);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(filter.to ?? "")) q = q.lte("created_at", `${filter.to}T23:59:59.999+03:00`);
   if (filter.apartment) q = q.ilike("apartment_no_text", `%${filter.apartment}%`);
   const { data, error } = await q;
   if (error) throw error;

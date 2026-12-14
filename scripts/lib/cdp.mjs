@@ -156,6 +156,7 @@ export async function launch({ width = 1366, height = 900, scheme = "light", bas
     },
     async login(username, password = "Demo-2026!") {
       await page.goto("/login");
+      for (let i = 0; i < 50 && !(await evaluate("!!document.getElementById('username') || !!document.querySelector('[name=username]')")); i++) await sleep(200);
       await page.fill("username", username);
       await page.fill("password", password);
       await page.click("دخول", "button");

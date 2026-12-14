@@ -10,6 +10,8 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./env";
 export async function createClient() {
   const cookieStore = await cookies();
   return createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  // V2 C4: stay signed in on the device: a long-lived cookie (400 days, the browser maximum); the proxy renews it on every visit
+  cookieOptions: { maxAge: 400 * 24 * 60 * 60 },
     cookies: {
       getAll() {
         return cookieStore.getAll();

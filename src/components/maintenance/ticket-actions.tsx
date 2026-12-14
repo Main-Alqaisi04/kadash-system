@@ -64,6 +64,12 @@ export function TicketActions({ id, ticketNo, status, unmatched, customerName, p
           ربط بالشقة
         </Button>
       )}
+      {canManage && !finished && phone && (
+        <Button variant="outline" data-whatsapp="status" onClick={() => window.open(`https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(`مرحباً ${customerName ?? ""}، بخصوص طلب الصيانة رقم ${ticketNo}: `)}`, "_blank")}>
+          <MessageCircle className="size-5" />
+          مراسلة الزبون عبر واتساب
+        </Button>
+      )}
       {canManage && finished && (
         <>
           <Button variant="outline" onClick={() => navigator.clipboard.writeText(ratingUrl()).then(() => toast.success("تم نسخ رابط التقييم ✓"))}>

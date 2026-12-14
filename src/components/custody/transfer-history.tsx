@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { CONDITION_UI, TRANSFER_TYPE_UI } from "@/lib/ui-labels";
 import { Printer } from "lucide-react";
+import { WhatsAppButton } from "@/components/common/whatsapp-button";
 
 const STATUS: Record<string, { label: string; tone: StatusTone }> = {
   pending: { label: "بانتظار التأكيد", tone: "warning" },
@@ -44,10 +45,13 @@ export function TransferHistory({ rows, empty }: { rows: RecentTransfer[]; empty
               ))}
             </ul>
             {["confirmed", "partial", "closed"].includes(r.status) && (
-              <a href={`/api/pdf/custody?transfer=${r.id}`} target="_blank" rel="noopener" className={buttonVariants({ variant: "outline", size: "sm" }) + " mt-2"}>
+              <div className="mt-2 flex flex-wrap gap-2">
+              <a href={`/api/pdf/custody?transfer=${r.id}`} target="_blank" rel="noopener" className={buttonVariants({ variant: "outline", size: "sm" })}>
                 <Printer className="size-4" />
                 الإيصال
               </a>
+              <WhatsAppButton size="sm" label="إرسال الإيصال عبر واتساب" text={`إيصال ${r.docNo} (${TRANSFER_TYPE_UI[r.type]})\n${(r.from ?? r.source ?? "—") + " ← " + (r.to ?? "—")}\n` + r.lines.map((l) => `- ${l.name}: ${formatNumber(l.received ?? l.qty)} ${l.unit}`).join("\n")} />
+              </div>
             )}
           </li>
         );

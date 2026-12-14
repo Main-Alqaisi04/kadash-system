@@ -3,7 +3,7 @@
 > Resume rule: when told "continue from PROGRESS.md", read this file, then `BUILD_PLAN.md` (checked items + "قرارات أثناء البناء"), then continue with **Next**.
 
 ## Status
-- **Current phase:** Phase 13 (V2). Batches A and B done (build/lint/tsc clean, e2e-phaseA + e2e-phaseB pass). **Next:** Batch C (notifications + sound + categories, admin messages, WhatsApp, persistent session, rating exports), then full regression + one combined test list.
+- **Current phase:** Phase 13 (V2). Batches A, B and C built (e2e-phaseA/B/C pass). **Next:** full regression of all e2e suites + full scenario walkthrough, then the one combined test list.
 - **Next:** Phase 13 batch B → C → regression; then Phase 10/12.
 - **Checkpoints:** stop after Phase 0, 1, 1.5, 2, 3 (all done). Phases 4+5 and 6+11 were built together on request.
 - **Rule for every later phase:** fill that phase's dashboard card with real numbers + Realtime (BUILD_PLAN Phase 1.5, decisions 53–54).
@@ -91,6 +91,9 @@
 ### Phase 13 / Batch B (V2): materials, groups, picker, external parties, import, rules
 - Migrations 0024–0025: item_groups (+trigger sync with items.category), more units, custody.block_over_balance, transfers.proof_path, create_pending_item / receive_external / approve_item / merge_items / correct_balance.
 - ItemPicker everywhere; items page tabs المجموعات + بانتظار المراجعة; stock page: تصحيح + red negative; settings tab العهدة; /rules in plain numbers with item creation; flexible import (flex-mapper) in /opening; proof photo on handover. Test: scripts/e2e-phaseB.mjs.
+
+### Phase 13 / Batch C (V2): notifications, messages, WhatsApp, session, rating exports
+- Migration 0026 (notifications.category + Realtime, admin_messages/message_recipients, send_admin_message, mark_message_read). NotificationCenter (live bell, sound, mute), /messages (admin), messages on شاشتي, WhatsAppButton, /api/customers/export, 400-day session cookie. Test: scripts/e2e-phaseC.mjs.
 
 ## Commands
 | What | Command |

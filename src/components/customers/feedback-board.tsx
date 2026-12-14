@@ -4,11 +4,10 @@ import { useState } from "react";
 import { Download, Link2 } from "lucide-react";
 import { StatusBadge, stripeClass } from "@/components/common/status-badge";
 import { Field, FormSheet } from "@/components/common/form-sheet";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { linkFeedbackApartmentAction, markFeedbackReadAction } from "@/app/(app)/customers/actions";
 import { selectClass } from "@/components/custody/line-picker";
 import type { FeedbackRow } from "@/lib/data/customers";
-import { downloadXlsx } from "@/lib/excel";
 import { formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
@@ -16,30 +15,19 @@ import { cn } from "@/lib/utils";
 const FACE = ["", "سيئ", "مقبول", "ممتاز"];
 
 /** Ratings list: unread first look, details inside each card, link the apartment by hand, export to Excel. */
-export function FeedbackBoard({ rows, apartments, canEdit, kind }: { rows: FeedbackRow[]; apartments: { id: string; label: string }[]; canEdit: boolean; kind: "apartment" | "maintenance" }) {
+export function FeedbackBoard({ rows, apartments, canEdit, kind, exportHref }: { rows: FeedbackRow[]; apartments: { id: string; label: string }[]; canEdit: boolean; kind: "apartment" | "maintenance"; exportHref?: string }) {
   const [pending, run] = useAction();
   const [linking, setLinking] = useState<FeedbackRow | null>(null);
   const [apt, setApt] = useState("");
 
-  async function exportXlsx() {
-    await downloadXlsx(kind === "apartment" ? "تقييمات-الشقق.xlsx" : "تقييمات-الصيانة.xlsx", [
-      {
-        name: "التقييمات",
-        widths: [18, 16, 16, 12, 10, 12, 40, 30],
-        rows: [
-          ["التاريخ", "الاسم", "الهاتف", "المشروع", "الشقة", "راضٍ", "النقاط", "ملاحظات"],
-          ...rows.map((r) => [formatDateTime(r.createdAt), r.name ?? "", r.phone ?? "", r.projectName ?? "", r.apartmentNo ?? "", r.satisfied ? "راضٍ" : "غير راضٍ", r.answers.map((a) => `${a.label}: ${FACE[a.score] ?? a.score}`).join(" | "), r.notes ?? ""]),
-        ],
-      },
-    ]);
-  }
-
   return (
     <div className="space-y-3">
-      <Button variant="outline" onClick={exportXlsx} disabled={!rows.length}>
-        <Download className="size-5" />
-        تصدير Excel
-      </Button>
+      {exportHref && (
+        <a href={exportHref} className={buttonVariants({ variant: "outline" })} data-testid="export-ratings">
+          <Download className="size-5" />
+          تصدير Excel ({kind === "apartment" ? "تقييمات الشقق" : "تقييمات الصيانة"})
+        </a>
+      )}
       {!rows.length && <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">لا توجد تقييمات بعد.</p>}
       {rows.map((r) => (
         <details key={r.id} className={cn("rounded-lg border border-s-4 bg-card p-4 shadow-card", stripeClass[r.satisfied ? "success" : "danger"])} data-feedback={r.name ?? ""}>

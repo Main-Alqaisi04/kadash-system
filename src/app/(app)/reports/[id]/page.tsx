@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Printer } from "lucide-react";
 import { PageHeader } from "@/components/common/states";
+import { WhatsAppButton } from "@/components/common/whatsapp-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { IncidentActions } from "@/components/reports/incident-actions";
@@ -35,7 +36,7 @@ export default async function Page({ params }: PageProps<"/reports/[id]">) {
   const k = INCIDENT_KIND_UI[r.kind];
   return (
     <>
-      <PageHeader title={`بلاغ ${r.docNo}`} description={k.label} actions={<Link href="/reports" className={buttonVariants({ variant: "outline" })}>كل البلاغات</Link>} />
+      <PageHeader title={`بلاغ ${r.docNo}`} description={k.label} actions={<div className="flex flex-wrap gap-2"><WhatsAppButton label="واتساب" text={`بلاغ ${r.docNo} - ${k.label}`} /><Link href="/reports" className={buttonVariants({ variant: "outline" })}>كل البلاغات</Link></div>} />
       <LiveRefresh tables={["incidents"]} />
       <div className="mx-auto max-w-2xl space-y-4">
         <section className="rounded-lg border bg-card p-4">

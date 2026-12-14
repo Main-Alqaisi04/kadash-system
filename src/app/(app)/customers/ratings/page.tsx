@@ -16,7 +16,7 @@ export default async function Page({ searchParams }: PageProps<"/customers/ratin
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const [rows, projects, targets] = await Promise.all([
-    listFeedback("apartment", { project: one("project"), satisfied: one("satisfied"), apartment: one("apartment") }),
+    listFeedback("apartment", { project: one("project"), satisfied: one("satisfied"), apartment: one("apartment"), from: one("from"), to: one("to") }),
     listProjects(),
     getRequestTargets(),
   ]);
@@ -40,6 +40,8 @@ export default async function Page({ searchParams }: PageProps<"/customers/ratin
           <option value="yes">راضٍ</option>
           <option value="no">غير راضٍ</option>
         </select>
+        <input type="date" name="from" defaultValue={one("from")} aria-label="من تاريخ" className="h-12 rounded-md border bg-transparent px-3 md:h-10" dir="ltr" />
+        <input type="date" name="to" defaultValue={one("to")} aria-label="إلى تاريخ" className="h-12 rounded-md border bg-transparent px-3 md:h-10" dir="ltr" />
         <button type="submit" className={buttonVariants({ variant: "default" })}>
           تصفية
         </button>
@@ -47,7 +49,7 @@ export default async function Page({ searchParams }: PageProps<"/customers/ratin
           مسح
         </Link>
       </form>
-      <FeedbackBoard rows={rows} apartments={targets.filter((t) => t.scope === "apartment").map((t) => ({ id: t.id, label: t.label }))} canEdit={canEdit} kind="apartment" />
+      <FeedbackBoard rows={rows} apartments={targets.filter((t) => t.scope === "apartment").map((t) => ({ id: t.id, label: t.label }))} canEdit={canEdit} kind="apartment" exportHref={`/api/customers/export?${new URLSearchParams({ kind: "apartment", project: one("project"), from: one("from"), to: one("to") })}`} />
     </>
   );
 }

@@ -10,6 +10,8 @@ export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  // V2 C4: stay signed in on the device: a long-lived cookie (400 days, the browser maximum); the proxy renews it on every visit
+  cookieOptions: { maxAge: 400 * 24 * 60 * 60 },
     cookies: {
       getAll() {
         return request.cookies.getAll();

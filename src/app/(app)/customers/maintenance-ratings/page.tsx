@@ -1,20 +1,48 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PageHeader } from "@/components/common/states";
 import { FeedbackBoard } from "@/components/customers/feedback-board";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
+import { buttonVariants } from "@/components/ui/button";
 import { requireScreen } from "@/lib/auth";
 import { listFeedback } from "@/lib/data/customers";
+import { listProjects } from "@/lib/data/projects";
 
 export const metadata: Metadata = { title: "تقييمات الصيانة" };
 
-export default async function Page() {
+export default async function Page({ searchParams }: PageProps<"/customers/maintenance-ratings">) {
   await requireScreen("customers.maintenance_ratings");
-  const rows = await listFeedback("maintenance");
+  const sp = await searchParams;
+  const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
+  const [rows, projects] = await Promise.all([listFeedback("maintenance", { project: one("project"), satisfied: one("satisfied"), from: one("from"), to: one("to") }), listProjects()]);
   return (
     <>
       <PageHeader title="تقييمات الصيانة" description="تقييم الزبون لكل تذكرة بعد الإنجاز." />
       <LiveRefresh tables={["customer_feedback"]} />
-      <FeedbackBoard rows={rows} apartments={[]} canEdit={false} kind="maintenance" />
+      <form className="my-3 flex flex-wrap items-end gap-2" action="/customers/maintenance-ratings">
+        <select name="project" defaultValue={one("project")} aria-label="المشروع" className="h-12 rounded-md border bg-transparent px-3 md:h-10">
+          <option value="">كل المشاريع</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <select name="satisfied" defaultValue={one("satisfied")} aria-label="الرضا" className="h-12 rounded-md border bg-transparent px-3 md:h-10">
+          <option value="">راضٍ وغير راضٍ</option>
+          <option value="yes">راضٍ</option>
+          <option value="no">غير راضٍ</option>
+        </select>
+        <input type="date" name="from" defaultValue={one("from")} aria-label="من تاريخ" className="h-12 rounded-md border bg-transparent px-3 md:h-10" dir="ltr" />
+        <input type="date" name="to" defaultValue={one("to")} aria-label="إلى تاريخ" className="h-12 rounded-md border bg-transparent px-3 md:h-10" dir="ltr" />
+        <button type="submit" className={buttonVariants({ variant: "default" })}>
+          تصفية
+        </button>
+        <Link href="/customers/maintenance-ratings" className={buttonVariants({ variant: "ghost" })}>
+          مسح
+        </Link>
+      </form>
+      <FeedbackBoard rows={rows} apartments={[]} canEdit={false} kind="maintenance" exportHref={`/api/customers/export?${new URLSearchParams({ kind: "maintenance", project: one("project"), from: one("from"), to: one("to") })}`} />
     </>
   );
 }

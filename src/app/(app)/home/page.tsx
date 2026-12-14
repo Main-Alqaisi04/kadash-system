@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Bell, CalendarClock, ClipboardCheck, PackageCheck, Star, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
+import { Bell, CalendarClock, MessageSquare, ClipboardCheck, PackageCheck, Star, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
 import { CardListSkeleton, EmptyState, PageHeader } from "@/components/common/states";
 import { SectionCard } from "@/components/common/kit";
 import { StatusBadge, type StatusTone } from "@/components/common/status-badge";
 import { TaskList } from "@/components/custody/task-list";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { requireScreen } from "@/lib/auth";
+import { myMessages } from "@/lib/data/messages";
+import { MessageCard } from "./message-card";
 import { formatRelative } from "@/lib/format";
 import { holdersOfUser } from "@/lib/data/stock";
 import { getHolderStocks, getMyTasks, getReceivers, type TaskRow } from "@/lib/data/transfers";
@@ -29,10 +31,11 @@ const GROUPS: Group[] = [
 
 async function Body({ userId }: { userId: string }) {
   const supabase = await createClient();
-  const [tasks, holders, receivers, { data: notes }] = await Promise.all([
+  const [tasks, holders, receivers, messages, { data: notes }] = await Promise.all([
     getMyTasks(userId),
     holdersOfUser(userId),
     getReceivers(),
+    myMessages(userId, 6),
     supabase.from("notifications").select("id, severity, title, body, link, created_at").eq("user_id", userId).is("read_at", null).order("created_at", { ascending: false }).limit(5),
   ]);
   const stocks = await getHolderStocks(holders);
@@ -49,6 +52,18 @@ async function Body({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-4">
+      {messages.length > 0 && (
+        <div id="messages">
+          <SectionCard title="رسائل من الإدارة" icon={MessageSquare} tone="info" count={messages.filter((m) => !m.readAt).length || undefined}>
+            <ul className="space-y-2">
+              {messages.map((m) => (
+                <MessageCard key={m.id} m={m} />
+              ))}
+            </ul>
+          </SectionCard>
+        </div>
+      )}
+
       {tasks.length > 0 && (
         <div className="grid grid-cols-3 gap-2" aria-label="ملخص المهام">
           {([["late", "متأخر", "danger"], ["pending", "معلق", "warning"], ["new", "جديد", "info"]] as const).map(([k, label, tone]) => (
@@ -105,7 +120,7 @@ async function Body({ userId }: { userId: string }) {
         </SectionCard>
       )}
 
-      {!tasks.length && !notes?.length && <EmptyState title="لا يوجد شيء بانتظارك الآن ✓" description="تظهر هنا مهامك ورسائلك وتقييماتك وتنبيهاتك عند وصولها." />}
+      {!tasks.length && !notes?.length && !messages.length && <EmptyState title="لا يوجد شيء بانتظارك الآن ✓" description="تظهر هنا مهامك ورسائلك وتقييماتك وتنبيهاتك عند وصولها." />}
     </div>
   );
 }
@@ -116,7 +131,7 @@ export default async function HomePage() {
     <>
       <PageHeader title="شاشتي" description="كل ما ينتظرك في مكان واحد، مرتباً بالأهم." />
       <div className="mb-3">
-        <LiveRefresh tables={["tasks", "transfers", "notifications"]} />
+        <LiveRefresh tables={["tasks", "transfers", "notifications", "message_recipients"]} />
       </div>
       <Suspense fallback={<CardListSkeleton count={3} />}>
         <Body userId={user.id} />

@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { AlertsBlock, ApprovalsBlock, EvalTrackerBlock, FeedBlock, KpiRow } from "@/components/dashboard/blocks";
 import { CustomizableDashboard, type Block } from "@/components/dashboard/customizable";
 import { ProjectsByWaste } from "@/components/dashboard/top-strip";
+import { WaSummary } from "@/components/dashboard/wa-summary";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { ComingSoonCard, SectionCard, SectionCardSkeleton } from "@/components/dashboard/section-card";
 import { ErrorState } from "@/components/common/states";
@@ -84,6 +85,9 @@ export default async function DashboardPage() {
             <FileText className="size-5" />
             تصدير PDF
           </a>
+          <Suspense fallback={null}>
+            <WaSummary />
+          </Suspense>
         </div>
       </div>
       <CustomizableDashboard blocks={blocks} initial={layoutOwn ? user.prefs.dashboard : user.dashDefault} hasOwn={layoutOwn} roles={roles} />

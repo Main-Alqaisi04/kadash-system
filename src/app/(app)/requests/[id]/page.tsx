@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/common/states";
+import { WhatsAppButton } from "@/components/common/whatsapp-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { ColorBadge } from "@/components/requests/color-badge";
@@ -53,7 +54,7 @@ export default async function Page({ params }: PageProps<"/requests/[id]">) {
   const closed = r.status === "closed";
   return (
     <>
-      <PageHeader title={`طلب ${r.docNo}`} description={r.label} actions={<Link href="/requests" className={buttonVariants({ variant: "outline" })}>كل الطلبات</Link>} />
+      <PageHeader title={`طلب ${r.docNo}`} description={r.label} actions={<div className="flex flex-wrap gap-2"><WhatsAppButton label="واتساب" text={`طلب مواد ${r.docNo}\n${r.label}\n` + r.lines.map((l) => `- ${l.itemName}: ${formatNumber(l.qty)} ${l.unitName}`).join("\n")} /><Link href="/requests" className={buttonVariants({ variant: "outline" })}>كل الطلبات</Link></div>} />
       <LiveRefresh tables={["material_requests", "transfers", "tasks"]} />
       <div className="mx-auto max-w-2xl space-y-4">
         <section className="rounded-lg border bg-card p-4">

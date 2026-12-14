@@ -28,6 +28,8 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
       homeHref={homeFor(user)}
       showBell={user.isAdmin || user.access.has("tasks.notifications")}
       unreadCount={count ?? 0}
+      userId={user.id}
+      soundMuted={user.prefs.soundMuted}
       impersonation={user.impersonatedBy ? { adminName: user.impersonatedBy.name } : null}
     >
       <LiveRefresh tables={["notifications"]} silent />
