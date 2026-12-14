@@ -1,10 +1,68 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Inbox } from "lucide-react";
+import { CardListSkeleton, EmptyState, PageHeader } from "@/components/common/states";
+import { LiveRefresh } from "@/components/dashboard/live-refresh";
+import { InternalTicket } from "@/components/maintenance/internal-ticket";
+import { TicketCard } from "@/components/maintenance/ticket-card";
+import { buttonVariants } from "@/components/ui/button";
 import { requireScreen } from "@/lib/auth";
-import { ComingSoon } from "@/components/common/coming-soon";
+import { listProjects } from "@/lib/data/projects";
+import { listTickets } from "@/lib/data/maintenance";
+import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "الصيانة" };
+export const metadata: Metadata = { title: "وارد التذاكر" };
 
-export default async function Page() {
+const TABS = [
+  ["open", "المفتوحة"],
+  ["new", "الجديدة"],
+  ["in_progress", "قيد التنفيذ"],
+  ["done", "تمت"],
+  ["all", "الكل"],
+] as const;
+
+async function List({ status }: { status: string }) {
+  const rows = await listTickets({ status: status === "all" ? undefined : status });
+  // portal tickets with an unmatched apartment first: they need a human
+  rows.sort((a, b) => Number(b.matchStatus === "unmatched" && b.status === "new") - Number(a.matchStatus === "unmatched" && a.status === "new"));
+  if (!rows.length) return <EmptyState icon={Inbox} title="لا توجد تذاكر" description="تصل هنا طلبات الزبائن من البوابة والطلبات الداخلية." />;
+  return (
+    <div className="space-y-3">
+      {rows.map((t) => (
+        <TicketCard key={t.id} t={t} />
+      ))}
+    </div>
+  );
+}
+
+export default async function Page({ searchParams }: PageProps<"/maintenance">) {
   await requireScreen("maintenance.inbox");
-  return <ComingSoon title="الصيانة" phase={6} description="طلبات الصيانة الواردة، الإسناد لموظف الصيانة، ومتابعة التنفيذ حتى الإنجاز." />;
+  const sp = await searchParams;
+  const status = typeof sp.status === "string" ? sp.status : "open";
+  const supabase = await createClient();
+  const [projects, { data: setting }] = await Promise.all([listProjects(), supabase.from("settings").select("value").eq("key", "maintenance").maybeSingle()]);
+  const types = ((setting?.value as { problem_types?: string[] } | null)?.problem_types ?? []).filter(Boolean);
+  return (
+    <>
+      <PageHeader
+        title="وارد التذاكر"
+        description="طلبات الزبائن من البوابة والطلبات الداخلية في مكان واحد."
+        actions={<InternalTicket projects={projects.filter((p) => p.status === "active").map((p) => ({ id: p.id, name: p.name }))} problemTypes={types.length ? types : ["كهرباء", "سباكة", "أخرى"]} />}
+      />
+      <div className="mb-3 space-y-3">
+        <LiveRefresh tables={["maintenance_tickets"]} />
+        <div className="flex flex-wrap gap-2" role="tablist">
+          {TABS.map(([k, label]) => (
+            <Link key={k} href={`/maintenance?status=${k}`} role="tab" aria-selected={status === k} className={buttonVariants({ variant: status === k ? "default" : "outline" })}>
+              {label}
+            </Link>
+          ))}
+        </div>
+      </div>
+      <Suspense fallback={<CardListSkeleton count={3} />}>
+        <List status={status} />
+      </Suspense>
+    </>
+  );
 }

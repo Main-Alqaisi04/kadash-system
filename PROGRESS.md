@@ -3,9 +3,9 @@
 > Resume rule: when told "continue from PROGRESS.md", read this file, then `BUILD_PLAN.md` (checked items + "قرارات أثناء البناء"), then continue with **Next**.
 
 ## Status
-- **Current phase:** Phases 4 + 5 done (incident reports, consumption controls, material requests). **Waiting for the user to test them**, then "continue".
-- **Next:** Phase 6 (maintenance tickets and the customer portal).
-- **Checkpoints:** stop after Phase 0, 1, 1.5, 2, 3 (all done). Phases 4+5 were built together on request.
+- **Current phase:** Phases 6 + 11 done (maintenance tickets and the public customer portal). **Waiting for the user to test them**, then "continue". Phases 4+5 were committed earlier (`f502aa7`).
+- **Next:** Phase 7 (mutual evaluation).
+- **Checkpoints:** stop after Phase 0, 1, 1.5, 2, 3 (all done). Phases 4+5 and 6+11 were built together on request.
 - **Rule for every later phase:** fill that phase's dashboard card with real numbers + Realtime (BUILD_PLAN Phase 1.5, decisions 53–54).
 
 ## Done
@@ -58,6 +58,15 @@
 - Tests: `scripts/lib/rls-phase4.mjs` (in `npm run rls:check`, all pass), `scripts/e2e-phase45.mjs` (browser, all pass, own "فحص45" items). Build, lint, typecheck clean.
 - Fix: `.gitignore` `data/` became `/data/` (it was hiding `src/lib/data/` new files; the old ones had been force-added earlier).
 - **Test list for you:** see the end of the chat reply.
+
+### Phases 6 + 11 (maintenance and the customer portal)
+- Migrations `0014_maintenance_portal.sql` (tickets, events, photos, customer feedback, rating points, portal links and submissions, `transfers.ticket_id`, bucket `ticket-photos`, internal functions, service-role-only `portal_*` functions) and `0015_portal_links_admin.sql` (admin may generate/revoke the link).
+- Public portal (no login): `/c/<token>` home with two big options, `/c/<token>/rate` (details → راضٍ/غير راضٍ → one three-face question per screen → notes), `/c/<token>/request` (details, problem type, description, up to 5 photos → big ticket number), `/c/<token>/track` (ticket number + phone), `/f/<ticket token>` (maintenance rating). Protection: honeypot + minimum fill time + daily limit per address/device; Turnstile when its keys are in the environment.
+- Internal: `/maintenance` inbox (customers' and internal tickets, internal ticket form), `/maintenance/assign`, `/maintenance/[id]` (assign to maintenance staff or all employees, link the apartment by hand, copy/WhatsApp the rating link, close), `/maintenance/jobs` (technician: 4 steps, before/after photos required, materials from custody), مهامي shows maintenance tasks. Admin pages: `/customers/requests`, `/customers/ratings` (filters, Excel export), `/customers/maintenance-ratings`, `/customers/portal` (generate link, edit rating points).
+- Dashboard: الصيانة and الزبائن are live.
+- Tests: `scripts/lib/rls-phase6.mjs` (in `npm run rls:check`, all pass), `scripts/e2e-phase6.mjs` (browser, all pass; it switches the real active link off during the run and back on after). Build, lint, typecheck clean.
+- **Needs from you later:** Cloudflare Turnstile keys `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (until then the honeypot + daily limit protect the portal) and the company logo (the portal header shows the company name from الإعدادات → عام).
+- The public link is shown once when generated (only its hash is stored): generate it from /customers/portal and copy it then.
 
 ## Commands
 | What | Command |

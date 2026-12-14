@@ -134,7 +134,7 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
       { label: "قيد التنفيذ" },
       { label: "متأخرة", tone: "danger" },
     ],
-    tables: [],
+    tables: ["maintenance_tickets", "tasks"],
   },
   {
     key: "customers",
@@ -149,7 +149,7 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
       { label: "طلبات صيانة", tone: "warning" },
       { label: "شقة غير مطابقة", tone: "warning" },
     ],
-    tables: [],
+    tables: ["customer_feedback", "maintenance_tickets"],
   },
   {
     key: "evaluations",

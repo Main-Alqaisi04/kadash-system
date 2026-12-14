@@ -80,3 +80,13 @@ export const REQUEST_STATUS_UI: Record<RequestStatus, { label: string; tone: Sta
   closed: { label: "مغلق", tone: "success" },
   cancelled: { label: "ملغى", tone: "neutral" },
 };
+
+// ---- Phase 6 + 11 ----
+export type TicketStatusKey = "new" | "assigned" | "in_progress" | "done" | "closed";
+export const TICKET_STATUS_UI: Record<TicketStatusKey, { label: string; tone: StatusTone }> = {
+  new: { label: "جديد", tone: "info" },
+  assigned: { label: "مُسند", tone: "warning" },
+  in_progress: { label: "قيد التنفيذ", tone: "warning" },
+  done: { label: "تمت الصيانة", tone: "success" },
+  closed: { label: "مغلق", tone: "success" },
+};

@@ -181,6 +181,56 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
     };
   },
 
+  async maintenance() {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("maintenance_tickets")
+      .select("id, ticket_no, problem_type, status, due_at, created_at, apartment_no_text, projects(name)")
+      .in("status", ["new", "assigned", "in_progress"])
+      .order("created_at", { ascending: false });
+    const rows = (data ?? []) as unknown as { id: string; ticket_no: string; problem_type: string; status: string; due_at: string | null; created_at: string; apartment_no_text: string | null; projects: { name: string } | null }[];
+    const late = (r: (typeof rows)[number]) => !!r.due_at && new Date(r.due_at).getTime() < Date.now();
+    return {
+      metrics: [
+        { label: "تذاكر جديدة", value: rows.filter((r) => isToday(r.created_at)).length, tone: "info" },
+        { label: "غير مسندة", value: rows.filter((r) => r.status === "new").length, tone: "warning" },
+        { label: "قيد التنفيذ", value: rows.filter((r) => r.status === "in_progress" || r.status === "assigned").length },
+        { label: "متأخرة", value: rows.filter(late).length, tone: "danger" },
+      ],
+      items: rows.slice(0, 5).map((r) => ({
+        id: r.id,
+        text: `${r.ticket_no} · ${r.problem_type} · ${r.projects?.name ?? "—"}${r.apartment_no_text ? ` شقة ${r.apartment_no_text}` : ""}`,
+        at: r.created_at,
+        tone: late(r) ? ("danger" as const) : r.status === "new" ? ("info" as const) : ("warning" as const),
+      })),
+    };
+  },
+
+  async customers() {
+    const supabase = await createClient();
+    const [{ data: fb }, { data: tk }] = await Promise.all([
+      supabase.from("customer_feedback").select("id, kind, name, satisfied, is_read, match_status, created_at, projects(name)").order("created_at", { ascending: false }).limit(300),
+      supabase.from("maintenance_tickets").select("id, match_status, status").eq("source", "portal").not("status", "in", "(closed)"),
+    ]);
+    const f = (fb ?? []) as unknown as { id: string; kind: string; name: string | null; satisfied: boolean; is_read: boolean; match_status: string; created_at: string; projects: { name: string } | null }[];
+    const t = (tk ?? []) as { match_status: string; status: string }[];
+    const unread = f.filter((r) => !r.is_read);
+    return {
+      metrics: [
+        { label: "تقييمات جديدة", value: unread.length, tone: "info" },
+        { label: "غير راضٍ", value: unread.filter((r) => !r.satisfied).length, tone: "danger" },
+        { label: "طلبات صيانة", value: t.filter((r) => r.status !== "done").length, tone: "warning" },
+        { label: "شقة غير مطابقة", value: t.filter((r) => r.match_status === "unmatched").length + f.filter((r) => r.match_status === "unmatched" && !r.is_read).length, tone: "warning" },
+      ],
+      items: f.slice(0, 5).map((r) => ({
+        id: r.id,
+        text: `${r.kind === "apartment" ? "تقييم شقة" : "تقييم صيانة"} · ${r.satisfied ? "راضٍ" : "غير راضٍ"} · ${r.name ?? ""}${r.projects ? ` · ${r.projects.name}` : ""}`,
+        at: r.created_at,
+        tone: r.satisfied ? ("success" as const) : ("danger" as const),
+      })),
+    };
+  },
+
   async transport() {
     const supabase = await createClient();
     const [rows, { data: sla }, latest] = await Promise.all([
