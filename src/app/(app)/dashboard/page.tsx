@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { LiveFeed, ProjectsByWaste, TopNumbers } from "@/components/dashboard/top-strip";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { ComingSoonCard, SectionCard, SectionCardSkeleton } from "@/components/dashboard/section-card";
 import { ErrorState } from "@/components/common/states";
@@ -22,7 +23,8 @@ export default async function DashboardPage() {
   const cards = cardsFor(user);
   // Admins hear every change through audit_log; each filled card also lists its own tables.
   const tables = [
-    ...(user.isAdmin ? ["audit_log"] : []),
+    ...(user.isAdmin ? ["audit_log"] : ["notifications"]),
+    "tasks", "close_approvals", "incidents", "material_requests",
     ...cards.filter((c) => DASHBOARD_LOADERS[c.key]).flatMap((c) => c.tables),
   ];
 
@@ -37,6 +39,9 @@ export default async function DashboardPage() {
         </div>
         <LiveRefresh tables={tables} />
       </div>
+      <Suspense fallback={null}><TopNumbers /></Suspense>
+      <Suspense fallback={null}><LiveFeed user={user} /></Suspense>
+      <Suspense fallback={null}><ProjectsByWaste /></Suspense>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {cards.map((card) =>
           DASHBOARD_LOADERS[card.key] ? (

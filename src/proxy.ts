@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 
 /** Paths that work without signing in. The customer portal (/c, /f) is excluded by the matcher. */
-const PUBLIC_PATHS = ["/login", "/api/health", "/auth/signout"];
+const PUBLIC_PATHS = ["/login", "/api/health", "/auth/signout", "/api/push"];
 
 export async function proxy(request: NextRequest) {
   const { response, user } = await updateSession(request);

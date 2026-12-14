@@ -131,7 +131,7 @@ export function TicketActions({ id, ticketNo, status, unmatched, customerName, p
         </Field>
       </FormSheet>
 
-      <ConfirmDialog open={closing} onOpenChange={setClosing} tone="success" title="إغلاق التذكرة؟" description="تُغلق بعد الإنجاز، وتبقى في السجل." confirmLabel="إغلاق التذكرة" pending={pending} onConfirm={() => run(() => closeTicketAction(id), "تم إغلاق التذكرة ✓", () => setClosing(false))} />
+      <ConfirmDialog open={closing} onOpenChange={setClosing} tone="success" title="إغلاق التذكرة؟" description="تُغلق بعد الإنجاز، وتبقى في السجل." confirmLabel="إغلاق التذكرة" pending={pending} onConfirm={() => run(() => closeTicketAction(id), (d) => (d?.pending ? "أُرسل الإغلاق للاعتماد ✓" : "تم إغلاق التذكرة ✓"), () => setClosing(false))} />
     </div>
   );
 }

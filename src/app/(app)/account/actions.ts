@@ -44,3 +44,21 @@ export async function changeOwnPasswordAction(
     return { ok: false, error: friendlyError(e) };
   }
 }
+
+/** Save or remove this device's Web Push subscription (own rows only, by RLS). */
+export async function savePushSubscriptionAction(sub: { endpoint: string; p256dh: string; auth: string } | null, endpointToRemove?: string): Promise<ActionResult> {
+  try {
+    const me = await getCurrentUser();
+    if (!me) return { ok: false, error: "انتهت الجلسة. سجّل الدخول من جديد." };
+    const supabase = await createClient();
+    if (sub) {
+      const { error } = await supabase.from("push_subscriptions").upsert({ user_id: me.id, ...sub }, { onConflict: "endpoint" });
+      if (error) throw error;
+    } else if (endpointToRemove) {
+      await supabase.from("push_subscriptions").delete().eq("endpoint", endpointToRemove);
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: friendlyError(e) };
+  }
+}

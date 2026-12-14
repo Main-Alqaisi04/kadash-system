@@ -1,6 +1,6 @@
 "use server";
 
-import { ActionError, check, userAction, type ActionResult } from "@/lib/actions";
+import { ActionError, check, closePending, userAction, type ActionResult } from "@/lib/actions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Condition } from "@/lib/import/normalize";
 
@@ -140,9 +140,10 @@ export async function consumeAction(input: { holderId: string; lines: LineInput[
   });
 }
 
-export async function finishOperationAction(taskId: string): Promise<ActionResult> {
+export async function finishOperationAction(taskId: string): Promise<ActionResult<{ pending: boolean }>> {
   return userAction(everyone, async ({ supabase }) => {
     check(await supabase.rpc("finish_operation", { p_task: taskId }));
+    return { pending: await closePending(supabase, "tasks", taskId) };
   });
 }
 

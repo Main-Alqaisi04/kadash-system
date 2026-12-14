@@ -15,6 +15,7 @@ import { CONDITION_UI } from "@/lib/ui-labels";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { CustodyActions } from "./custody-actions";
+import { CloseApprovalButtons } from "@/components/team/close-approval-buttons";
 import { RespondSheet, respondFull } from "./respond-sheet";
 
 const SLA_UI: Record<TaskSla, { tone: StatusTone; label: string }> = {
@@ -139,6 +140,13 @@ export function TaskList({ tasks, holders, receivers }: { tasks: TaskRow[]; hold
               </Shell>
             );
           }
+          if (t.type === "approval" && t.refId && t.refTable === "close_approvals") {
+            return (
+              <Shell key={t.id} task={t}>
+                <div className="mt-4"><CloseApprovalButtons id={t.refId} /></div>
+              </Shell>
+            );
+          }
           if (t.type === "approval" && t.refId) {
             return (
               <Shell key={t.id} task={t}>
@@ -241,8 +249,8 @@ export function TaskList({ tasks, holders, receivers }: { tasks: TaskRow[]; hold
         onConfirm={() => {
           const c = confirm!;
           run(
-            () => (c.kind === "finish" ? finishOperationAction(c.task.id) : cancelTransferAction(c.task.transfer!.id)),
-            c.kind === "finish" ? "تم إنهاء العملية ✓" : "تم إلغاء التسليم.",
+            async () => (c.kind === "finish" ? await finishOperationAction(c.task.id) : ((await cancelTransferAction(c.task.transfer!.id)) as unknown as Awaited<ReturnType<typeof finishOperationAction>>)),
+            (d) => (c.kind === "finish" ? (d?.pending ? "أُرسل الإنهاء للاعتماد ✓" : "تم إنهاء العملية ✓") : "تم إلغاء التسليم."),
             () => setConfirm(null),
           );
         }}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { globalSearchAction, type SearchHit } from "@/app/(app)/search-actions";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import {
@@ -14,12 +15,24 @@ import {
 import type { NavItem } from "@/lib/nav";
 
 /**
- * Global search (Ctrl+K). Phase 0: jumps to screens.
- * Phase 9 adds items, people, apartments, transfer and ticket numbers.
+ * Global search (Ctrl+K): screens, plus items, people (admin), apartments and document / ticket numbers.
  */
 export function SearchDialog({ items }: { items: NavItem[] }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<SearchHit[]>([]);
+
+  // data search (items, people, apartments, document and ticket numbers), after a short pause in typing
+  useEffect(() => {
+    if (query.trim().length < 2) {
+      const clear = setTimeout(() => setHits([]), 0);
+      return () => clearTimeout(clear);
+    }
+    let live = true;
+    const t = setTimeout(() => globalSearchAction(query).then((h) => live && setHits(h)).catch(() => {}), 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [query]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -46,9 +59,18 @@ export function SearchDialog({ items }: { items: NavItem[] }) {
         </kbd>
       </button>
       <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder="اكتب اسم شاشة…" />
+        <CommandInput placeholder="شاشة، مادة، شخص، شقة، رقم سند أو تذكرة…" value={query} onValueChange={setQuery} />
         <CommandList>
           <CommandEmpty>لا توجد نتائج</CommandEmpty>
+          {[...new Set(hits.map((h) => h.group))].map((g) => (
+            <CommandGroup key={g} heading={g}>
+              {hits.filter((h) => h.group === g).map((h) => (
+                <CommandItem key={h.group + h.id} value={`${query} ${h.label} ${h.id}`} onSelect={() => { setOpen(false); router.push(h.href); }} className="h-11 text-base">
+                  {h.label}{h.sub && <span className="ms-2 text-sm text-muted-foreground">{h.sub}</span>}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
           <CommandGroup heading="الشاشات">
             {items.map((item) => {
               const Icon = item.icon;

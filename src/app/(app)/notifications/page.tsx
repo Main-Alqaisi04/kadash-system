@@ -7,6 +7,7 @@ import { requireScreen } from "@/lib/auth";
 import { formatRelative } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { MarkRead } from "./mark-read";
+import { ResendNotification } from "../team/resend";
 
 export const metadata: Metadata = { title: "الإشعارات" };
 
@@ -19,10 +20,14 @@ export default async function NotificationsPage() {
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
     .limit(50);
+  const canResend = user.isAdmin || user.permissions.has("tasks.edit");
+  const options = canResend
+    ? (((await supabase.rpc("directory")).data ?? []) as { id: string; full_name: string }[]).map((p) => ({ id: p.id, label: p.full_name }))
+    : [];
   const unread = (data ?? []).filter((n) => !n.read_at).length;
   return (
     <>
-      <PageHeader title="الإشعارات" description="التنبيهات العاجلة (نقص، رفض استلام) والتسليمات التي وصلتك." />
+      <PageHeader title="الإشعارات" description="التنبيهات العاجلة (تلف، فقدان، نقص، رفض، تأخير) والتسليمات التي وصلتك. التنبيه العاجل يصل جوالك حتى في ساعات الهدوء، والعادي يبقى هنا فقط." />
       {!data?.length ? (
         <EmptyState icon={Bell} title="لا توجد إشعارات" />
       ) : (
@@ -38,6 +43,7 @@ export default async function NotificationsPage() {
                 <p className="mt-2 font-bold">{n.title}</p>
                 {n.body && <p className="text-sm text-muted-foreground">{n.body}</p>}
                 {n.link && <Link href={n.link} className="mt-1 inline-block text-primary underline">فتح</Link>}
+                {canResend && <div className="mt-2"><ResendNotification id={n.id} options={options} /></div>}
               </li>
             ))}
           </ul>

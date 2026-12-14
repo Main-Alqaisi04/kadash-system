@@ -3,8 +3,8 @@
 > Resume rule: when told "continue from PROGRESS.md", read this file, then `BUILD_PLAN.md` (checked items + "قرارات أثناء البناء"), then continue with **Next**.
 
 ## Status
-- **Current phase:** Phase 7 done (mutual evaluation). **Waiting for the user to test it**, then "continue". Phases 6+11 are committed (`74889ab`).
-- **Next:** Phase 8 (notifications, approvals, history).
+- **Current phase:** Phases 8 + 9 done (notifications, approvals, History, dashboard top numbers, فريقي, impersonation). **Waiting for the user to test them**, then "continue". Phase 7 is committed (`9d408fd`).
+- **Next:** Phase 10 (AI, optional, off by default), then Phase 12 (hardening, deploy).
 - **Checkpoints:** stop after Phase 0, 1, 1.5, 2, 3 (all done). Phases 4+5 and 6+11 were built together on request.
 - **Rule for every later phase:** fill that phase's dashboard card with real numbers + Realtime (BUILD_PLAN Phase 1.5, decisions 53–54).
 
@@ -74,6 +74,15 @@
 - Tests: `scripts/lib/rls-phase7.mjs` (in `npm run rls:check`, all pass), `scripts/e2e-phase7.mjs` (browser, all pass). Build, lint, typecheck clean. Test data is named `فحص7` and removed.
 - Notes: an approved form cannot be edited (copy it); a person with no manager is evaluated by the admin who sent the cycle; admins are only included by name.
 
+### Phases 8 + 9 (notifications, approvals, History, dashboard, فريقي, impersonation)
+- Migrations `0019_notifications_history.sql`, `0020_sla_check_fix.sql`. Applied. `_notify` now returns the id and marks urgent ones for push (quiet hours from settings); `sla_check()` runs every 15 min with pg_cron; mandatory close approval (`close_approvals`, `decide_close`); `v_history` + `history_flags`; `resend_notification/task`; `impersonations`.
+- Screens: bell with live unread count, /notifications (resend), /history (search, filters, archive, Excel, PDF), /team (فريقي: team tasks, بانتظار اعتمادي, bulk approve, resend), dashboard top 5 numbers + live feed + projects by waste colour, Ctrl+K data search, "الدخول كهذا المستخدم" button on the user profile + red bar, push switch in حسابي.
+- Push: `public/sw.js`, `src/lib/push.ts`, `/api/push/send` (public path, sends only what the database marked due). VAPID keys were generated into `.env.local`. **For it to push on a real server:** set `push.url` (settings table key `push`, value {"url": "https://ops.company.com"}) and put the three VAPID variables in Vercel.
+- Defaults changed: approvals.ops.incident and .return are `required: false` (turn on in الإعدادات). Decisions 95–102 in BUILD_PLAN.
+- Tests: `scripts/lib/rls-phase8.mjs` (in `npm run rls:check`, 328 checks pass), `scripts/e2e-phase89.mjs` (browser, all pass; data "فحص89"). Build, lint, typecheck clean.
+- Fix found on the way: Ctrl+K crashed when opened (CommandDialog lacked <Command>); fixed.
+- Not done / notes: the settings tabs الاعتماد and الإشعارات already edit approvals and quiet hours; there is no editor yet for `notifications.tz` (default Asia/Riyadh) and `push.url` (set both in the database for now). Material-request approval keeps its own flow. A manager sees History only if the admin gives him the screen admin.history.
+
 ## Commands
 | What | Command |
 | --- | --- |
@@ -121,11 +130,9 @@ Overrides for testing: `special` has the extra screen الأرصدة; `keeper` h
 ## Open issues / notes
 - The database held no imported custody file when Phase 3 was built (0 items, 0 opening imports; every deletion in the audit log is a test cleanup). Import `data/custody_sample.xlsx` from الرصيد الافتتاحي to test with real data.
 - Receivers on a handover to a contractor/apartment need a confirmer (supervisor/engineer/project manager) chosen on the form.
-- Open: the bell in the top bar (Phase 8); no cron for SLA yet.
 - `data/` is git-ignored. `data/custody_sample.xlsx` holds real names: never commit it, never copy names into code.
 - The company header on PDFs is empty until the admin fills الإعدادات → عام.
 - Item codes come from a sequence, so after test resets they start above ITM-00001 (cosmetic).
 - The file has 7 cells with quantity 0 and a unit; 6 are flagged (the 7th has unit "-", treated as blank).
 - `next start` logs "Date.now() while prerendering" warnings from the Supabase client in the session loader; pages work. To clean up in a later phase.
-- Bell is hidden until notifications exist (Phase 8).
 - Later needs from the user: Cloudflare Turnstile keys `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (Phase 11), company logo + subdomain (Phase 12), Vercel account (Phase 12), Supabase Pro for daily backups (Phase 12), optional `AI_API_KEY` (Phase 10).

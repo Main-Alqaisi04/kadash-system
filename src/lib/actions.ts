@@ -35,6 +35,7 @@ export function friendlyError(e: unknown): string {
   if (msg.includes("SCORE_OUT_OF_RANGE")) return "درجة خارج المقياس.";
   if (msg.includes("CYCLE_CLOSED")) return "أُغلقت دورة التقييم هذه.";
   if (msg.includes("STAGE_LOCKED")) return "المرحلة المُرسلة لا تُعدَّل.";
+  if (msg.includes("APPROVAL_PENDING")) return "بانتظار اعتماد الإغلاق من المسؤول.";
   if (msg.includes("NOTE_REQUIRED")) return "اكتب ملاحظة (سبب النقص أو الرفض أو القرار).";
   if (msg.includes("PHOTO_REQUIRED")) return "أرفق صورة للبلاغ.";
   if (msg.includes("PHOTOS_REQUIRED")) return "أضف صورة قبل وصورة بعد الصيانة أولاً.";
@@ -109,3 +110,9 @@ export async function userAction<T>(
 export const canEditProjects = (u: CurrentUser) => u.permissions.has("projects.edit");
 export const canEditCatalog = (u: CurrentUser) =>
   u.permissions.has("projects.edit") || u.permissions.has("warehouse.edit");
+
+/** After a close attempt: did it turn into an approval request instead of closing? (mandatory approval setting) */
+export async function closePending(supabase: Awaited<ReturnType<typeof createClient>>, refTable: string, refId: string): Promise<boolean> {
+  const { data } = await supabase.from("close_approvals").select("id").eq("ref_table", refTable).eq("ref_id", refId).eq("status", "pending").limit(1);
+  return !!data?.length;
+}

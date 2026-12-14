@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { ShellSkeleton } from "@/components/shell/shell-skeleton";
+import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { requireUser } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
 
 // The signed-in user is read per request, so the shell streams in behind a Suspense boundary (Cache Components).
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -14,14 +16,18 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
 async function AuthedShell({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  const supabase = await createClient();
+  const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null);
   return (
     <AppShell
       mainScreens={user.main}
       moreScreens={user.more}
       user={{ name: user.fullName, roleLabel: user.roleName }}
       showBell={user.isAdmin || user.access.has("tasks.notifications")}
-      unreadCount={0}
+      unreadCount={count ?? 0}
+      impersonation={user.impersonatedBy ? { adminName: user.impersonatedBy.name } : null}
     >
+      <LiveRefresh tables={["notifications"]} silent />
       {children}
     </AppShell>
   );

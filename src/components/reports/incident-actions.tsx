@@ -32,7 +32,7 @@ export function IncidentActions({ id, kind, status, holders }: { id: string; kin
     if (needsHolder && !holder) return setError("اختر صاحب العهدة الذي تُخصم منه المادة.");
     run(
       () => closeIncidentAction({ id, resolution, holder: needsHolder ? holder : null, condition: needsHolder ? condition : null, note }),
-      "تم إغلاق البلاغ ✓",
+      (d) => (d?.pending ? "أُرسل الإغلاق للاعتماد ✓" : "تم إغلاق البلاغ ✓"),
       () => setOpen(false),
     );
   }

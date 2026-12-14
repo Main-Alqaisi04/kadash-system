@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { ActionError, check, userAction, type ActionResult } from "@/lib/actions";
+import { ActionError, check, closePending, userAction, type ActionResult } from "@/lib/actions";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Quick damage / loss report (Phase 4) and the incident follow-up. The database functions are the guard. */
@@ -63,7 +63,7 @@ export async function closeIncidentAction(input: {
   holder: string | null;
   condition: string | null;
   note: string;
-}): Promise<ActionResult> {
+}): Promise<ActionResult<{ pending: boolean }>> {
   return userAction(() => true, async ({ supabase }) => {
     if (!text(input.note)) throw new ActionError("اكتب ملاحظة الإغلاق.");
     check(
@@ -75,5 +75,6 @@ export async function closeIncidentAction(input: {
         p_note: text(input.note),
       }),
     );
+    return { pending: await closePending(supabase, "incidents", input.id) };
   });
 }

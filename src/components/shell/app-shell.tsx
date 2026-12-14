@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { BottomNav } from "./bottom-nav";
+import { ImpersonationBar } from "./impersonation-bar";
 import { OfflineBar } from "./offline-bar";
 import { SearchDialog } from "./search-dialog";
 import { Sidebar } from "./sidebar";
@@ -27,6 +28,7 @@ type Props = {
   user: ShellUser;
   showBell?: boolean;
   unreadCount?: number;
+  impersonation?: { adminName: string } | null;
   children: React.ReactNode;
 };
 
@@ -79,7 +81,7 @@ function UserMenu({ user }: { user: ShellUser }) {
   );
 }
 
-export function AppShell({ mainScreens, moreScreens = [], user, showBell = true, unreadCount = 0, children }: Props) {
+export function AppShell({ mainScreens, moreScreens = [], user, showBell = true, unreadCount = 0, impersonation = null, children }: Props) {
   const pathname = usePathname();
   const items = navFor(mainScreens, moreScreens);
   const title = titleForPath(pathname);
@@ -89,6 +91,7 @@ export function AppShell({ mainScreens, moreScreens = [], user, showBell = true,
       <Sidebar items={items} />
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {impersonation && <ImpersonationBar adminName={impersonation.adminName} targetName={user.name} />}
         <OfflineBar />
 
         {/* Desktop top bar: global search, notifications, user */}

@@ -17,6 +17,7 @@ import { describe } from "@/lib/audit-format";
 import { CardListSkeleton } from "@/components/common/states";
 import { CustodyByProject } from "@/components/custody/custody-by-project";
 import { listProjects, userProjectLinks } from "@/lib/data/projects";
+import { ImpersonateButton } from "./impersonate-button";
 import { UserProfile } from "./user-profile";
 
 export const metadata: Metadata = { title: "ملف المستخدم" };
@@ -46,6 +47,10 @@ export default async function UserProfilePage({ params, searchParams }: PageProp
   const others = users.filter((u) => u.id !== id);
 
   return (
+    <>
+    {me.id !== id && user.isActive && (
+      <div className="mb-3 flex justify-end"><ImpersonateButton id={id} name={user.fullName} /></div>
+    )}
     <UserProfile
       key={id}
       initialTab={tab}
@@ -70,5 +75,6 @@ export default async function UserProfilePage({ params, searchParams }: PageProp
       }
       activity={activity.map((a) => ({ id: a.id, at: a.created_at, text: describe(a, names), actor: a.actor_id ? names.users[a.actor_id] ?? "مستخدم" : "النظام" }))}
     />
+    </>
   );
 }

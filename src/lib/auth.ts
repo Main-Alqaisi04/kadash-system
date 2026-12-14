@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { readImpersonation } from "@/lib/impersonation";
 import { screenByKey } from "@/lib/nav";
 import { resolvePermissions, resolveScreens, type Kind, type Placement, type UserScreenRow } from "@/lib/permissions";
 
@@ -27,6 +28,8 @@ export type CurrentUser = {
   main: string[];
   more: string[];
   permissions: Set<string>;
+  /** set while an admin is inside this account (الدخول كهذا المستخدم) */
+  impersonatedBy: { id: string; name: string } | null;
 };
 
 type MeRow = {
@@ -68,6 +71,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     me.user_screens ?? [],
     me.role_placement ?? {},
   );
+  const imp = await readImpersonation();
   return {
     id: me.id,
     username: me.username,
@@ -84,6 +88,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     main,
     more,
     permissions: resolvePermissions(me.kind, me.role_perms ?? [], me.user_perms ?? {}),
+    impersonatedBy: imp && imp.targetId === me.id ? { id: imp.adminId, name: imp.adminName } : null,
   };
 });
 

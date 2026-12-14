@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * Live dashboard (decision 54): listens to the given tables with Supabase Realtime and re-renders the
  * page (router.refresh), at most once a second. Realtime respects RLS, so each user only hears his rows.
  */
-export function LiveRefresh({ tables }: { tables: string[] }) {
+export function LiveRefresh({ tables, silent = false }: { tables: string[]; silent?: boolean }) {
   const router = useRouter();
   const [live, setLive] = useState(false);
   // the page was rendered just now; later refreshes move this forward
@@ -45,6 +45,7 @@ export function LiveRefresh({ tables }: { tables: string[] }) {
     };
   }, [key, router]);
 
+  if (silent) return null;
   return (
     <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
       <span

@@ -1,6 +1,6 @@
 "use server";
 
-import { ActionError, check, userAction, type ActionResult } from "@/lib/actions";
+import { ActionError, check, closePending, userAction, type ActionResult } from "@/lib/actions";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Maintenance actions (Phase 6). The database functions are the real guard (RLS + checks). */
@@ -92,8 +92,9 @@ export async function completeTicketAction(id: string, summary: string, material
   });
 }
 
-export async function closeTicketAction(id: string): Promise<ActionResult> {
+export async function closeTicketAction(id: string): Promise<ActionResult<{ pending: boolean }>> {
   return userAction(everyone, async ({ supabase }) => {
     check(await supabase.rpc("close_ticket", { p_id: id }));
+    return { pending: await closePending(supabase, "maintenance_tickets", id) };
   });
 }
