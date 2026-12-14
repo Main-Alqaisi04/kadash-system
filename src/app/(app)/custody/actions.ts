@@ -60,6 +60,8 @@ export type SendInput = {
   chain: string | null;
   lines: LineInput[];
   notes: string;
+  /** a material request this return belongs to */
+  request?: string | null;
 };
 
 export async function sendTransferAction(input: SendInput): Promise<ActionResult<DocResult>> {
@@ -77,6 +79,7 @@ export async function sendTransferAction(input: SendInput): Promise<ActionResult
         p_chain: input.chain,
         p_lines: toLines(input.lines),
         p_notes: text(input.notes) || null,
+        p_request: input.request ?? null,
       }),
     );
     return doc(res.data);
@@ -115,6 +118,7 @@ export async function respondTransferAction(form: FormData): Promise<ActionResul
         const { data: ls } = await admin.from("transfer_lines").select("id, qty, qty_received").eq("transfer_id", id);
         const short = (ls ?? []).filter((l) => Number(l.qty_received ?? l.qty) < Number(l.qty)).map((l) => l.id);
         if (short.length) await admin.from("transfer_lines").update({ photo_path: path }).in("id", short);
+        await admin.from("incidents").update({ photo_path: path }).eq("transfer_id", id);
       }
     }
     return { status: out.status, docNo: out.doc_no, id };

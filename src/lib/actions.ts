@@ -27,7 +27,12 @@ export function friendlyError(e: unknown): string {
   if (msg.includes("NOT_ALLOWED_RECEIVER")) return "لا يمكنك التسليم لهذا المستلم. اختر من القائمة.";
   if (msg.includes("CONFIRMER_REQUIRED")) return "اختر من يؤكد الاستلام.";
   if (msg.includes("NOT_PENDING")) return "تمت معالجة هذا التسليم من قبل.";
-  if (msg.includes("NOTE_REQUIRED")) return "اكتب ملاحظة تشرح النقص أو سبب الرفض.";
+  if (msg.includes("NOTE_REQUIRED")) return "اكتب ملاحظة (سبب النقص أو الرفض أو القرار).";
+  if (msg.includes("PHOTO_REQUIRED")) return "أرفق صورة للبلاغ.";
+  if (msg.includes("HOLDER_REQUIRED")) return "اختر صاحب العهدة الذي تُخصم منه المادة.";
+  if (msg.includes("INVALID_RESOLUTION")) return "هذا القرار غير مناسب لنوع البلاغ.";
+  if (msg.includes("NOT_CONSUMABLE")) return "الضوابط والطلبات للمواد المستهلكة فقط.";
+  if (msg.includes("ITEM_NOT_FOUND")) return "المادة غير موجودة.";
   if (msg.includes("ASSET_NOT_CONSUMABLE")) return "الأصول والعدة لا تُستهلك: سلّمها أو أرجعها.";
   if (msg.includes("OPEN_BALANCE")) return "ما زال عندك مواد مستهلكة من هذه العملية. سجّل الاستهلاك أو أرجع الفائض أولاً.";
   if (msg.includes("PENDING_OUT")) return "عندك تسليم لم يؤكده المستلم بعد. انتظر تأكيده أو ألغِه.";

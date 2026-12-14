@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { CheckCheck, ClipboardCheck, ImageIcon, Printer, TriangleAlert, XCircle } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -7,6 +8,7 @@ import { EmptyState } from "@/components/common/states";
 import { StatusBadge, stripeClass, type StatusTone } from "@/components/common/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cancelTransferAction, completeTaskAction, finishOperationAction } from "@/app/(app)/custody/actions";
+import { decideRequestAction } from "@/app/(app)/requests/actions";
 import type { HolderStock, Receiver, TaskLine, TaskRow, TaskSla } from "@/lib/data/transfers";
 import { formatNumber, formatRelative } from "@/lib/format";
 import { CONDITION_UI } from "@/lib/ui-labels";
@@ -137,12 +139,45 @@ export function TaskList({ tasks, holders, receivers }: { tasks: TaskRow[]; hold
               </Shell>
             );
           }
+          if (t.type === "approval" && t.refId) {
+            return (
+              <Shell key={t.id} task={t}>
+                <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                  <Button variant="success" disabled={pending} onClick={() => run(() => decideRequestAction(t.refId!, true, ""), "تم اعتماد الطلب ✓")}>
+                    <CheckCheck className="size-5" />
+                    موافقة
+                  </Button>
+                  <Link href={`/requests/${t.refId}`} className={buttonVariants({ variant: "outline" })}>
+                    تفاصيل الطلب
+                  </Link>
+                  <Link href={`/requests/${t.refId}`} className={buttonVariants({ variant: "danger" })}>
+                    <XCircle className="size-5" />
+                    رفض
+                  </Link>
+                </div>
+              </Shell>
+            );
+          }
+          if (t.type === "request" && t.refId) {
+            return (
+              <Shell key={t.id} task={t}>
+                <div className="mt-4">
+                  <Link href={`/requests/${t.refId}`} className={buttonVariants({ variant: "success" })}>
+                    تسليم الطلب
+                  </Link>
+                </div>
+              </Shell>
+            );
+          }
           if (t.type === "incident") {
             const photos = t.transfer?.lines.filter((l) => l.photoUrl) ?? [];
             return (
               <Shell key={t.id} task={t}>
                 {t.transfer && <Lines lines={t.transfer.lines} showReceived />}
                 <div className="mt-3 flex flex-wrap gap-2">
+                  <Link href={t.refTable === "incidents" ? `/reports/${t.refId}` : "/reports"} className={buttonVariants({ variant: "default" })}>
+                    فتح البلاغ
+                  </Link>
                   <Button variant="outline" disabled={pending} onClick={() => run(() => completeTaskAction(t.id), "تم الاطلاع.")}>
                     <TriangleAlert className="size-5" />
                     تم الاطلاع

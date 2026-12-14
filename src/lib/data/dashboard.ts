@@ -73,6 +73,14 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
   async projects(user) {
     const [projects, holders] = await Promise.all([scopeProjects(user), getHolders()]);
     const active = projects.filter((p) => p.status === "active");
+    const supabase = await createClient();
+    const { data: redLines } = await supabase
+      .from("material_request_lines")
+      .select("material_requests!inner(apartment_id, status)")
+      .or("color.eq.red,final_color.eq.red")
+      .not("material_requests.apartment_id", "is", null)
+      .not("material_requests.status", "in", "(rejected,cancelled)");
+    const over = new Set((redLines ?? []).map((l) => (l as unknown as { material_requests: { apartment_id: string } }).material_requests.apartment_id)).size;
     const holderCount = new Map<string, number>();
     for (const h of holders.values()) if (h.projectId) holderCount.set(h.projectId, (holderCount.get(h.projectId) ?? 0) + 1);
     return {
@@ -80,7 +88,7 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
         { label: "مشاريع نشطة", value: active.length, tone: "info" },
         { label: "مباني", value: projects.reduce((n, p) => n + p.buildingCount, 0) },
         { label: "شقق", value: projects.reduce((n, p) => n + p.apartmentCount, 0) },
-        { label: "شقق بتجاوز · المرحلة 5", value: "—" },
+        { label: "شقق بتجاوز", value: over, tone: over > 0 ? ("danger" as const) : ("success" as const) },
       ],
       items: projects.slice(0, 5).map((p) => ({
         id: p.id,
@@ -92,9 +100,10 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
 
   async items() {
     const supabase = await createClient();
-    const [{ data: all }, { data: latest }] = await Promise.all([
+    const [{ data: all }, { data: latest }, { count: waiting }] = await Promise.all([
       supabase.from("items").select("item_class").eq("active", true),
       supabase.from("items").select("id, name, item_class, source, created_at").order("created_at", { ascending: false }).limit(5),
+      supabase.from("material_requests").select("id", { count: "exact", head: true }).eq("status", "pending_approval"),
     ]);
     const count = (c: string) => (all ?? []).filter((i) => i.item_class === c).length;
     return {
@@ -103,6 +112,7 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
         { label: "مستهلكة", value: count("consumable"), tone: "info" },
         { label: "أصول", value: count("asset") },
         { label: "عدة", value: count("tool"), tone: "warning" },
+        { label: "طلبات بانتظار الاعتماد", value: waiting ?? 0, tone: (waiting ?? 0) > 0 ? ("warning" as const) : ("neutral" as const) },
       ],
       items: (latest ?? []).map((i) => ({
         id: i.id,
@@ -142,6 +152,32 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
         }),
         ...(meters > 0 ? [{ id: "meters", text: `+ ${fmt(meters)} متر (لا تُجمع مع القطع)` }] : []),
       ],
+    };
+  },
+
+  async reports() {
+    const supabase = await createClient();
+    const [{ data: rows }, { data: sla }] = await Promise.all([
+      supabase.from("incidents").select("id, doc_no, kind, status, created_at, items(name)").neq("status", "closed").order("created_at", { ascending: false }),
+      supabase.from("settings").select("value").eq("key", "sla").maybeSingle(),
+    ]);
+    const lateHours = Number((sla?.value as { incident?: { late?: number } } | null)?.incident?.late ?? 72);
+    const open = (rows ?? []) as unknown as { id: string; doc_no: string; kind: string; created_at: string; items: { name: string } | null }[];
+    const isLate = (iso: string) => Date.now() - new Date(iso).getTime() >= lateHours * 3_600_000;
+    const { count: today } = await supabase.from("incidents").select("id", { count: "exact", head: true }).gte("created_at", new Date(startOfToday()).toISOString());
+    const KIND: Record<string, string> = { damaged: "تلف", lost: "فقد", shortage: "نقص", rejected: "رفض" };
+    return {
+      metrics: [
+        { label: "مفتوحة", value: open.length, tone: "warning" },
+        { label: "متأخرة", value: open.filter((r) => isLate(r.created_at)).length, tone: "danger" },
+        { label: "اليوم", value: today ?? 0, tone: "info" },
+      ],
+      items: open.slice(0, 5).map((r) => ({
+        id: r.id,
+        text: `${KIND[r.kind] ?? ""} · ${r.items?.name ?? "استلام"} · ${r.doc_no}`,
+        at: r.created_at,
+        tone: isLate(r.created_at) ? ("danger" as const) : ("warning" as const),
+      })),
     };
   },
 

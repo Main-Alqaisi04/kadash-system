@@ -20,6 +20,7 @@ export async function phase3Checks({ service, as, ok, ids }) {
     if (items.length) {
       const trIds = [...new Set(((await service.from("transfer_lines").select("transfer_id").in("item_id", items)).data ?? []).map((l) => l.transfer_id))];
       if (trIds.length) {
+        await service.from("incidents").delete().in("transfer_id", trIds);
         await service.from("tasks").delete().in("ref_id", trIds);
         await service.from("tasks").delete().gte("created_at", started).eq("type", "return");
         await service.from("transfer_lines").delete().in("transfer_id", trIds);

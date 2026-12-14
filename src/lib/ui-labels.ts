@@ -46,3 +46,37 @@ export const TRANSFER_TYPE_UI: Record<TransferType, string> = {
   custody_move: "نقل عهدة",
   opening: "رصيد افتتاحي",
 };
+
+// ---- Phase 4 + 5 ----
+export type IncidentKind = "damaged" | "lost" | "shortage" | "rejected";
+export type IncidentStatus = "open" | "investigating" | "closed";
+export const INCIDENT_KIND_UI: Record<IncidentKind, { label: string; tone: StatusTone }> = {
+  damaged: { label: "مادة تالفة", tone: "danger" },
+  lost: { label: "مفقود", tone: "danger" },
+  shortage: { label: "نقص عند الاستلام", tone: "warning" },
+  rejected: { label: "رفض استلام", tone: "danger" },
+};
+export const INCIDENT_STATUS_UI: Record<IncidentStatus, { label: string; tone: StatusTone }> = {
+  open: { label: "مفتوح", tone: "info" },
+  investigating: { label: "قيد التحقيق", tone: "warning" },
+  closed: { label: "مغلق", tone: "success" },
+};
+export const RESOLUTION_UI: Record<string, string> = { written_off: "شُطب من الرصيد", found: "عُثر عليه وأُعيد", no_action: "لا إجراء" };
+
+export type RequestColor = "none" | "green" | "yellow" | "red";
+export const COLOR_UI: Record<RequestColor, { label: string; tone: StatusTone }> = {
+  none: { label: "بلا ضابط", tone: "neutral" },
+  green: { label: "ضمن المعدل", tone: "success" },
+  yellow: { label: "تجاوز بسيط", tone: "warning" },
+  red: { label: "تجاوز كبير", tone: "danger" },
+};
+export type RequestStatus = "pending_approval" | "approved" | "rejected" | "issued" | "in_use" | "closed" | "cancelled";
+export const REQUEST_STATUS_UI: Record<RequestStatus, { label: string; tone: StatusTone }> = {
+  pending_approval: { label: "بانتظار الاعتماد", tone: "warning" },
+  approved: { label: "معتمد · بانتظار التسليم", tone: "info" },
+  rejected: { label: "مرفوض", tone: "danger" },
+  issued: { label: "سُلّم · بانتظار تأكيدك", tone: "info" },
+  in_use: { label: "قيد الاستخدام", tone: "info" },
+  closed: { label: "مغلق", tone: "success" },
+  cancelled: { label: "ملغى", tone: "neutral" },
+};

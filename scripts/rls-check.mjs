@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { phase2Checks } from "./lib/rls-phase2.mjs";
 import { phase3Checks } from "./lib/rls-phase3.mjs";
+import { phase4Checks } from "./lib/rls-phase4.mjs";
 
 process.loadEnvFile(".env.local");
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -182,6 +183,7 @@ console.log("Lockout (special)");
 
 await phase2Checks({ service, as, ok, ids });
 await phase3Checks({ service, as, ok, ids });
+await phase4Checks({ service, as, ok, ids });
 
 console.log(failed ? `\n${failed} check(s) FAILED` : "\nAll RLS checks passed ✓");
 process.exit(failed ? 1 : 0);

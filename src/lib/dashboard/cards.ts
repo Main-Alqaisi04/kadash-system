@@ -99,7 +99,7 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
     screen: "reports.list",
     phase: 4,
     metrics: [{ label: "مفتوحة", tone: "warning" }, { label: "متأخرة", tone: "danger" }, { label: "اليوم", tone: "info" }],
-    tables: [],
+    tables: ["incidents"],
   },
   {
     key: "projects",
@@ -109,7 +109,7 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
     screen: "projects.list",
     phase: 2,
     metrics: [{ label: "مشاريع نشطة", tone: "info" }, { label: "مباني" }, { label: "شقق" }, { label: "شقق بتجاوز", tone: "danger" }],
-    tables: ["projects", "apartments"],
+    tables: ["projects", "apartments", "material_requests"],
   },
   {
     key: "items",
@@ -119,7 +119,7 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
     screen: "projects.items",
     phase: 2,
     metrics: [{ label: "عدد المواد" }, { label: "مستهلكة", tone: "info" }, { label: "أصول" }, { label: "عدة" }],
-    tables: ["items", "transfers"],
+    tables: ["items", "transfers", "material_requests"],
   },
   {
     key: "maintenance",

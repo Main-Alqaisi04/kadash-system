@@ -26,11 +26,13 @@ type Props = {
   receivers: Receiver[];
   /** continue an operation (the "return" task's chain), see create_transfer */
   chain?: string | null;
+  /** a material request the return belongs to */
+  request?: string | null;
   onDone?: () => void;
 };
 
 /** State and fields of "سلّمت" forms; the sheet and the inline card both render it. */
-export function useSendForm({ mode, fromHolder, options, receivers, chain = null, onDone }: Props) {
+export function useSendForm({ mode, fromHolder, options, receivers, chain = null, request = null, onDone }: Props) {
   const [lines, setLines] = useState<PickLine[]>([newLine()]);
   const [to, setTo] = useState("");
   const [confirmer, setConfirmer] = useState("");
@@ -66,6 +68,7 @@ export function useSendForm({ mode, fromHolder, options, receivers, chain = null
         toProject: target.projectId,
         confirmer: confirmer || null,
         chain,
+        request,
         lines: lines.map((l) => ({ itemId: l.itemId, condition: l.condition, qty: l.qty })),
         notes,
       });

@@ -3,9 +3,9 @@
 > Resume rule: when told "continue from PROGRESS.md", read this file, then `BUILD_PLAN.md` (checked items + "قرارات أثناء البناء"), then continue with **Next**.
 
 ## Status
-- **Current phase:** Phase 3 done (warehouse, driver, custody handovers). **Waiting for the user to test it** (checkpoint 3) and say "continue".
-- **Next:** Phase 4 (incident reports: the table, the quick-report form, follow-up until closed; it links to the shortage transfers made in Phase 3).
-- **Checkpoints:** stop after Phase 0, 1, 1.5, 2, 3 (all done).
+- **Current phase:** Phases 4 + 5 done (incident reports, consumption controls, material requests). **Waiting for the user to test them**, then "continue".
+- **Next:** Phase 6 (maintenance tickets and the customer portal).
+- **Checkpoints:** stop after Phase 0, 1, 1.5, 2, 3 (all done). Phases 4+5 were built together on request.
 - **Rule for every later phase:** fill that phase's dashboard card with real numbers + Realtime (BUILD_PLAN Phase 1.5, decisions 53–54).
 
 ## Done
@@ -50,6 +50,14 @@
 - Dashboard: النقل والسائقين، المستودع، العهدة are live.
 - Tests: `scripts/lib/rls-phase3.mjs` (52 checks inside `npm run rls:check`), `scripts/e2e-phase3.mjs` (browser, keeper → driver → engineer → manager → admin). Both use their own test items and clean up only those.
 - Fix: browser test helper waits for React hydration; note/reason fields have accessible names.
+
+### Phases 4 + 5 (incidents, waste controls, material requests)
+- Migrations `0012_incidents.sql` (incidents, `create_incident`, `set_incident_status`, `close_incident`, `respond_transfer` now also opens a shortage/rejected incident, backfill of Phase 3 shortages, bucket `incident-photos`) and `0013_waste_controls.sql` (`consumption_rules`, `material_requests` + lines, `transfers.material_request_id`, `preview_request`, `create_request`, `decide_request`, `issue_request`, `close_request`, `request_numbers`, `copy_rules`, `create_transfer` with `p_request`).
+- Screens: /report (quick form, photo per setting), /reports (list, filters) and /reports/[id] (investigate, close with resolution), /rules (admin: add, edit, delete, copy between apartment types), /requests (طلباتي / بانتظار اعتمادي / الكل, new request with live color) and /requests/[id] (approve/reject, issue by keeper, return surplus, close, final report). مهامي has approval cards (one-tap موافقة) and links to reports; the issue page lists approved requests.
+- Dashboard: البلاغات live; المشاريع "شقق بتجاوز" real; المواد "طلبات بانتظار الاعتماد".
+- Tests: `scripts/lib/rls-phase4.mjs` (in `npm run rls:check`, all pass), `scripts/e2e-phase45.mjs` (browser, all pass, own "فحص45" items). Build, lint, typecheck clean.
+- Fix: `.gitignore` `data/` became `/data/` (it was hiding `src/lib/data/` new files; the old ones had been force-added earlier).
+- **Test list for you:** see the end of the chat reply.
 
 ## Commands
 | What | Command |
@@ -98,7 +106,7 @@ Overrides for testing: `special` has the extra screen الأرصدة; `keeper` h
 ## Open issues / notes
 - The database held no imported custody file when Phase 3 was built (0 items, 0 opening imports; every deletion in the audit log is a test cleanup). Import `data/custody_sample.xlsx` from الرصيد الافتتاحي to test with real data.
 - Receivers on a handover to a contractor/apartment need a confirmer (supervisor/engineer/project manager) chosen on the form.
-- Open: incidents table and closing shortages (Phase 4); the bell in the top bar (Phase 8); no cron for SLA yet.
+- Open: the bell in the top bar (Phase 8); no cron for SLA yet.
 - `data/` is git-ignored. `data/custody_sample.xlsx` holds real names: never commit it, never copy names into code.
 - The company header on PDFs is empty until the admin fills الإعدادات → عام.
 - Item codes come from a sequence, so after test resets they start above ITM-00001 (cosmetic).
