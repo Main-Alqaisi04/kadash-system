@@ -13,8 +13,9 @@ import { cn } from "@/lib/utils";
 export function LiveRefresh({ tables, silent = false }: { tables: string[]; silent?: boolean }) {
   const router = useRouter();
   const [live, setLive] = useState(false);
-  // the page was rendered just now; later refreshes move this forward
-  const [updatedAt, setUpdatedAt] = useState<Date>(() => new Date());
+  // set after mount (reading the clock during render breaks Cache Components prerendering); refreshes move it forward
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  useEffect(() => setUpdatedAt(new Date()), []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const key = [...new Set(tables)].sort().join(",");
 
@@ -53,7 +54,7 @@ export function LiveRefresh({ tables, silent = false }: { tables: string[]; sile
         className={cn("size-2.5 rounded-full", live ? "animate-pulse bg-success" : "bg-muted-foreground/50")}
       />
       <span data-live={live ? "on" : "off"}>{live ? "مباشر" : "غير متصل"}</span>
-      <span suppressHydrationWarning>· آخر تحديث {formatTime(updatedAt)}</span>
+      {updatedAt && <span>· آخر تحديث {formatTime(updatedAt)}</span>}
     </p>
   );
 }

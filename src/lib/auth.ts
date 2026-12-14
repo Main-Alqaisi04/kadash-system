@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
@@ -56,6 +57,8 @@ type MeRow = {
  * Returns null when signed out, deactivated, or the session was ended by an admin ("sign out everywhere").
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  // supabase-js reads the clock to check token expiry; wait for a real request first (Cache Components prerender).
+  await connection();
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) return null;
