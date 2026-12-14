@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { EllipsisVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { bottomBarFor, isActive, type NavItem } from "@/lib/nav";
+import { useLabels } from "./labels";
 import { MorePanel } from "./more-panel";
 
 const cell = "relative flex h-16 w-full flex-col items-center justify-center gap-1 text-[13px] font-medium";
@@ -13,6 +14,7 @@ const cell = "relative flex h-16 w-full flex-col items-center justify-center gap
 /** Mobile bottom bar: up to 3 screens, then المزيد (everything else), then حسابي (decision 50). */
 export function BottomNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
+  const labels = useLabels();
   const [moreOpen, setMoreOpen] = useState(false);
   const { bar, rest } = bottomBarFor(items);
   const account = items.find((i) => !i.sidebar);
@@ -55,7 +57,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
             >
               {moreActive && <span className="absolute inset-x-4 top-0 h-[3px] rounded-b bg-primary" />}
               <EllipsisVertical className="size-6" />
-              المزيد
+              {labels.more?.trim() || "المزيد"}
             </button>
           </li>
         )}

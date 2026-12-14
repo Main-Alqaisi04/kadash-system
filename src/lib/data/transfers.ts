@@ -27,7 +27,7 @@ export type TaskRow = {
   createdAt: string;
   sla: TaskSla;
   /** the transfer the task is about (receive / deliver / incident) */
-  transfer: { id: string; docNo: string; type: TransferType; status: string; notes: string | null; lines: TaskLine[] } | null;
+  transfer: { id: string; docNo: string; type: TransferType; status: string; notes: string | null; from: string | null; to: string | null; sentAt: string | null; lines: TaskLine[] } | null;
   /** for "return" tasks: the operation (chain) id */
   chainId: string | null;
   /** what the task is about, for approval / request / incident tasks that open a detail page */
@@ -68,6 +68,9 @@ export async function getMyTasks(userId: string): Promise<TaskRow[]> {
     type: TransferType;
     status: string;
     notes: string | null;
+    from_holder: string | null;
+    to_holder: string | null;
+    sent_at: string | null;
     transfer_lines: {
       id: string;
       qty: number | string;
@@ -82,7 +85,7 @@ export async function getMyTasks(userId: string): Promise<TaskRow[]> {
   if (transferIds.length) {
     const { data } = await supabase
       .from("transfers")
-      .select("id, doc_no, type, status, notes, transfer_lines(id, qty, qty_received, condition, photo_path, items(name), units(name))")
+      .select("id, doc_no, type, status, notes, from_holder, to_holder, sent_at, transfer_lines(id, qty, qty_received, condition, photo_path, items(name), units(name))")
       .in("id", transferIds);
     for (const t of (data ?? []) as unknown as TrDb[]) byId.set(t.id, t);
   }
@@ -95,6 +98,7 @@ export async function getMyTasks(userId: string): Promise<TaskRow[]> {
     for (const u of data ?? []) if (u.path && u.signedUrl) urls.set(u.path, u.signedUrl);
   }
 
+  const holderMap = await getHolders();
   const rows: TaskRow[] = (tasks ?? []).map((t) => {
     const tr = t.ref_table === "transfers" && t.type !== "return" ? byId.get(t.ref_id as string) : undefined;
     return {
@@ -114,6 +118,9 @@ export async function getMyTasks(userId: string): Promise<TaskRow[]> {
             type: tr.type,
             status: tr.status,
             notes: tr.notes,
+            from: tr.from_holder ? (holderMap.get(tr.from_holder)?.name ?? null) : null,
+            to: tr.to_holder ? (holderMap.get(tr.to_holder)?.name ?? null) : null,
+            sentAt: tr.sent_at,
             lines: tr.transfer_lines.map((l) => ({
               id: l.id,
               itemName: l.items?.name ?? "—",
@@ -193,7 +200,7 @@ export async function getRecentTransfers(types: TransferType[], statuses: string
 // ---- pickers for the custody action sheets -------------------------------------------------------------------------
 
 import type { PickOption } from "@/components/custody/line-picker";
-import { getStock, type HolderInfo } from "./stock";
+import { getStock, type HolderInfo, getHolders } from "./stock";
 
 export type HolderStock = { id: string; label: string; options: PickOption[]; consumeOptions: PickOption[] };
 

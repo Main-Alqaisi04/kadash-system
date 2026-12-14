@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "نظام إدارة عمليات شركة الإسكان والتصميم الداخلي",
     lang: "ar",
     dir: "rtl",
-    start_url: "/tasks",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "any",

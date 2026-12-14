@@ -3,8 +3,8 @@
 > Resume rule: when told "continue from PROGRESS.md", read this file, then `BUILD_PLAN.md` (checked items + "قرارات أثناء البناء"), then continue with **Next**.
 
 ## Status
-- **Current phase:** Phases 8 + 9 done (notifications, approvals, History, dashboard top numbers, فريقي, impersonation). **Waiting for the user to test them**, then "continue". Phase 7 is committed (`9d408fd`).
-- **Next:** Phase 10 (AI, optional, off by default), then Phase 12 (hardening, deploy).
+- **Current phase:** Phase 13 (V2). Batch A done (build/lint/tsc clean, e2e-phaseA passes). **Next:** Batch B (materials, groups, ItemPicker, external parties, flexible import, rules), then Batch C, then full regression + one combined test list. Phases 8+9 await the user's tests.
+- **Next:** Phase 13 batch B → C → regression; then Phase 10/12.
 - **Checkpoints:** stop after Phase 0, 1, 1.5, 2, 3 (all done). Phases 4+5 and 6+11 were built together on request.
 - **Rule for every later phase:** fill that phase's dashboard card with real numbers + Realtime (BUILD_PLAN Phase 1.5, decisions 53–54).
 
@@ -82,6 +82,11 @@
 - Tests: `scripts/lib/rls-phase8.mjs` (in `npm run rls:check`, 328 checks pass), `scripts/e2e-phase89.mjs` (browser, all pass; data "فحص89"). Build, lint, typecheck clean.
 - Fix found on the way: Ctrl+K crashed when opened (CommandDialog lacked <Command>); fixed.
 - Not done / notes: the settings tabs الاعتماد and الإشعارات already edit approvals and quiet hours; there is no editor yet for `notifications.tz` (default Asia/Riyadh) and `push.url` (set both in the database for now). Material-request approval keeps its own flow. A manager sees History only if the admin gives him the screen admin.history.
+
+### Phase 13 / Batch A (V2): shell, شاشتي, redesigned screens, dashboard customising, settings
+- Migrations 0021–0023 (user_prefs, labels, dashboard defaults, get_me v2, warehouse.board). Screens per design-refs: keeper board, driver receive card, technician job card, admin dashboard, engineer board. Screenshots: scripts/shots/A. Test: scripts/e2e-phaseA.mjs.
+- Settings: menu manager (drag/↑↓, القائمة/المزيد/مخفي per role/user/self), التسميات tab, help line per tab, number-input overlap fixed. Account: phone/desktop switch.
+- Known: rls:check phase 3 fails on the real imported data (decision 109); older e2e scripts still use old UI texts (مهامي, تمت الصيانة, استلمت كاملاً) — updated in the final regression.
 
 ## Commands
 | What | Command |

@@ -12,13 +12,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { BackBar } from "./back-bar";
 import { BottomNav } from "./bottom-nav";
+import { LabelsProvider } from "./labels";
+import { UserHeader } from "./user-header";
+import { ViewModeApplier } from "./view-mode";
 import { ImpersonationBar } from "./impersonation-bar";
 import { OfflineBar } from "./offline-bar";
 import { SearchDialog } from "./search-dialog";
 import { Sidebar } from "./sidebar";
 
-export type ShellUser = { name: string; roleLabel: string };
+export type ShellUser = { name: string; roleLabel: string; field?: boolean };
 
 type Props = {
   /** the user's main-menu screen keys, in order (role defaults + user_screens overrides) */
@@ -29,6 +33,9 @@ type Props = {
   showBell?: boolean;
   unreadCount?: number;
   impersonation?: { adminName: string } | null;
+  labels?: Record<string, string>;
+  viewMode?: "mobile" | "desktop";
+  homeHref?: string;
   children: React.ReactNode;
 };
 
@@ -81,12 +88,14 @@ function UserMenu({ user }: { user: ShellUser }) {
   );
 }
 
-export function AppShell({ mainScreens, moreScreens = [], user, showBell = true, unreadCount = 0, impersonation = null, children }: Props) {
+export function AppShell({ mainScreens, moreScreens = [], user, showBell = true, unreadCount = 0, impersonation = null, labels = {}, viewMode = "mobile", homeHref = "/home", children }: Props) {
   const pathname = usePathname();
-  const items = navFor(mainScreens, moreScreens);
-  const title = titleForPath(pathname);
+  const items = navFor(mainScreens, moreScreens, labels);
+  const title = titleForPath(pathname, labels);
 
   return (
+    <LabelsProvider labels={labels}>
+    <ViewModeApplier mode={viewMode} />
     <div className="flex min-h-dvh">
       <Sidebar items={items} />
 
@@ -103,18 +112,20 @@ export function AppShell({ mainScreens, moreScreens = [], user, showBell = true,
           </div>
         </header>
 
-        {/* Mobile top bar: title + notifications */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-card/95 ps-4 pe-1 backdrop-blur md:hidden">
-          <span aria-hidden className="truncate text-lg font-bold">{title}</span>
+        {/* Mobile top bar: avatar + page title + role/name + status pill, bell */}
+        <header className="sticky top-0 z-30 flex min-h-[68px] items-center justify-between gap-2 border-b bg-card/95 px-3 py-2 backdrop-blur md:hidden">
+          <UserHeader name={user.name} roleLabel={user.roleLabel} field={user.field} title={title} />
           {showBell && <BellLink count={unreadCount} />}
         </header>
 
         <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-4 pb-28 md:px-8 md:pt-6 md:pb-10">
+          <BackBar homeHref={homeHref} />
           {children}
         </main>
       </div>
 
       <BottomNav items={items} />
     </div>
+    </LabelsProvider>
   );
 }

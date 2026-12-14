@@ -8,7 +8,7 @@ export default function NotFound() {
       <SearchX className="size-12 text-muted-foreground" />
       <h1 className="text-2xl font-bold">الصفحة غير موجودة</h1>
       <p className="text-muted-foreground">تأكد من الرابط أو ارجع إلى مهامك.</p>
-      <Link href="/tasks" className={buttonVariants()}>
+      <Link href="/" className={buttonVariants()}>
         الرجوع إلى مهامي
       </Link>
     </main>

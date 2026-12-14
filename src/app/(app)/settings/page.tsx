@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/common/states";
 import { requireAdmin } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
 import { getDepartments, getRoles, getSettings, listUsers } from "@/lib/data/admin";
 import { listParties, listProjects, listVehicles, listWarehouses } from "@/lib/data/projects";
 import type { AllSettings } from "@/lib/settings";
@@ -11,6 +12,8 @@ export const metadata: Metadata = { title: "الإعدادات" };
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   await requireAdmin();
   const sp = await searchParams;
+  const me = await requireAdmin();
+  const supabase = await createClient();
   const [settings, roles, departments, users, warehouses, vehicles, parties, projects] = await Promise.all([
     getSettings(),
     getRoles(),
@@ -20,6 +23,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     listVehicles(),
     listParties(),
     listProjects(),
+  ]);
+  const [{ data: roleScreens }, { data: userScreens }] = await Promise.all([
+    supabase.from("role_screens").select("role_id, screen_key, visible, placement, sort_order"),
+    supabase.from("user_screens").select("user_id, screen_key, visible, placement, sort_order"),
   ]);
   const usedDepartments = new Set(users.map((u) => u.departmentId).filter(Boolean) as string[]);
   return (
@@ -31,6 +38,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         roles={roles.filter((r) => r.kind !== "employee")}
         departments={departments.map((d) => ({ ...d, used: usedDepartments.has(d.id) }))}
         aiKeySet={Boolean(process.env.AI_API_KEY)}
+        labels={(settings.labels as Record<string, string>) ?? {}}
+        menus={{
+          roles: roles.map((r) => ({ id: r.id, key: r.key, name: r.name_ar, kind: r.kind })),
+          users: users.filter((u) => u.isActive).map((u) => ({ id: u.id, name: u.fullName, roleId: u.roleId })),
+          roleScreens: (roleScreens ?? []) as never,
+          userScreens: (userScreens ?? []) as never,
+          meId: me.id,
+        }}
         structure={{
           warehouses,
           vehicles,

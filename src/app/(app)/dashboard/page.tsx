@@ -1,12 +1,19 @@
+/* eslint-disable @next/next/no-html-link-for-pages -- file downloads, not pages */
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { LiveFeed, ProjectsByWaste, TopNumbers } from "@/components/dashboard/top-strip";
+import { Download, FileText } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { buttonVariants } from "@/components/ui/button";
+import { AlertsBlock, ApprovalsBlock, EvalTrackerBlock, FeedBlock, KpiRow } from "@/components/dashboard/blocks";
+import { CustomizableDashboard, type Block } from "@/components/dashboard/customizable";
+import { ProjectsByWaste } from "@/components/dashboard/top-strip";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { ComingSoonCard, SectionCard, SectionCardSkeleton } from "@/components/dashboard/section-card";
 import { ErrorState } from "@/components/common/states";
 import { requireScreen, type CurrentUser } from "@/lib/auth";
 import { cardsFor, type DashboardCard } from "@/lib/dashboard/cards";
 import { DASHBOARD_LOADERS } from "@/lib/data/dashboard";
+import { getRoles } from "@/lib/data/admin";
 import { screenByKey } from "@/lib/nav";
 
 export const metadata: Metadata = { title: "اللوحة" };
@@ -14,45 +21,72 @@ export const metadata: Metadata = { title: "اللوحة" };
 async function FilledCard({ card, user }: { card: DashboardCard; user: CurrentUser }) {
   const href = user.isAdmin || user.access.has(card.screen) ? screenByKey(card.screen)?.href : undefined;
   const data = await DASHBOARD_LOADERS[card.key](user).catch(() => null);
-  if (!data) return <ErrorState title={`تعذّر تحميل ${card.title}`} description="حدّث الصفحة بعد قليل." />;
-  return <SectionCard card={card} data={data} href={href} />;
+  const title = user.labels[`card.${card.key}`]?.trim() || card.title;
+  if (!data) return <ErrorState title={`تعذّر تحميل ${title}`} description="حدّث الصفحة بعد قليل." />;
+  return <SectionCard card={{ ...card, title }} data={data} href={href} />;
+}
+
+const fallback = <Skeleton className="h-40 w-full rounded-xl" />;
+
+async function AdminRoles() {
+  const roles = await getRoles();
+  return roles.filter((r) => r.kind !== "admin").map((r) => ({ key: r.key, name: r.name_ar }));
 }
 
 export default async function DashboardPage() {
   const user = await requireScreen("admin.dashboard");
   const cards = cardsFor(user);
+  const t = (key: string, d: string) => user.labels[`card.${key}`]?.trim() || d;
   // Admins hear every change through audit_log; each filled card also lists its own tables.
   const tables = [
     ...(user.isAdmin ? ["audit_log"] : ["notifications"]),
-    "tasks", "close_approvals", "incidents", "material_requests",
+    "tasks", "close_approvals", "incidents", "material_requests", "customer_feedback", "maintenance_tickets",
     ...cards.filter((c) => DASHBOARD_LOADERS[c.key]).flatMap((c) => c.tables),
   ];
 
+  const blocks: Block[] = [
+    { key: "kpi", title: t("kpi", "الأرقام العلوية"), span: "full", node: <Suspense fallback={<Skeleton className="h-28 w-full rounded-xl" />}><KpiRow /></Suspense> },
+    { key: "feed", title: t("feed", "نبض الشركة - الحركات اللحظية"), span: "half", node: <Suspense fallback={fallback}><FeedBlock user={user} title={t("feed", "نبض الشركة - الحركات اللحظية")} /></Suspense> },
+    { key: "alerts", title: t("alerts", "تنبيهات تجاوز الاستهلاك"), span: "half", node: <Suspense fallback={fallback}><AlertsBlock title={t("alerts", "تنبيهات تجاوز الاستهلاك والتحذيرات (أحمر وأصفر)")} /></Suspense> },
+    { key: "approvals", title: t("approvals", "طلبات بانتظار الاعتماد الإجباري"), span: "half", node: <Suspense fallback={fallback}><ApprovalsBlock title={t("approvals", "طلبات بانتظار الاعتماد الإجباري")} /></Suspense> },
+    { key: "eval", title: t("eval", "متابعة التقييم"), span: "half", node: <Suspense fallback={fallback}><EvalTrackerBlock title={t("eval", "متابعة التقييم")} /></Suspense> },
+    { key: "waste", title: t("waste", "المشاريع حسب لون الهدر"), span: "full", node: <Suspense fallback={null}><ProjectsByWaste /></Suspense> },
+    ...cards.map((card): Block => ({
+      key: `card.${card.key}`,
+      title: card.title,
+      span: "third",
+      node: DASHBOARD_LOADERS[card.key] ? (
+        <Suspense fallback={<SectionCardSkeleton card={card} />}>
+          <FilledCard card={card} user={user} />
+        </Suspense>
+      ) : (
+        <ComingSoonCard card={card} />
+      ),
+    })),
+  ];
+  const layoutOwn = Object.keys(user.prefs.dashboard).length > 0;
+  const roles = user.isAdmin ? await AdminRoles() : undefined;
+
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold">اللوحة</h1>
-          <p className="text-muted-foreground">
-            {user.isAdmin ? "ملخص كل أقسام الشركة" : "ملخص أقسامك وفريقك"}
-          </p>
+          <h1 className="text-2xl font-bold">{user.labels["screen.dashboard"]?.trim() || "لوحة التحكم"}</h1>
+          <p className="text-muted-foreground">{user.isAdmin ? "ملخص كل أقسام الشركة" : "ملخص أقسامك وفريقك"}</p>
         </div>
-        <LiveRefresh tables={tables} />
+        <div className="flex flex-wrap items-center gap-2">
+          <LiveRefresh tables={tables} />
+          <a href="/api/dashboard/export?format=xlsx" className={buttonVariants({ variant: "success" })}>
+            <Download className="size-5" />
+            تصدير Excel
+          </a>
+          <a href="/api/dashboard/export?format=pdf" target="_blank" rel="noopener" className={buttonVariants({ variant: "default" })}>
+            <FileText className="size-5" />
+            تصدير PDF
+          </a>
+        </div>
       </div>
-      <Suspense fallback={null}><TopNumbers /></Suspense>
-      <Suspense fallback={null}><LiveFeed user={user} /></Suspense>
-      <Suspense fallback={null}><ProjectsByWaste /></Suspense>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {cards.map((card) =>
-          DASHBOARD_LOADERS[card.key] ? (
-            <Suspense key={card.key} fallback={<SectionCardSkeleton card={card} />}>
-              <FilledCard card={card} user={user} />
-            </Suspense>
-          ) : (
-            <ComingSoonCard key={card.key} card={card} />
-          ),
-        )}
-      </div>
+      <CustomizableDashboard blocks={blocks} initial={layoutOwn ? user.prefs.dashboard : user.dashDefault} hasOwn={layoutOwn} roles={roles} />
     </>
   );
 }

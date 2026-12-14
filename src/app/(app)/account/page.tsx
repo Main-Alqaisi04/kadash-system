@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { DisplayPrefs } from "./display-prefs";
 import { PasswordCard } from "./password-card";
 import { PushCard } from "./push-card";
+import { ViewModeCard } from "./view-mode-card";
 
 export const metadata: Metadata = { title: "حسابي" };
 
@@ -47,6 +48,8 @@ export default async function AccountPage() {
           </Card>
           <PasswordCard />
         </div>
+
+        <ViewModeCard initial={me.prefs.viewMode} />
 
         <PushCard />
 

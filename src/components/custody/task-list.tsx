@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CheckCheck, ClipboardCheck, ImageIcon, Printer, TriangleAlert, XCircle } from "lucide-react";
+import { CheckCheck, CheckSquare2, ClipboardCheck, Clock, ImageIcon, Printer, TriangleAlert, XCircle } from "lucide-react";
+import { FlowFooter, RouteLine } from "@/components/common/kit";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/states";
 import { StatusBadge, stripeClass, type StatusTone } from "@/components/common/status-badge";
@@ -47,6 +48,43 @@ function Lines({ lines, showReceived }: { lines: TaskLine[]; showReceived?: bool
   );
 }
 
+/** "قائمة المواد للتأكيد والتسليم": a checked row per line, condition in green (سليم) or red (تالف). */
+function Checklist({ lines }: { lines: TaskLine[] }) {
+  return (
+    <section className="mt-3 rounded-lg border bg-background p-3">
+      <h4 className="mb-2 flex items-center gap-2 font-bold">
+        <ClipboardCheck className="size-5 text-primary" />
+        قائمة المواد للتأكيد والتسليم
+      </h4>
+      <ul className="space-y-2">
+        {lines.map((l) => (
+          <li key={l.id} className="flex items-start gap-2 text-base">
+            <CheckSquare2 className="mt-0.5 size-5 shrink-0 text-primary" />
+            <span className="min-w-0 flex-1">
+              {l.itemName} - <b>{formatNumber(l.qty)}</b> {l.unitName} -{" "}
+              <span className={l.condition === "damaged" || l.condition === "lost" ? "font-medium text-danger" : "font-medium text-success"}>{l.condition === "damaged" ? "تالف" : l.condition === "lost" ? "مفقود" : "سليم"}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function RouteCard({ from, to, at }: { from: string | null; to: string | null; at: string | null }) {
+  return (
+    <div className="mt-3 rounded-lg border bg-background p-3">
+      <RouteLine from={from ?? "—"} to={to ?? "—"} />
+      {at && (
+        <p className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground" suppressHydrationWarning>
+          <Clock className="size-4" />
+          {formatRelative(at)}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Shell({ task, children }: { task: TaskRow; children: React.ReactNode }) {
   const ui = SLA_UI[task.sla];
   return (
@@ -82,11 +120,13 @@ export function TaskList({ tasks, holders, receivers }: { tasks: TaskRow[]; hold
             const tr = t.transfer;
             return (
               <Shell key={t.id} task={t}>
-                <Lines lines={tr.lines} />
+                <RouteCard from={tr.from} to={tr.to} at={tr.sentAt} />
+                <Checklist lines={tr.lines} />
                 {tr.notes && <p className="mt-2 text-sm text-muted-foreground">ملاحظة: {tr.notes}</p>}
-                <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                <div className="mt-3 grid grid-cols-2 gap-2">
                   <Button
                     variant="success"
+                    className="h-14 text-base"
                     disabled={busy === t.id}
                     onClick={async () => {
                       setBusy(t.id);
@@ -95,24 +135,28 @@ export function TaskList({ tasks, holders, receivers }: { tasks: TaskRow[]; hold
                     }}
                   >
                     <CheckCheck className="size-5" />
-                    استلمت كاملاً
+                    سليم
                   </Button>
-                  <Button variant="outline" onClick={() => setSheet({ task: t, decision: "partial" })}>
-                    استلمت جزئياً
-                  </Button>
-                  <Button variant="danger" onClick={() => setSheet({ task: t, decision: "reject" })}>
-                    <XCircle className="size-5" />
-                    رفضت
+                  <Button variant="outline" className="h-14 text-base" onClick={() => setSheet({ task: t, decision: "partial" })}>
+                    <TriangleAlert className="size-5 text-warning" />
+                    فيه ملاحظة / نقص
                   </Button>
                 </div>
+                <FlowFooter hint="سليم = استلمت كل المواد كما هي. أي نقص أو تلف اضغط «فيه ملاحظة».">
+                  <Button variant="danger" onClick={() => setSheet({ task: t, decision: "reject" })}>
+                    <XCircle className="size-5" />
+                    رفضت الاستلام
+                  </Button>
+                </FlowFooter>
               </Shell>
             );
           }
           if (t.type === "deliver" && t.transfer) {
             return (
               <Shell key={t.id} task={t}>
-                <Lines lines={t.transfer.lines} />
-                <p className="mt-2 text-sm text-muted-foreground">تبقى هذه المهمة مفتوحة حتى يؤكد المستلم.</p>
+                <RouteCard from={t.transfer.from} to={t.transfer.to} at={t.transfer.sentAt} />
+                <Checklist lines={t.transfer.lines} />
+                <p className="mt-2 text-sm text-muted-foreground">لن تُغلق المهمة من حسابك حتى يضغط المستلم «استلمت».</p>
                 <div className="mt-3">
                   <Button variant="secondary" onClick={() => setConfirm({ kind: "cancel", task: t })}>
                     إلغاء التسليم

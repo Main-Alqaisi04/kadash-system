@@ -15,6 +15,8 @@ export function FormSheet({
   onSubmit,
   pending,
   submitLabel = "حفظ",
+  submitVariant = "success",
+  hint,
   footer,
   wide,
 }: {
@@ -26,6 +28,9 @@ export function FormSheet({
   onSubmit?: () => void;
   pending?: boolean;
   submitLabel?: string;
+  submitVariant?: "success" | "default" | "danger";
+  /** grey explanation line under the buttons */
+  hint?: string;
   /** extra content above the buttons */
   footer?: React.ReactNode;
   wide?: boolean;
@@ -49,7 +54,7 @@ export function FormSheet({
             {footer}
             {onSubmit && (
               <div className="grid grid-cols-[1fr_auto] gap-2">
-                <Button type="submit" variant="success" disabled={pending}>
+                <Button type="submit" variant={submitVariant} disabled={pending}>
                   {pending ? "جارٍ الحفظ…" : submitLabel}
                 </Button>
                 <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={pending}>
@@ -57,6 +62,7 @@ export function FormSheet({
                 </Button>
               </div>
             )}
+            {hint && <p className="text-center text-sm text-muted-foreground">{hint}</p>}
           </div>
         </form>
       </SheetContent>

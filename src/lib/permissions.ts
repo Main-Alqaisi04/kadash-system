@@ -74,6 +74,7 @@ export function resolveScreens(
   roleScreens: Record<string, boolean>,
   userScreens: UserScreenRow[],
   rolePlacement: Record<string, Placement> = {},
+  roleOrder: Record<string, number> = {},
 ): { access: Set<string>; menu: string[]; main: string[]; more: string[] } {
   const overrides = new Map(userScreens.map((u) => [u.key, u]));
   const visible = (key: string) => {
@@ -92,7 +93,7 @@ export function resolveScreens(
   }
 
   const baseIndex = new Map<string, number>(SCREENS.map((s, i) => [s.key, i]));
-  const sortOf = (key: string) => overrides.get(key)?.sort ?? baseIndex.get(key)! * 10;
+  const sortOf = (key: string) => overrides.get(key)?.sort ?? roleOrder[key] ?? baseIndex.get(key)! * 10;
   menuKeys.sort((a, b) => sortOf(a) - sortOf(b));
   const placeOf = (key: string): Placement => overrides.get(key)?.placement ?? rolePlacement[key] ?? "main";
   return {

@@ -15,6 +15,7 @@ export function LiveRefresh({ tables, silent = false }: { tables: string[]; sile
   const [live, setLive] = useState(false);
   // set after mount (reading the clock during render breaks Cache Components prerendering); refreshes move it forward
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setUpdatedAt(new Date()), []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const key = [...new Set(tables)].sort().join(",");

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Building, EllipsisVertical, PanelRightClose } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GROUPS, isActive, type NavItem } from "@/lib/nav";
+import { useLabels } from "./labels";
 import { MorePanel } from "./more-panel";
 
 function toggleCollapsed() {
@@ -23,6 +24,7 @@ function toggleCollapsed() {
  */
 export function Sidebar({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
+  const labels = useLabels();
   const [moreOpen, setMoreOpen] = useState(false);
   const all = items.filter((i) => i.sidebar);
   const sideItems = all.filter((i) => i.placement !== "more");
@@ -43,13 +45,13 @@ export function Sidebar({ items }: { items: NavItem[] }) {
         <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
           <Building className="size-5" />
         </span>
-        <span className="text-lg font-bold collapsed:hidden">منظومة العمليات</span>
+        <span className="text-lg font-bold collapsed:hidden">{labels["app.name"]?.trim() || "منظومة العمليات"}</span>
       </div>
 
       <nav aria-label="القائمة الرئيسية" className="flex-1 overflow-y-auto p-3">
         {groups.map((g, gi) => (
           <div key={g.key} className={cn(gi > 0 && "mt-4")}>
-            <p className="mb-1 px-3 text-[13px] font-medium text-muted-foreground collapsed:hidden">{g.label}</p>
+            <p className="mb-1 px-3 text-[13px] font-medium text-muted-foreground collapsed:hidden">{labels[`group.${g.key}`]?.trim() || g.label}</p>
             {gi > 0 && <hr className="mx-2 mb-2 hidden collapsed:block" />}
             <div className="space-y-1">
               {g.items.map((item) => {
@@ -89,7 +91,7 @@ export function Sidebar({ items }: { items: NavItem[] }) {
               )}
             >
               <EllipsisVertical className="size-5 shrink-0" />
-              <span className="flex-1 truncate text-start collapsed:hidden">المزيد</span>
+              <span className="flex-1 truncate text-start collapsed:hidden">{labels.more?.trim() || "المزيد"}</span>
               <span className={cn("text-sm collapsed:hidden", moreActive ? "" : "text-muted-foreground")}>{moreItems.length}</span>
             </button>
           </div>

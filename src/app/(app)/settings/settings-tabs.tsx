@@ -30,6 +30,8 @@ import {
   renameDepartmentAction,
   saveSettingAction,
 } from "./actions";
+import { LabelsTab } from "./labels-tab";
+import { MenusTab, type MenuRole, type MenuUser } from "./menus-tab";
 import { CompanyTab, PartiesTab, WarehousesTab } from "./structure-tabs";
 
 const TABS: [string, string][] = [
@@ -44,7 +46,26 @@ const TABS: [string, string][] = [
   ["departments", "الأقسام"],
   ["warehouses", "المستودعات والمركبات"],
   ["parties", "الجهات الخارجية"],
+  ["menus", "القوائم"],
+  ["labels", "التسميات"],
 ];
+
+/** One line per tab: what it does and which screens it affects (V2 A6). */
+const TAB_HELP: Record<string, string> = {
+  company: "اسم الشركة الذي يظهر في رأس ملفات PDF وفي بوابة الزبون.",
+  sla: "المدد التي تتحول بعدها المهام من جديد إلى معلق (أصفر) ثم متأخر (أحمر). تؤثر على شاشتي واللوحة والتنبيهات.",
+  approvals: "العمليات التي تحتاج اعتماداً قبل الإغلاق ومن يعتمدها. تؤثر على طلبات المواد وإغلاق البلاغات والصيانة وشاشة فريقي.",
+  notifications: "ساعات الهدوء وسلوك الإشعارات العاجلة على الجوال. تؤثر على الجرس وإشعارات الدفع.",
+  incidents: "قواعد البلاغ السريع، مثل إلزام الصورة. تؤثر على شاشة بلاغ سريع وقائمة البلاغات.",
+  features: "تشغيل الميزات الاختيارية (أسعار المواد والذكاء الاصطناعي). النظام يعمل كاملاً وهي مطفأة.",
+  evaluation: "دورة التقييم الافتراضية. تؤثر على بناء الفورمات وإرسال دورات التقييم.",
+  maintenance: "أنواع الأعطال وحماية رابط الزبون. تؤثر على بوابة الزبون ووارد التذاكر.",
+  departments: "أقسام الشركة. تظهر في ملف كل مستخدم وفي الفلاتر.",
+  warehouses: "المستودعات والمركبات وأمناؤها وسائقوها. تؤثر على الاستلام والتسليم والعهدة.",
+  parties: "الموردون والمقاولون الذين تتعامل معهم الشركة. تؤثر على التسليم والاستلام من الجهات الخارجية.",
+  menus: "ما يظهر في القائمة الجانبية والشريط السفلي و«المزيد» لكل دور ولكل مستخدم ولقائمتك أنت.",
+  labels: "غيّر أسماء الشاشات والقوائم وبطاقات اللوحة. الاسم الافتراضي يبقى محفوظاً لتستعيده.",
+};
 
 type Dept = DepartmentRow & { used: boolean };
 
@@ -55,6 +76,8 @@ export function SettingsTabs({
   departments,
   aiKeySet,
   structure,
+  labels,
+  menus,
 }: {
   initialTab: string;
   settings: AllSettings;
@@ -68,6 +91,8 @@ export function SettingsTabs({
     projects: { id: string; name: string }[];
     people: { id: string; name: string; roleKey: string }[];
   };
+  labels: Record<string, string>;
+  menus: { roles: MenuRole[]; users: MenuUser[]; roleScreens: React.ComponentProps<typeof MenusTab>["roleScreens"]; userScreens: React.ComponentProps<typeof MenusTab>["userScreens"]; meId: string };
 }) {
   const [tab, setTab] = useState(TABS.some(([k]) => k === initialTab) ? initialTab : "company");
   function changeTab(t: string) {
@@ -87,6 +112,7 @@ export function SettingsTabs({
           ))}
         </TabsList>
       </div>
+      <p className="text-[15px] text-muted-foreground" data-testid="tab-help">{TAB_HELP[tab]}</p>
       <TabsContent value="company">
         <CompanyTab initial={settings.company} />
       </TabsContent>
@@ -119,6 +145,12 @@ export function SettingsTabs({
       </TabsContent>
       <TabsContent value="departments">
         <DepartmentsTab departments={departments} />
+      </TabsContent>
+      <TabsContent value="menus">
+        <MenusTab {...menus} />
+      </TabsContent>
+      <TabsContent value="labels">
+        <LabelsTab initial={labels} />
       </TabsContent>
     </Tabs>
   );
@@ -161,21 +193,22 @@ function SwitchRow({
 function Hours({ id, value, onChange, label }: { id: string; value: number; onChange: (n: number) => void; label: string }) {
   return (
     <div className="space-y-1">
-      <Label htmlFor={id} className="text-sm text-muted-foreground">
+      <Label htmlFor={id} className="block text-sm leading-snug text-muted-foreground">
         {label}
       </Label>
-      <div className="relative">
+      <div className="flex items-stretch gap-2">
         <Input
           id={id}
           type="number"
           inputMode="numeric"
           min={1}
           dir="ltr"
-          className="qty pe-14 text-start"
+          lang="en"
+          className="qty min-w-0 flex-1 text-center"
           value={Number.isFinite(value) ? value : ""}
           onChange={(e) => onChange(e.target.value === "" ? NaN : Math.round(Number(e.target.value)))}
         />
-        <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-sm text-muted-foreground">ساعة</span>
+        <span className="flex w-12 shrink-0 items-center justify-center rounded-md bg-muted text-sm text-muted-foreground">ساعة</span>
       </div>
     </div>
   );
@@ -192,7 +225,7 @@ function SlaTab({ initial }: { initial: AllSettings["sla"] }) {
       </CardHeader>
       <CardContent className="space-y-3">
         {SLA_OPS.map((op) => (
-          <div key={op.key} className="grid gap-3 rounded-md border p-3 md:grid-cols-[1fr_10rem_10rem] md:items-end">
+          <div key={op.key} className="grid gap-3 rounded-md border p-3 md:grid-cols-[minmax(0,1fr)_12rem_12rem] md:items-end">
             <p className="font-medium md:pb-2">{op.label}</p>
             <Hours id={`${op.key}-warn`} label="● تنبيه (أصفر) بعد" value={v[op.key].warn} onChange={(n) => set(op.key, "warn", n)} />
             <Hours id={`${op.key}-late`} label="● متأخر (أحمر) بعد" value={v[op.key].late} onChange={(n) => set(op.key, "late", n)} />
@@ -354,6 +387,7 @@ function FeaturesTab({ initial, aiKeySet }: { initial: AllSettings["features"]; 
       <Card>
         <CardHeader>
           <CardTitle>أسعار المواد</CardTitle>
+          <p className="text-sm text-muted-foreground">تظهر الأسعار التقديرية في المواد والتقارير عند التشغيل فقط.</p>
         </CardHeader>
         <CardContent>
           <SwitchRow
@@ -506,6 +540,7 @@ function MaintenanceTab({ initial }: { initial: AllSettings["maintenance"] }) {
       <Card>
         <CardHeader>
           <CardTitle>حماية رابط البوابة</CardTitle>
+          <p className="text-sm text-muted-foreground">يحدّ من إساءة استخدام رابط الزبون العام.</p>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="space-y-1 md:max-w-xs">

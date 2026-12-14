@@ -25,6 +25,10 @@ export async function phase6Checks({ service, as, ok, ids }) {
   const IP = "test6-ip-" + Date.now();
   const hashA = "test6-link-" + Date.now();
 
+  // a real active link would block the "one active link" test: switch it off for the run and back on after
+  const realActive = ((await service.from("portal_links").select("id").eq("active", true).not("token_hash", "like", "test6-link-%")).data ?? []).map((l) => l.id);
+  if (realActive.length) await service.from("portal_links").update({ active: false }).in("id", realActive);
+
   async function cleanup() {
     const links = ((await service.from("portal_links").select("id").like("token_hash", "test6-link-%")).data ?? []).map((l) => l.id);
     const z = "00000000-0000-0000-0000-000000000000";
@@ -40,6 +44,7 @@ export async function phase6Checks({ service, as, ok, ids }) {
     await service.from("maintenance_tickets").delete().in("id", [...tks, z]);
     await service.from("portal_submissions").delete().like("ip_hash", "test6-ip-%");
     await service.from("portal_links").delete().in("id", [...links, z]);
+    if (realActive.length) await service.from("portal_links").update({ active: true }).in("id", realActive);
     await service.from("items").delete().in("id", [...items, z]);
     await service.from("notifications").delete().gte("created_at", started);
   }

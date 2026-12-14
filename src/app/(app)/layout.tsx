@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
-import { requireUser } from "@/lib/auth";
+import { homeFor, requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 // The signed-in user is read per request, so the shell streams in behind a Suspense boundary (Cache Components).
@@ -22,7 +22,10 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
     <AppShell
       mainScreens={user.main}
       moreScreens={user.more}
-      user={{ name: user.fullName, roleLabel: user.roleName }}
+      user={{ name: user.fullName, roleLabel: user.roleName, field: ["driver", "driver_secondary", "maintenance_tech", "engineer"].includes(user.roleKey) }}
+      labels={user.labels}
+      viewMode={user.prefs.viewMode}
+      homeHref={homeFor(user)}
       showBell={user.isAdmin || user.access.has("tasks.notifications")}
       unreadCount={count ?? 0}
       impersonation={user.impersonatedBy ? { adminName: user.impersonatedBy.name } : null}

@@ -131,14 +131,14 @@ export function useSendForm({ mode, fromHolder, options, receivers, chain = null
 
 const LABEL: Record<SendInput["type"], { title: string; submit: string }> = {
   issue: { title: "تسليم من المستودع", submit: "سلّمت" },
-  handover: { title: "سلّمت لفلان", submit: "سلّمت" },
+  handover: { title: "سلّمت لفلان", submit: "تسليم وتأكيد الإرسال (سلّمت لفلان)" },
   return: { title: "إرجاع فائض للمستودع", submit: "أرجعت" },
 };
 
 export function SendSheet({ open, onOpenChange, ...props }: Props & { open: boolean; onOpenChange: (o: boolean) => void }) {
   const f = useSendForm({ ...props, onDone: () => { props.onDone?.(); onOpenChange(false); } });
   return (
-    <FormSheet open={open} onOpenChange={onOpenChange} title={LABEL[props.mode].title} description="يبقى معلقاً حتى يؤكد المستلم." onSubmit={f.submit} pending={f.pending} submitLabel={LABEL[props.mode].submit}>
+    <FormSheet open={open} onOpenChange={onOpenChange} title={LABEL[props.mode].title} description="يبقى معلقاً حتى يؤكد المستلم." onSubmit={f.submit} pending={f.pending} submitLabel={LABEL[props.mode].submit} submitVariant="default" hint="سيتم إرسال إشعار فوري للمستلم، ولا تُغلق المهمة من حسابك حتى يضغط «استلمت».">
       {f.body}
     </FormSheet>
   );

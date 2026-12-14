@@ -1,5 +1,6 @@
 import { CircleCheckBig, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageTitle } from "./page-title";
 import { cn } from "@/lib/utils";
 
 /** Empty state: icon + one clear sentence (DESIGN.md §4). */
@@ -87,7 +88,7 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold max-md:sr-only">{title}</h1>
+        <h1 className="text-2xl font-bold max-md:sr-only"><PageTitle text={title} /></h1>
         {description && <p className="mt-1 text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

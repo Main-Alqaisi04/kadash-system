@@ -32,6 +32,7 @@ import {
   UserCheck,
   Users,
   UsersRound,
+  Warehouse,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -72,10 +73,11 @@ export type Screen = {
 };
 
 export const SCREENS = [
-  { key: "tasks.mine", group: "tasks", label: "مهامي", href: "/tasks", icon: ClipboardCheck, phase: 3, mobile: true },
+  { key: "tasks.mine", group: "tasks", label: "شاشتي", href: "/home", icon: ClipboardCheck, phase: 3, mobile: true },
   { key: "tasks.notifications", group: "tasks", label: "الإشعارات", href: "/notifications", icon: Bell, phase: 3 },
   { key: "tasks.team", group: "tasks", label: "فريقي", href: "/team", icon: UsersRound, phase: 9 },
 
+  { key: "warehouse.board", group: "warehouse", label: "لوحة المستودع", href: "/warehouse", icon: Warehouse, phase: 3, mobile: true },
   { key: "warehouse.receive", group: "warehouse", label: "استلام بضاعة", href: "/warehouse/receive", icon: ArrowDownToLine, phase: 3 },
   { key: "warehouse.issue", group: "warehouse", label: "تسليم بضاعة", href: "/warehouse/issue", icon: ArrowUpFromLine, phase: 3 },
   { key: "warehouse.returns", group: "warehouse", label: "استلام فائض", href: "/warehouse/returns", icon: Undo2, phase: 3 },
@@ -147,26 +149,23 @@ export type NavItem = {
 };
 
 /** Build the menu from the user's screen keys (each list already ordered), plus حسابي. */
-export function navFor(main: readonly string[], more: readonly string[] = []): NavItem[] {
+export function navFor(main: readonly string[], more: readonly string[] = [], labels: Record<string, string> = {}): NavItem[] {
   const items: NavItem[] = [];
   for (const [list, placement] of [[main, "main"], [more, "more"]] as const) {
     for (const key of list) {
       const s = screenByKey(key);
       if (s)
-        items.push({ key: s.key, label: s.label, href: s.href, icon: s.icon, group: s.group, mobile: s.mobile, sidebar: true, placement });
+        items.push({ key: s.key, label: labels[s.key]?.trim() || s.label, href: s.href, icon: s.icon, group: s.group, mobile: s.mobile, sidebar: true, placement });
     }
   }
-  items.push({ ...ACCOUNT_ITEM, mobile: true, sidebar: false });
+  items.push({ ...ACCOUNT_ITEM, label: labels.account?.trim() || ACCOUNT_ITEM.label, mobile: true, sidebar: false });
   return items;
 }
 
-/** How many screens fit in the mobile bottom bar, besides المزيد and حسابي (decision 50). */
-export const BOTTOM_BAR_SCREENS = 3;
-
 /**
- * Mobile bottom bar: main screens flagged `mobile` (مهامي، عهدتي، بلاغ سريع), then the user's الإدارة
- * screens (اللوحة، المستخدمون، الأدوار for an admin), then other main screens; at most 3.
- * Everything else (main or المزيد) goes into the mobile المزيد panel.
+ * Mobile bottom bar (V2 A1b: 4 icons with labels). Screens flagged `mobile` come first (شاشتي، عهدتي، بلاغ سريع), then the user's
+ * الإدارة screens, then other main screens. With anything left over the bar is 2 screens + المزيد + حسابي,
+ * otherwise 3 screens + حسابي. المزيد lists everything not in the bar.
  */
 export function bottomBarFor(items: NavItem[]): { bar: NavItem[]; rest: NavItem[] } {
   const screens = items.filter((i) => i.sidebar);
@@ -174,8 +173,9 @@ export function bottomBarFor(items: NavItem[]): { bar: NavItem[]; rest: NavItem[
   const flagged = main.filter((i) => i.mobile);
   const adminGroup = main.filter((i) => !i.mobile && i.group === "admin");
   const others = main.filter((i) => !i.mobile && i.group !== "admin");
-  const bar = [...flagged, ...adminGroup, ...others].slice(0, BOTTOM_BAR_SCREENS);
-  // keep the user's menu order inside the bar
+  const ordered = [...flagged, ...adminGroup, ...others];
+  const take = screens.length > 3 ? 2 : 3;
+  const bar = ordered.slice(0, take);
   bar.sort((a, b) => screens.indexOf(a) - screens.indexOf(b));
   const inBar = new Set(bar.map((i) => i.key));
   return { bar, rest: screens.filter((i) => !inBar.has(i.key)) };
@@ -189,13 +189,16 @@ const EXTRA_TITLES: { href: string; label: string }[] = [
   { href: "/no-access", label: "لا تملك صلاحية" },
 ];
 
-export function titleForPath(pathname: string): string {
-  const all = [...SCREENS.map((s) => ({ href: s.href, label: s.label })), ...EXTRA_TITLES];
+export function titleForPath(pathname: string, labels: Record<string, string> = {}): string {
+  const all = [...SCREENS.map((s) => ({ href: s.href, label: labels[s.key]?.trim() || s.label })), ...EXTRA_TITLES];
   const match = all
     .filter((i) => pathname === i.href || pathname.startsWith(i.href + "/"))
     .sort((a, b) => b.href.length - a.href.length)[0];
   return match?.label ?? "منظومة العمليات";
 }
+
+/** Pages with no back button: the landing screens. */
+export const ROOT_PATHS = ["/", "/home", "/dashboard"];
 
 export function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href + "/");

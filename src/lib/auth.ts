@@ -31,7 +31,14 @@ export type CurrentUser = {
   permissions: Set<string>;
   /** set while an admin is inside this account (الدخول كهذا المستخدم) */
   impersonatedBy: { id: string; name: string } | null;
+  /** V2: label overrides, own prefs (phone/desktop view, dashboard layout, sound) and the role default dashboard layout */
+  labels: Record<string, string>;
+  prefs: UserPrefs;
+  dashDefault: DashboardLayout;
 };
+
+export type DashboardLayout = { order?: string[]; hidden?: string[]; collapsed?: string[]; bottom?: string[] };
+export type UserPrefs = { viewMode: "mobile" | "desktop"; dashboard: DashboardLayout; soundMuted: boolean };
 
 type MeRow = {
   id: string;
@@ -50,6 +57,10 @@ type MeRow = {
   user_screens: UserScreenRow[];
   role_perms: string[];
   user_perms: Record<string, boolean>;
+  role_order: Record<string, number> | null;
+  prefs: { view_mode: "mobile" | "desktop"; dashboard: DashboardLayout; sound_muted: boolean } | null;
+  labels: Record<string, string> | null;
+  dash_default: DashboardLayout | null;
 };
 
 /**
@@ -73,6 +84,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     me.role_screens ?? {},
     me.user_screens ?? [],
     me.role_placement ?? {},
+    me.role_order ?? {},
   );
   const imp = await readImpersonation();
   return {
@@ -92,6 +104,9 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     more,
     permissions: resolvePermissions(me.kind, me.role_perms ?? [], me.user_perms ?? {}),
     impersonatedBy: imp && imp.targetId === me.id ? { id: imp.adminId, name: imp.adminName } : null,
+    labels: me.labels ?? {},
+    prefs: { viewMode: me.prefs?.view_mode ?? "mobile", dashboard: me.prefs?.dashboard ?? {}, soundMuted: me.prefs?.sound_muted ?? false },
+    dashDefault: me.dash_default ?? {},
   };
 });
 
@@ -115,10 +130,10 @@ export async function requireAdmin(): Promise<CurrentUser> {
   return user;
 }
 
-/** Where to land after login: admins on the dashboard, everyone else on مهامي (or their first screen). */
+/** Where to land after login: admins on the dashboard, everyone else on شاشتي (/home) (or their first screen). */
 export function homeFor(user: Pick<CurrentUser, "isAdmin" | "menu" | "access">): string {
   if (user.isAdmin) return "/dashboard";
-  if (user.access.has("tasks.mine")) return "/tasks";
+  if (user.access.has("tasks.mine")) return "/home";
   return user.menu.length ? (screenHref(user.menu[0]) ?? "/account") : "/account";
 }
 

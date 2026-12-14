@@ -94,3 +94,42 @@ export async function deleteStructureRowAction(table: "warehouses" | "vehicles" 
     check(await supabase.from(table).delete().eq("id", id));
   });
 }
+
+// V2 A5: label overrides ------------------------------------------------------------------
+/** Replace the whole set of label overrides ({ key: custom text }). Empty values are dropped (= default label). */
+export async function saveLabelsAction(labels: Record<string, string>): Promise<ActionResult> {
+  const clean: Record<string, string> = {};
+  for (const [k, v] of Object.entries(labels ?? {})) {
+    const t = String(v ?? "").trim();
+    if (!t || !/^[a-z0-9._-]{1,60}$/i.test(k)) continue;
+    if (t.length > 60) return { ok: false, error: "التسمية طويلة (الحد 60 حرفاً)" };
+    clean[k] = t;
+  }
+  return adminAction(async ({ supabase }) => {
+    check(await supabase.from("settings").update({ value: clean }).eq("key", "labels"));
+  });
+}
+
+// V2 A3: menu control ------------------------------------------------------------------------
+export type MenuItem = { key: string; state: "main" | "more" | "hidden" };
+
+/** Save the ordered menu of a role (role_screens) or of one user (user_screens, an explicit override of the role). */
+export async function saveMenuAction(scope: "role" | "user", id: string, items: MenuItem[]): Promise<ActionResult> {
+  if (!Array.isArray(items) || items.length > 200) return { ok: false, error: "قيمة غير صالحة" };
+  return adminAction(async ({ supabase }) => {
+    if (scope === "role") {
+      const rows = items.map((it, i) => ({ role_id: id, screen_key: it.key, visible: it.state !== "hidden", placement: it.state === "more" ? "more" : "main", sort_order: i * 10 }));
+      check(await supabase.from("role_screens").upsert(rows, { onConflict: "role_id,screen_key" }));
+    } else {
+      const rows = items.map((it, i) => ({ user_id: id, screen_key: it.key, visible: it.state !== "hidden", placement: it.state === "more" ? "more" : "main", sort_order: i * 10 }));
+      check(await supabase.from("user_screens").upsert(rows, { onConflict: "user_id,screen_key" }));
+    }
+  });
+}
+
+/** Drop a user's menu overrides so he follows his role again. */
+export async function resetUserMenuAction(userId: string): Promise<ActionResult> {
+  return adminAction(async ({ supabase }) => {
+    check(await supabase.from("user_screens").delete().eq("user_id", userId));
+  });
+}
