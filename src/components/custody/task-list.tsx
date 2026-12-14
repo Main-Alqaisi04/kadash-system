@@ -158,6 +158,17 @@ export function TaskList({ tasks, holders, receivers }: { tasks: TaskRow[]; hold
               </Shell>
             );
           }
+          if (t.type === "evaluation" && t.refId) {
+            return (
+              <Shell key={t.id} task={t}>
+                <div className="mt-4">
+                  <Link href={`/evaluations/${t.refId}`} className={buttonVariants({ variant: "success" })}>
+                    فتح التقييم
+                  </Link>
+                </div>
+              </Shell>
+            );
+          }
           if (t.type === "maintenance" && t.refId) {
             return (
               <Shell key={t.id} task={t}>

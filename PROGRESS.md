@@ -3,8 +3,8 @@
 > Resume rule: when told "continue from PROGRESS.md", read this file, then `BUILD_PLAN.md` (checked items + "قرارات أثناء البناء"), then continue with **Next**.
 
 ## Status
-- **Current phase:** Phases 6 + 11 done (maintenance tickets and the public customer portal). **Waiting for the user to test them**, then "continue". Phases 4+5 were committed earlier (`f502aa7`).
-- **Next:** Phase 7 (mutual evaluation).
+- **Current phase:** Phase 7 done (mutual evaluation). **Waiting for the user to test it**, then "continue". Phases 6+11 are committed (`74889ab`).
+- **Next:** Phase 8 (notifications, approvals, history).
 - **Checkpoints:** stop after Phase 0, 1, 1.5, 2, 3 (all done). Phases 4+5 and 6+11 were built together on request.
 - **Rule for every later phase:** fill that phase's dashboard card with real numbers + Realtime (BUILD_PLAN Phase 1.5, decisions 53–54).
 
@@ -67,6 +67,12 @@
 - Tests: `scripts/lib/rls-phase6.mjs` (in `npm run rls:check`, all pass), `scripts/e2e-phase6.mjs` (browser, all pass; it switches the real active link off during the run and back on after). Build, lint, typecheck clean.
 - **Needs from you later:** Cloudflare Turnstile keys `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (until then the honeypot + daily limit protect the portal) and the company logo (the portal header shows the company name from الإعدادات → عام).
 - The public link is shown once when generated (only its hash is stored): generate it from /customers/portal and copy it then.
+
+### Phase 7 (mutual evaluation)
+- Migrations `0016_evaluations.sql` (templates, criteria, cycles, evaluations, stages, locks, RLS, `send_cycle`, `submit_stage`, `close_cycle`, `copy_template`), `0017_evaluation_locks_fix.sql`, `0018_evaluation_cycles_policy.sql`.
+- Screens: `/evaluations` (تقييمي), `/evaluations/[id]` (the form for the current stage + all four stages kept), `/evaluations/team`, `/evaluations/forms` (build, approve, copy as draft, send with audience and exclusions), `/evaluations/results` and `/results/[cycleId]` (all stages with colours, Excel, PDF `/api/pdf/evaluation?cycle=`, close cycle). مهامي shows the evaluation task; the التقييم dashboard card is live.
+- Tests: `scripts/lib/rls-phase7.mjs` (in `npm run rls:check`, all pass), `scripts/e2e-phase7.mjs` (browser, all pass). Build, lint, typecheck clean. Test data is named `فحص7` and removed.
+- Notes: an approved form cannot be edited (copy it); a person with no manager is evaluated by the admin who sent the cycle; admins are only included by name.
 
 ## Commands
 | What | Command |

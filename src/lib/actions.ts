@@ -26,7 +26,15 @@ export function friendlyError(e: unknown): string {
   if (msg.includes("INSUFFICIENT_STOCK")) return "الكمية المتاحة لا تكفي (تشمل ما هو معلق في تسليمات أخرى).";
   if (msg.includes("NOT_ALLOWED_RECEIVER")) return "لا يمكنك التسليم لهذا المستلم. اختر من القائمة.";
   if (msg.includes("CONFIRMER_REQUIRED")) return "اختر من يؤكد الاستلام.";
-  if (msg.includes("NOT_PENDING")) return "تمت معالجة هذا التسليم من قبل.";
+  if (msg.includes("NOT_PENDING")) return "تمت معالجة هذا الطلب من قبل.";
+  if (msg.includes("TEMPLATE_LOCKED")) return "الفورم المعتمد لا يُعدَّل. انسخه كمسودة وعدّل النسخة.";
+  if (msg.includes("NO_CRITERIA")) return "الفورم يحتاج بنداً واحداً على الأقل في المرحلة الأولى.";
+  if (msg.includes("TEMPLATE_NOT_APPROVED")) return "اعتمد الفورم أولاً ثم أرسله.";
+  if (msg.includes("NO_AUDIENCE")) return "لا يوجد أحد ضمن هذا الجمهور بعد الاستثناء.";
+  if (msg.includes("SCORES_REQUIRED")) return "قيّم كل البنود قبل الإرسال.";
+  if (msg.includes("SCORE_OUT_OF_RANGE")) return "درجة خارج المقياس.";
+  if (msg.includes("CYCLE_CLOSED")) return "أُغلقت دورة التقييم هذه.";
+  if (msg.includes("STAGE_LOCKED")) return "المرحلة المُرسلة لا تُعدَّل.";
   if (msg.includes("NOTE_REQUIRED")) return "اكتب ملاحظة (سبب النقص أو الرفض أو القرار).";
   if (msg.includes("PHOTO_REQUIRED")) return "أرفق صورة للبلاغ.";
   if (msg.includes("PHOTOS_REQUIRED")) return "أضف صورة قبل وصورة بعد الصيانة أولاً.";

@@ -206,6 +206,34 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
     };
   },
 
+  async evaluations() {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("evaluation_cycles")
+      .select("id, name, ends_on, status, created_at, evaluations(status, final_color)")
+      .eq("status", "open")
+      .order("created_at", { ascending: false })
+      .limit(5);
+    const cycles = (data ?? []) as unknown as { id: string; name: string; ends_on: string; evaluations: { status: string; final_color: string | null }[] }[];
+    const cur = cycles[0];
+    const total = cur?.evaluations.length ?? 0;
+    const done = cur?.evaluations.filter((e) => e.status === "done").length ?? 0;
+    const today = new Date().toISOString().slice(0, 10);
+    const late = cycles.filter((c) => c.ends_on < today).reduce((a, c) => a + c.evaluations.filter((e) => e.status !== "done").length, 0);
+    return {
+      metrics: [
+        { label: "الدورة الحالية", value: cur ? cur.name : "لا توجد", tone: "info" },
+        { label: "نسبة الإنجاز", value: total ? `${Math.round((done / total) * 100)}٪` : "—", tone: "success" },
+        { label: "متأخرون", value: late, tone: late ? "danger" : undefined },
+      ],
+      items: cycles.slice(0, 5).map((c) => ({
+        id: c.id,
+        text: `${c.name} · ${c.evaluations.filter((e) => e.status === "done").length} من ${c.evaluations.length}`,
+        tone: c.ends_on < today ? ("danger" as const) : ("info" as const),
+      })),
+    };
+  },
+
   async customers() {
     const supabase = await createClient();
     const [{ data: fb }, { data: tk }] = await Promise.all([

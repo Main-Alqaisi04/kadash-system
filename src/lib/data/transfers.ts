@@ -59,7 +59,7 @@ export async function getMyTasks(userId: string): Promise<TaskRow[]> {
   if (error) throw error;
   const sla = (setting?.value ?? {}) as SlaSetting;
   const limitsFor = (type: string) =>
-    type === "return" ? (sla.custody_open ?? { warn: 72, late: 168 }) : type === "incident" ? (sla.incident ?? { warn: 24, late: 72 }) : type === "maintenance" ? (sla.maintenance ?? { warn: 24, late: 48 }) : type === "approval" ? (sla.approval ?? { warn: 24, late: 48 }) : type === "request" ? (sla.material_request ?? { warn: 4, late: 24 }) : (sla.handover ?? { warn: 4, late: 24 });
+    type === "return" ? (sla.custody_open ?? { warn: 72, late: 168 }) : type === "incident" ? (sla.incident ?? { warn: 24, late: 72 }) : type === "evaluation" ? (sla.evaluation ?? { warn: 72, late: 168 }) : type === "maintenance" ? (sla.maintenance ?? { warn: 24, late: 48 }) : type === "approval" ? (sla.approval ?? { warn: 24, late: 48 }) : type === "request" ? (sla.material_request ?? { warn: 4, late: 24 }) : (sla.handover ?? { warn: 4, late: 24 });
 
   const transferIds = [...new Set((tasks ?? []).filter((t) => t.ref_table === "transfers" && t.type !== "return").map((t) => t.ref_id as string))];
   type TrDb = {
