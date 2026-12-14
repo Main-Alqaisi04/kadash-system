@@ -3,6 +3,7 @@
 // Needs the app on BASE_URL and `npm run seed`. Uses its own "فحص E2E" items and removes only what it created,
 // so imported custody data is never touched.
 import { createClient } from "@supabase/supabase-js";
+import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
 import { launch, sleep } from "./lib/cdp.mjs";
 
 process.loadEnvFile(".env.local");
@@ -16,8 +17,32 @@ const ok = (cond, label, extra = "") => {
   if (!cond) failed++;
 };
 
+/** V2 ItemPicker: open "بحث", type the name, press the result (it joins the basket) */
+async function pickItem(p, text) {
+  for (let i = 0; i < 60 && !(await p.evaluate(`!![...document.querySelectorAll('[role=tab]')].find((b) => b.textContent.trim() === 'بحث')`)); i++) await sleep(150);
+  const r = await p.evaluate(`(() => {
+    const inp = document.querySelector('input[aria-label="بحث في المواد"]');
+    if (!inp) { const t = [...document.querySelectorAll('[role=tab]')].filter((b) => b.textContent.trim() === 'بحث').pop(); t && t.click(); return 'opened'; }
+    return 'ready';
+  })()`);
+  await sleep(300);
+  await p.evaluate(`(() => {
+    const inp = document.querySelector('input[aria-label="بحث في المواد"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(inp, ${JSON.stringify(text)});
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await sleep(400);
+  const done = await p.evaluate(`(() => {
+    const b = [...document.querySelectorAll('li button')].find((b) => b.textContent.includes(${JSON.stringify(text)}));
+    if (!b) return 'no result'; b.click(); return 'ok';
+  })()`);
+  if (done !== "ok") throw new Error(`pick ${text}: ${done} (${r})`);
+  await sleep(300);
+}
+
 /** set a native <select> by the text of its option, like a user picking it */
 async function choose(p, label, text) {
+  if (label === "المادة" && !(await p.evaluate(`!!document.querySelector('select[aria-label="المادة"]')`))) return pickItem(p, text);
   for (let i = 0; i < 60 && !(await p.evaluate(`!!document.querySelector('select[aria-label=${JSON.stringify(label)}]')`)); i++) await sleep(150);
   const done = await p.evaluate(`(() => {
     const sels = [...document.querySelectorAll('select[aria-label=${JSON.stringify(label)}]')];
@@ -88,9 +113,9 @@ try {
 
   console.log("3. Driver confirms partially (4 of 6)");
   await driver.login("driver");
-  await driver.goto("/tasks");
+  await driver.goto("/home");
   ok((await driver.text()).includes("سليم") && (await driver.text()).includes(NAME), "driver sees the receive card with three choices");
-  await driver.click("استلمت جزئياً", "button");
+  await driver.click("فيه ملاحظة / نقص", "button");
   await driver.fill(`الكمية المستلمة من ${NAME}`, "4");
   await driver.fill("ملاحظة", "ناقصة كرتونتين");
   await driver.click("تأكيد الاستلام الجزئي", "button");
@@ -102,29 +127,29 @@ try {
 
   console.log("4. Manager sees the shortage task");
   await mgr.login("mgr.warehouse");
-  await mgr.goto("/tasks");
+  await mgr.goto("/home");
   ok((await mgr.text()).includes("استلام جزئي") && (await mgr.text()).includes("تم الاطلاع"), "manager has an incident card");
   await mgr.click("تم الاطلاع", "button");
   ok(await mgr.waitForText("تم الاطلاع."), "acknowledged");
 
   console.log("5. Driver hands over 3 to the engineer");
-  await driver.goto("/tasks");
+  await driver.goto("/home");
   ok((await driver.text()).includes("عهدة مفتوحة"), "driver has an open-custody task");
   await driver.click("سلّمت لفلان", "button");
   await choose(driver, "المستلم", "هاني");
   await choose(driver, "المادة", NAME);
   await driver.fill("الكمية", "3");
-  await driver.click("سلّمت", "button");
+  await driver.click("تسليم وتأكيد الإرسال", "button");
   ok(await driver.waitForText("تم الإرسال"), "handover toast");
-  await driver.goto("/tasks");
+  await driver.goto("/home");
   ok((await driver.text()).includes("بانتظار تأكيد"), "the driver's task waits for the engineer");
 
   console.log("6. Engineer confirms in one tap, receipt prints");
   await eng.login("engineer");
-  await eng.goto("/tasks");
+  await eng.goto("/home");
   await eng.click("سليم", "button");
   ok(await eng.waitForText("تم تأكيد الاستلام"), "confirmed in one tap");
-  await driver.goto("/tasks");
+  await driver.goto("/home");
   ok(!(await driver.text()).includes("بانتظار تأكيد"), "the driver's waiting task closed");
   const ho = (await service.from("transfers").select("id").eq("type", "handover").order("created_at", { ascending: false }).limit(1).single()).data.id;
   const pdf = await eng.evaluate(`fetch('/api/pdf/custody?transfer=${ho}').then(async (r) => [r.status, r.headers.get('content-type'), (await r.arrayBuffer()).byteLength])`);
@@ -139,7 +164,7 @@ try {
   await eng.fill("الكمية", "3");
   await eng.click("سجّلت الاستهلاك", "button");
   ok(await eng.waitForText("تم تسجيل الاستهلاك"), "consumption toast");
-  await eng.goto("/tasks");
+  await eng.goto("/home");
   await eng.click("إنهاء العملية", "button");
   await eng.click("إنهاء العملية", "[role=dialog] button");
   ok(await eng.waitForText("تم إنهاء العملية"), "operation finished");
@@ -154,11 +179,13 @@ try {
   ok(await driver.waitForText("تم الإرسال"), "return toast");
   await keeper.goto("/warehouse/returns");
   ok((await keeper.text()).includes("بانتظار استلامك") && (await keeper.text()).includes(NAME), "the return shows on استلام فائض");
-  await keeper.goto("/tasks");
+  await keeper.goto("/home");
   await keeper.click("سليم", "button");
   ok(await keeper.waitForText("تم تأكيد الاستلام"), "keeper confirms the return");
-  ok((await stock(whHolder)) === 5, "warehouse back to 5");
-  await driver.goto("/tasks");
+  await sleep(800);
+  const wb = await stock(whHolder);
+  ok(wb === 5, "warehouse back to 5", `(got ${wb})`);
+  await driver.goto("/home");
   await driver.click("إنهاء العملية", "button");
   await driver.click("إنهاء العملية", "[role=dialog] button");
   ok(await driver.waitForText("تم إنهاء العملية"), "driver finishes");
@@ -183,7 +210,7 @@ try {
   ok(/تسليم اليوم\s*\n?\s*1|1\s*\n?\s*تسليم اليوم/.test(card("المستودع")) || card("المستودع").includes("IS-"), "warehouse card shows today's issue");
 
   console.log("10. Phone width");
-  await driver.goto("/tasks");
+  await driver.goto("/home");
   ok(await driver.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "no horizontal scroll on /tasks at 390px");
 } catch (e) {
   failed++;
@@ -195,5 +222,6 @@ try {
 }
 
 console.log(failed ? `\n${failed} e2e check(s) FAILED` : "\nAll Phase 3 e2e checks passed ✓");
+await cleanupDb({ emptyLedger: true });
 process.exit(failed ? 1 : 0);
 

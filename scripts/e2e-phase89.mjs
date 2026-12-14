@@ -2,6 +2,7 @@
 // فريقي bulk approval of a mandatory close, global search, "الدخول كهذا المستخدم" with the red bar and the way back.
 // Needs the app on BASE_URL and `npm run seed`. Data is named "فحص89" and removed afterwards; settings are restored.
 import { createClient } from "@supabase/supabase-js";
+import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
 import { launch, sleep } from "./lib/cdp.mjs";
 
 process.loadEnvFile(".env.local");
@@ -101,7 +102,7 @@ try {
   ok((await admin.text()).includes("يوسف"), "the bar names the user");
   await admin.goto("/users");
   ok(await admin.waitForText("لا تملك", 8000) || (await admin.evaluate("location.pathname")) !== "/users", "inside the account, admin-only screens are closed");
-  await admin.goto("/tasks");
+  await admin.goto("/home");
   await admin.click("رجوع لحسابي", "button");
   ok(await admin.waitForUrl((u) => u.startsWith("/users"), 15000), "back to the admin's own screens");
   ok(!(await admin.text()).includes("أنت داخل كـ"), "the bar is gone");
@@ -115,4 +116,5 @@ try {
   await cleanup();
 }
 console.log(failed ? `\n${failed} e2e check(s) FAILED` : "\nAll Phase 8+9 e2e checks passed ✓");
+await cleanupDb({ emptyLedger: false });
 process.exit(failed ? 1 : 0);

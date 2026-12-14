@@ -3,6 +3,7 @@
 // Needs the app on BASE_URL and `npm run seed`. Test data is removed afterwards.
 import { createClient } from "@supabase/supabase-js";
 import * as XLSX from "xlsx";
+import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
 import { launch, sleep } from "./lib/cdp.mjs";
 
 process.loadEnvFile(".env.local");
@@ -145,4 +146,5 @@ try {
   await cleanup().catch((e) => console.log("cleanup:", e.message));
 }
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
+await cleanupDb({ emptyLedger: false });
 process.exit(failed ? 1 : 0);

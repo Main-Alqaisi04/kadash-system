@@ -2,6 +2,7 @@
 // the employee and the manager go self 1 → manager 1 → self 2 → manager 2, results, Excel button, PDF, dashboard card.
 // Needs the app on BASE_URL and `npm run seed`. Test data is named "فحص7" and removed afterwards.
 import { createClient } from "@supabase/supabase-js";
+import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
 import { launch, sleep } from "./lib/cdp.mjs";
 
 process.loadEnvFile(".env.local");
@@ -83,7 +84,7 @@ try {
 
   console.log("2. Employee: self 1");
   await tech.login("tech");
-  await tech.goto("/tasks");
+  await tech.goto("/home");
   ok((await tech.text()).includes("فتح التقييم"), "شاشتي shows the evaluation task");
   await tech.goto("/evaluations");
   await tech.waitForText("فحص7 دورة", 10000);
@@ -164,4 +165,5 @@ try {
   await cleanup();
 }
 console.log(failed ? `\n${failed} e2e check(s) FAILED` : "\nAll Phase 7 e2e checks passed ✓");
+await cleanupDb({ emptyLedger: false });
 process.exit(failed ? 1 : 0);

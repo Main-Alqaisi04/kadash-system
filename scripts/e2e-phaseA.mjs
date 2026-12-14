@@ -3,6 +3,7 @@
 // menus), phone/desktop view. Needs the app on BASE_URL and `npm run seed`. Test data is removed / restored afterwards.
 import { writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
+import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
 import { launch, sleep } from "./lib/cdp.mjs";
 
 process.loadEnvFile(".env.local");
@@ -41,8 +42,14 @@ const desk = await launch({ width: 1366, height: 900 });
 try {
   console.log("1. Seed: a pending receive for the driver, an in-progress maintenance job for the technician");
   const keeper = await asUser("keeper");
-  const wh = (await service.from("holders").select("id").eq("kind", "warehouse").limit(1).single()).data;
-  const stock = (await service.from("v_stock").select("holder_id, item_id, condition, qty").eq("holder_id", wh.id).gt("qty", 5).limit(2)).data ?? [];
+  // own fixture stock (the ledger is empty by default): an invented item received into the main warehouse
+  const unitId = (await service.from("units").select("id").eq("name", "حبة").single()).data.id;
+  const whId = (await service.from("warehouses").select("id").eq("name", "المستودع الرئيسي").single()).data.id;
+  await service.from("items").delete().eq("name", "فحصA مادة");
+  const fx = (await service.from("items").insert({ name: "فحصA مادة", unit_id: unitId, item_class: "consumable", source: "manual" }).select("id").single()).data;
+  await keeper.rpc("receive_goods", { p_warehouse: whId, p_party: null, p_lines: [{ item_id: fx.id, qty: 20, condition: "new" }] });
+  const wh = (await service.from("holders").select("id").eq("kind", "warehouse").eq("warehouse_id", whId).limit(1).single()).data;
+  const stock = (await service.from("v_stock").select("holder_id, item_id, condition, qty").eq("holder_id", wh.id).eq("item_id", fx.id).gt("qty", 5).limit(2)).data ?? [];
   ok(stock.length > 0, "the warehouse holds stock to send (import the file first if not)");
   const driverId = await uid("driver");
   const t = await keeper.rpc("create_transfer", {
@@ -214,4 +221,6 @@ try {
   await cleanup().catch((e) => console.log("cleanup:", e.message));
 }
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
+await cleanupDb({ emptyLedger: true });
+await service.from("items").delete().eq("name", "فحصA مادة");
 process.exit(failed ? 1 : 0);

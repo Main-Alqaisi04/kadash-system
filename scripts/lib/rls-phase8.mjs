@@ -13,6 +13,8 @@ export async function phase8Checks({ service, as, ok, ids }) {
   const unit = (await service.from("units").select("id").eq("name", "حبة").single()).data.id;
   const settingsBefore = {};
   for (const k of ["notifications", "approvals"]) settingsBefore[k] = (await service.from("settings").select("value").eq("key", k).single()).data.value;
+  // the suite starts from "no approval step for incidents"; the real setting is restored at the end
+  await service.from("settings").update({ value: { ...settingsBefore.approvals, ops: { ...settingsBefore.approvals.ops, incident: { ...settingsBefore.approvals.ops.incident, required: false } } } }).eq("key", "approvals");
   const setSetting = (key, value) => service.from("settings").update({ value }).eq("key", key);
 
   async function cleanup() {

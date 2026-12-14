@@ -93,6 +93,7 @@ export function useSendForm({ mode, fromHolder, options, receivers, chain = null
 
   const body = (
     <>
+      <div className="grid gap-4 sm:grid-cols-2">
       <Field label={mode === "return" ? "المستودع" : "المستلم"} required>
         <select className={selectClass} value={to} onChange={(e) => chooseTarget(e.target.value)} aria-label="المستلم">
           <option value="">{mode === "return" ? "اختر المستودع…" : "اختر المستلم…"}</option>
@@ -111,6 +112,10 @@ export function useSendForm({ mode, fromHolder, options, receivers, chain = null
           })}
         </select>
       </Field>
+      <Field label="المشروع المستهدف" hint={target ? undefined : "يظهر بعد اختيار المستلم."}>
+        <div aria-label="المشروع المستهدف" className="flex h-12 items-center rounded-md border bg-muted/40 px-3 text-base text-muted-foreground">{target?.sub || "—"}</div>
+      </Field>
+      </div>
       {needsConfirmer && (
         <Field label="من يؤكد الاستلام؟" required hint="يصله إشعار ويبقى التسليم معلقاً حتى يؤكد.">
           <select className={selectClass} value={confirmer} onChange={(e) => setConfirmer(e.target.value)} aria-label="من يؤكد الاستلام">

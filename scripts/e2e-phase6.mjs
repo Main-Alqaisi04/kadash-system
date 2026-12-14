@@ -4,6 +4,7 @@
 // Creates its own test link (the real active link, if any, is switched off for the run and switched back on after).
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
 import { launch, sleep } from "./lib/cdp.mjs";
 
 process.loadEnvFile(".env.local");
@@ -148,7 +149,7 @@ try {
 
   console.log("7. Technician: four steps");
   await tech.login("tech");
-  await tech.goto("/tasks");
+  await tech.goto("/home");
   ok((await tech.text()).includes("فتح مهمة الصيانة"), "شاشتي shows the maintenance task");
   await tech.goto("/maintenance/jobs");
   ok((await tech.text()).includes(ticketNo) && (await tech.text()).includes("افحص القاطع الرئيسي"), "job card with the manager's instructions");
@@ -225,4 +226,5 @@ try {
 }
 
 console.log(failed ? `\n${failed} e2e check(s) FAILED` : "\nAll Phase 6+11 e2e checks passed ✓");
+await cleanupDb({ emptyLedger: false });
 process.exit(failed ? 1 : 0);

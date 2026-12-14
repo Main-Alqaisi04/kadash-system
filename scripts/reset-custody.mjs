@@ -21,11 +21,18 @@ async function del(table, build = (q) => q.neq("id", ALL)) {
 await del("transfer_lines");
 // corrections reference the transfers they reverse: remove them first
 await del("transfers", (q) => q.not("reverses_id", "is", null));
+// incidents and parent/reverse links point at transfers: detach them so the ledger can be emptied
+{
+  const a = await sb.from("incidents").update({ transfer_id: null }).not("transfer_id", "is", null);
+  if (a.error) throw new Error("incidents: " + a.error.message);
+  const b = await sb.from("transfers").update({ parent_id: null }).not("parent_id", "is", null);
+  if (b.error) throw new Error("transfers.parent: " + b.error.message);
+}
 await del("transfers");
 await del("opening_imports");
 await del("holders");
 await del("items", (q) => q.in("source", ["opening"]));
-await del("units", (q) => q.not("name", "in", '("حبة","زوج","متر","لوح")'));
+await del("units", (q) => q.not("name", "in", '("حبة","زوج","متر","لوح","كرتونة","ربع كرتونة","نص كرتونة","ربطة","لفة","طقم")'));
 const { error } = await sb.from("units").update({ aliases: ["بالحبة", "حبه", "بالحبه"] }).eq("name", "حبة");
 if (error) throw error;
 console.log("✓ Custody ledger reset (seed units kept).");

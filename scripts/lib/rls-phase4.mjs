@@ -54,6 +54,9 @@ export async function phase4Checks({ service, as, ok, ids }) {
   };
   const stock = async (h, item) => (!h ? 0 : ((await service.from("v_stock").select("qty").eq("holder_id", h).eq("item_id", item)).data ?? []).reduce((n, r) => n + Number(r.qty), 0));
 
+  // closing/write-off run without the optional approval steps; the admin's real setting is restored after
+  const approvalsBefore = (await service.from("settings").select("value").eq("key", "approvals").single()).data.value;
+  await service.from("settings").update({ value: { ...approvalsBefore, ops: { ...approvalsBefore.ops, incident: { ...approvalsBefore.ops.incident, required: false }, correction: { ...approvalsBefore.ops.correction, required: false } } } }).eq("key", "approvals");
   try {
     // ---------------- Phase 4: incidents ----------------
     const noPhoto = await keeper.rpc("create_incident", { p_kind: "lost", p_item: itemA, p_qty: 1, p_shape: null, p_size: null, p_occurred: null, p_reason: "ضاع", p_comment: null, p_photo: null });
@@ -181,6 +184,7 @@ export async function phase4Checks({ service, as, ok, ids }) {
     ok(((await admin.rpc("copy_rules", { p_from: type, p_to: type })).error?.message ?? "").includes("SAME_HOLDER"), "copy_rules refuses the same type");
     ok(!!(await eng.rpc("copy_rules", { p_from: type, p_to: others[0]?.apartment_type_id ?? type })).error, "only the admin copies rules");
   } finally {
+    await service.from("settings").update({ value: approvalsBefore }).eq("key", "approvals");
     await cleanup();
   }
 }

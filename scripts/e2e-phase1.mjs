@@ -1,6 +1,7 @@
 // Click-through test of the Phase 1 flows in a real (headless) browser. Needs `npm run start` (or dev) on :3000
 // and `npm run seed`. Creates a temporary user "e2e.test1" and removes it at the end; re-run `npm run seed` after.
 import { createClient } from "@supabase/supabase-js";
+import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
 import { launch, sleep } from "./lib/cdp.mjs";
 
 process.loadEnvFile(".env.local");
@@ -100,7 +101,7 @@ try {
   await admin.clickExpr("document.querySelector('[aria-label=\"المستودع: تشغيل أو إيقاف المجموعة كاملة\"]')");
   await admin.click("حفظ", "button");
   ok(await admin.waitForText("تم حفظ الواجهات ✓"), "screens saved");
-  await other.goto("/tasks");
+  await other.goto("/home");
   ok((await menu(other)).includes("استلام بضاعة"), "test user's menu now has المستودع screens");
   await other.goto("/warehouse/receive");
   ok((await other.url()) === "/warehouse/receive", "and can open استلام بضاعة");
@@ -112,7 +113,7 @@ try {
   await admin.clickExpr("[...document.querySelectorAll('label')].find(l => l.innerText.trim() === 'تقييمي')");
   await admin.click("حفظ", "button");
   ok(await admin.waitForText("تم حفظ دور سائق ✓"), "role saved");
-  await other.goto("/tasks");
+  await other.goto("/home");
   const tm = await menu(other);
   ok(!tm.includes("تقييمي") && tm.includes("استلام بضاعة"), "test user lost تقييمي but kept المستودع override", tm.join("،"));
   // put it back
@@ -129,7 +130,7 @@ try {
   await admin.clickExpr("[...document.querySelector('[role=dialog] [aria-label=\"بلاغ سريع\"]').querySelectorAll('button')].find(b => b.innerText === 'إخفاء')");
   await admin.click("تطبيق على 2 مستخدمين", "button");
   ok(await admin.waitForText("تم التطبيق على 2 مستخدمين ✓"), "bulk applied");
-  await other.goto("/tasks");
+  await other.goto("/home");
   ok(!(await menu(other)).includes("بلاغ سريع"), "بلاغ سريع hidden for the test user");
 
   console.log("9. Lockout");
@@ -159,7 +160,7 @@ try {
   await admin.click("إيقاف الحساب", "button");
   await admin.clickExpr("[...document.querySelectorAll('[role=dialog] button')].find(b => b.innerText === 'إيقاف الحساب')");
   ok(await admin.waitForText("تم إيقاف حساب مستخدم اختبار ✓"), "deactivated");
-  await other.goto("/tasks");
+  await other.goto("/home");
   ok((await other.url()).startsWith("/login"), "deactivated user's open session is thrown out", await other.url());
   await other.fill("username", "e2e.test1");
   await other.fill("password", "Test-Pass-123");
@@ -274,4 +275,5 @@ try {
 }
 
 console.log(failed ? `\n${failed} e2e check(s) FAILED` : "\nAll Phase 1 e2e checks passed ✓");
+await cleanupDb({ emptyLedger: false });
 process.exit(failed ? 1 : 0);

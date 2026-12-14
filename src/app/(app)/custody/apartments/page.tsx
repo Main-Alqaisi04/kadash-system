@@ -10,6 +10,7 @@ import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { InlineRequest } from "@/components/engineer/inline-request";
 import { SurplusCard, type SurplusRequest } from "@/components/engineer/surplus-card";
 import { requireScreen, type CurrentUser } from "@/lib/auth";
+import { listProjects } from "@/lib/data/projects";
 import { getHolders, getStock } from "@/lib/data/stock";
 import { getHolderStocks, getReceivers } from "@/lib/data/transfers";
 import { getItemOptions, getRequestNumbers, getRequestTargets, listRequests } from "@/lib/data/waste";
@@ -26,6 +27,22 @@ async function NewRequestCard({ user }: { user: CurrentUser }) {
     <SectionCard title="طلب مواد جديد للشقة / الطابق" icon={ListChecks} tone="info">
       <InlineRequest targets={targets} items={items} />
     </SectionCard>
+  );
+}
+
+/** The projects the engineer works on, as a chip under the title (design-refs/02). */
+async function ProjectChips() {
+  const names = (await listProjects()).filter((p) => p.status === "active").map((p) => p.name).slice(0, 4);
+  if (!names.length) return null;
+  return (
+    <div className="mb-3 flex flex-wrap gap-2" data-testid="project-chips">
+      {names.map((n) => (
+        <span key={n} className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-sm text-muted-foreground">
+          <Building2 className="size-4" />
+          {n}
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -151,6 +168,9 @@ export default async function ApartmentsCustodyPage() {
   return (
     <>
       <PageHeader title="لوحة مهندس المشروع - طلب وإدارة المواد للشقق" description="اطلب المواد، تابع ما هو معلق في الشقق، وأرجع الفائض." />
+      <Suspense fallback={null}>
+        <ProjectChips />
+      </Suspense>
       <div className="mb-3">
         <LiveRefresh tables={["transfers", "material_requests"]} />
       </div>

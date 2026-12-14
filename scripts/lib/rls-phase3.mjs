@@ -53,6 +53,9 @@ export async function phase3Checks({ service, as, ok, ids }) {
   const L = (item, n, condition = "new") => [{ item_id: item, qty: n, condition }];
   const err = (r) => r.error?.message ?? "";
 
+  // the tests expect the over-balance block ON (V2 makes it an admin setting, default off)
+  const custodyBefore = (await service.from("settings").select("value").eq("key", "custody").single()).data.value;
+  await service.from("settings").update({ value: { ...custodyBefore, block_over_balance: true } }).eq("key", "custody");
   try {
     // --- receive into the warehouse
     ok(!!(await guard.rpc("receive_goods", { p_warehouse: wh, p_party: supplier, p_lines: L(itemA, 5) })).error, "guard cannot receive goods into the warehouse");
@@ -150,6 +153,7 @@ export async function phase3Checks({ service, as, ok, ids }) {
     const rec = (await driver.rpc("allowed_receivers")).data ?? [];
     ok(rec.some((r) => r.ref === ids.engineer), "the driver's receiver list includes site staff");
   } finally {
+    await service.from("settings").update({ value: custodyBefore }).eq("key", "custody");
     await cleanup();
   }
 }

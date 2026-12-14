@@ -49,6 +49,7 @@ export async function phase6Checks({ service, as, ok, ids }) {
     await service.from("notifications").delete().gte("created_at", started);
   }
   await cleanup();
+  if (realActive.length) await service.from("portal_links").update({ active: false }).in("id", realActive);
   let link;
   try {
     // ---- public access is closed
@@ -61,7 +62,9 @@ export async function phase6Checks({ service, as, ok, ids }) {
     ok(!!(await driver.rpc("portal_submit_ticket", { p_link: "00000000-0000-0000-0000-000000000000", p_name: "x", p_phone: "0500000000", p_project: proj, p_apt_no: "1", p_address: null, p_problem: "x", p_desc: "x", p_ip: IP, p_device: null })).error, "a signed-in employee cannot either");
 
     // ---- links
-    link = (await service.from("portal_links").insert({ token_hash: hashA, active: true }).select("id").single()).data;
+    const linkRes = await service.from("portal_links").insert({ token_hash: hashA, active: true }).select("id").single();
+    if (linkRes.error) console.log("  (link insert error:", linkRes.error.message, JSON.stringify((await service.from("portal_links").select("id,active,token_hash").eq("active", true)).data) + ")");
+    link = linkRes.data;
     const second = await service.from("portal_links").insert({ token_hash: hashA + "b", active: true });
     ok(!!second.error, "only one active link at a time");
     ok(!(await service.from("portal_links").update({ active: false, revoked_at: new Date().toISOString() }).eq("id", link.id)).error && !(await service.from("portal_links").update({ active: true, revoked_at: null }).eq("id", link.id)).error, "a link can be revoked and re-activated by the server");

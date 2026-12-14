@@ -48,7 +48,7 @@ async function Body({ userId }: { userId: string }) {
   }).filter((s) => s.list.length);
 
   const count = (sla: TaskRow["sla"]) => tasks.filter((t) => t.sla === sla).length;
-  const openCustody = tasks.filter((t) => t.type === "deliver" || t.type === "return").length;
+  const openCustody = tasks.filter((t) => t.type === "deliver" || t.type === "return" || t.type === "receive").length;
 
   return (
     <div className="space-y-4">
@@ -80,7 +80,7 @@ async function Body({ userId }: { userId: string }) {
           <PackageCheck className="size-9 shrink-0" />
           <span className="flex-1 leading-snug">
             <span className="block text-lg font-bold">شحنات معلقة في عهدتي ({openCustody} مهمة جارية)</span>
-            <span className="block text-sm opacity-90">معلقة في حسابك حتى تسلّمها ويؤكد الطرف الآخر</span>
+            <span className="block text-sm opacity-90">شحنات تنتظر تأكيدك أو تأكيد الطرف الآخر</span>
           </span>
         </a>
       )}

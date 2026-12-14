@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
+import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
 import { launch, sleep } from "./lib/cdp.mjs";
 
 process.loadEnvFile(".env.local");
@@ -196,4 +197,5 @@ try {
 }
 
 console.log(failed ? `\n✗ ${failed} Phase 2 e2e checks failed` : "\nAll Phase 2 e2e checks passed ✓");
+await cleanupDb({ emptyLedger: true });
 process.exit(failed ? 1 : 0);

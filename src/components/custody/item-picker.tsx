@@ -167,23 +167,33 @@ export function ItemPicker({
           </span>
         </p>
         {!chosen.length && <p className="rounded-md border border-dashed p-3 text-center text-muted-foreground">لم تُختر مواد بعد. استعمل «بحث» أو «قائمة اختيار».</p>}
+        {chosen.length > 0 && (
+          <div className="hidden gap-3 rounded-md bg-muted px-3 py-2 text-sm font-medium text-muted-foreground md:grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_9.5rem_4.5rem_minmax(0,8rem)_2.75rem]" aria-hidden>
+            <span>اسم المادة</span>
+            <span>النوع والشكل</span>
+            <span>الكمية</span>
+            <span>الوحدة</span>
+            <span>الحالة (سليم/تالف)</span>
+            <span />
+          </div>
+        )}
         {chosen.map((l) => {
           const o = optionOf(l);
           const qty = Number(l.qty);
           const over = o?.max != null && qty > o.max;
           return (
-            <div key={l.key} className="space-y-2 rounded-lg border bg-card p-3">
-              <div className="flex items-start gap-2">
-                <p className="flex-1 font-medium">
+            <div key={l.key} className="space-y-2 rounded-lg border bg-card p-3 md:grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_9.5rem_4.5rem_minmax(0,8rem)_2.75rem] md:items-center md:gap-3 md:space-y-0 md:rounded-md md:p-2 md:px-3">
+              <div className="flex items-start gap-2 md:contents">
+                <p className="flex-1 font-medium md:flex-none">
                   {o?.name ?? "—"}
-                  {o?.condition ? <span className="text-muted-foreground"> — {CONDITION_UI[o.condition].label}</span> : null}
                   <span className="block text-sm text-muted-foreground">{o?.max != null ? `المتاح ${formatNumber(o.max)} ${o.unit}` : o?.unit}</span>
                 </p>
-                <button type="button" aria-label="حذف المادة" className="inline-flex size-11 items-center justify-center rounded-md text-danger hover:bg-danger/10" onClick={() => o ? remove(o) : onChange(lines.filter((x) => x.key !== l.key))}>
+                <span className="hidden text-muted-foreground md:block">{o?.group ?? "—"}</span>
+                <button type="button" aria-label="حذف المادة" className="inline-flex size-11 items-center justify-center rounded-md text-danger hover:bg-danger/10 md:order-last" onClick={() => o ? remove(o) : onChange(lines.filter((x) => x.key !== l.key))}>
                   <Trash2 className="size-5" />
                 </button>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 md:contents">
                 <div className="flex items-center gap-1">
                   <button type="button" aria-label="أنقص" className="inline-flex size-11 items-center justify-center rounded-md border hover:bg-muted" onClick={() => step(l, -1)}>
                     <Minus className="size-5" />
@@ -193,7 +203,10 @@ export function ItemPicker({
                     <Plus className="size-5" />
                   </button>
                 </div>
-                {!fromBalance && (
+                <span className="hidden md:block">{o?.unit}</span>
+                {fromBalance ? (
+                  <span className="hidden md:block">{l.condition ? CONDITION_UI[l.condition].label : "—"}</span>
+                ) : (
                   <div className="flex gap-1" role="radiogroup" aria-label="الحالة">
                     {CONDS.map((c) => (
                       <button key={c} type="button" role="radio" aria-checked={l.condition === c} onClick={() => patch(l.key, { condition: c })} className={cn("h-11 rounded-md border px-3 text-sm font-medium", l.condition === c ? "border-primary bg-primary-soft text-primary" : "hover:bg-muted")}>
@@ -202,9 +215,10 @@ export function ItemPicker({
                     ))}
                   </div>
                 )}
+                {fromBalance && o?.condition ? <span className="text-sm text-muted-foreground md:hidden">{CONDITION_UI[o.condition].label}</span> : null}
               </div>
               {over && (
-                <p role="status" className="flex items-center gap-1.5 rounded-md bg-warning/15 p-2 text-sm font-medium text-[color-mix(in_oklch,var(--warning),black_30%)]">
+                <p role="status" className="flex items-center gap-1.5 rounded-md bg-warning/15 p-2 text-sm font-medium text-[color-mix(in_oklch,var(--warning),black_30%)] md:order-last md:col-span-full">
                   <TriangleAlert className="size-4 shrink-0" />
                   الكمية أكبر من الرصيد المسجّل ({formatNumber(o!.max!)})
                 </p>

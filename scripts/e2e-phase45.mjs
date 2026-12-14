@@ -3,6 +3,7 @@
 // issue → confirm → close with damaged and lost shown separately, dashboard cards, phone width.
 // Needs the app on BASE_URL and `npm run seed`. Uses its own "فحص45" items and removes only what it created.
 import { createClient } from "@supabase/supabase-js";
+import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
 import { launch, sleep } from "./lib/cdp.mjs";
 
 process.loadEnvFile(".env.local");
@@ -22,9 +23,38 @@ const ok = (cond, label, extra = "") => {
   console.log(`  ${cond ? "✓" : "✗"} ${label}${cond ? "" : " " + extra}`);
   if (!cond) failed++;
 };
-const sub = (p) => p.clickExpr(`[...document.querySelectorAll('[role=dialog] button[type=submit]')].pop()`);
+/** V2 ItemPicker: open "بحث", type the name, press the result (it joins the basket) */
+async function pickItem(p, text) {
+  for (let i = 0; i < 60 && !(await p.evaluate(`!![...document.querySelectorAll('[role=tab]')].find((b) => b.textContent.trim() === 'بحث')`)); i++) await sleep(150);
+  const r = await p.evaluate(`(() => {
+    const inp = document.querySelector('input[aria-label="بحث في المواد"]');
+    if (!inp) { const t = [...document.querySelectorAll('[role=tab]')].filter((b) => b.textContent.trim() === 'بحث').pop(); t && t.click(); return 'opened'; }
+    return 'ready';
+  })()`);
+  await sleep(300);
+  await p.evaluate(`(() => {
+    const inp = document.querySelector('input[aria-label="بحث في المواد"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(inp, ${JSON.stringify(text)});
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await sleep(400);
+  const done = await p.evaluate(`(() => {
+    const b = [...document.querySelectorAll('li button')].find((b) => b.textContent.includes(${JSON.stringify(text)}));
+    if (!b) return 'no result'; b.click(); return 'ok';
+  })()`);
+  if (done !== "ok") throw new Error(`pick ${text}: ${done} (${r})`);
+  await sleep(300);
+}
+
+const SUB = "[...document.querySelectorAll('[role=dialog] button[type=submit]')].pop()";
+// a sheet's submit is disabled for a moment while the previous action's refresh finishes: wait for it like a user would
+const sub = async (p) => {
+  for (let i = 0; i < 40 && (await p.evaluate(`${SUB}?.disabled`)); i++) await sleep(250);
+  return p.clickExpr(SUB);
+};
 
 async function choose(p, label, text, byValue = false) {
+  if (label === "المادة" && !(await p.evaluate(`!!document.querySelector('select[aria-label="المادة"]')`)) && (await p.evaluate(`!!document.querySelector('[role=tab]')`))) return pickItem(p, text);
   for (let i = 0; i < 60 && !(await p.evaluate(`!!document.querySelector('select[aria-label=${JSON.stringify(label)}]')`)); i++) await sleep(150);
   const done = await p.evaluate(`(() => {
     const sels = [...document.querySelectorAll('select[aria-label=${JSON.stringify(label)}]')];
@@ -96,6 +126,11 @@ const keeper = await launch({ width: 1366, height: 900 });
 const phone = await launch({ width: 360, height: 780 });
 
 try {
+  // this suite closes incidents directly: no approval step (the default is restored by the cleanup at the end)
+  {
+    const ap = (await service.from("settings").select("value").eq("key", "approvals").single()).data.value;
+    await service.from("settings").update({ value: { ...ap, ops: { ...ap.ops, incident: { ...ap.ops.incident, required: false } } } }).eq("key", "approvals");
+  }
   console.log("1. Engineer files a damage report");
   await eng.login("engineer");
   await eng.goto("/report");
@@ -125,17 +160,18 @@ try {
   await choose(admin, "القرار", "لا إجراء");
   await admin.fill("ملاحظة الإغلاق", "تالف بسيط");
   await sub(admin);
-  ok(await admin.waitForText("تم إغلاق البلاغ"), "closed with a note");
+  { const okc = await admin.waitForText("تم إغلاق البلاغ", 20000); ok(okc, "closed with a note"); if (!okc) console.log("   page:", (await admin.text()).replace(/\s+/g, " ").slice(0, 900)); }
   ok((await service.from("incidents").select("status").eq("id", incId).single()).data.status === "closed", "status closed in the database");
 
   console.log("3. A shortage incident closes as written off");
   const driverDb = await as("driver");
   const whHolder = await holderOf("warehouse", "warehouse_id", wh);
-  const loss = (await service.from("holders").select("id").eq("kind", "loss").single()).data.id;
   const drv = (await service.from("users").select("id").eq("username", "driver").single()).data.id;
   const t = (await keeperDb.rpc("create_transfer", { p_type: "issue", p_from: whHolder, p_to_kind: "user", p_to_ref: drv, p_to_project: null, p_confirmer: null, p_chain: null, p_lines: [{ item_id: consId, qty: 10, condition: "new" }] })).data.id;
   const line = (await service.from("transfer_lines").select("id").eq("transfer_id", t).single()).data.id;
   await driverDb.rpc("respond_transfer", { p_id: t, p_decision: "partial", p_lines: [{ line_id: line, qty_received: 7 }], p_note: "ناقص ٣" });
+  // the "فاقد قيد التحقيق" holder is created by the first shortage (a custody reset removes it)
+  const loss = (await service.from("holders").select("id").eq("kind", "loss").single()).data.id;
   ok((await stock(loss, consId)) === 3, "3 parked in فاقد قيد التحقيق");
   const sh = (await service.from("incidents").select("id").eq("transfer_id", t).single()).data.id;
   await admin.goto(`/reports/${sh}`);
@@ -165,28 +201,30 @@ try {
   console.log("5. Engineer requests: green auto, yellow needs approval, red warns");
   await eng.goto("/requests");
   await eng.click("طلب مواد جديد", "button");
+  await sleep(1200);
   const tgt = `apartment|${apt.id}`;
   await choose(eng, "الشقة أو الطابق", tgt, true);
   await choose(eng, "المادة", CONS);
   await eng.fill("الكمية (حبة)", "50");
-  await sleep(900);
+  await eng.waitForText("ضمن المعدل", 10000);
   ok((await eng.text()).includes("ضمن المعدل"), "50 of 100 shows green live");
   await eng.fill("الكمية (حبة)", "130");
-  await sleep(900);
+  await eng.waitForText("تجاوز كبير", 10000);
   ok((await eng.text()).includes("تجاوز كبير"), "130 of 100 shows red live");
   await eng.fill("الكمية (حبة)", "50");
-  await sleep(700);
+  await sleep(2500);
   await sub(eng);
-  ok(await eng.waitForText("تلقائياً"), "green request approved automatically");
+  ok(await eng.waitForText("تم اعتماد الطلب", 15000), "green request approved automatically");
   const r1 = (await service.from("material_requests").select("id, status").eq("apartment_id", apt.id).order("created_at", { ascending: false }).limit(1).single()).data;
   ok(r1.status === "approved", "status approved");
 
   await eng.goto("/requests");
   await eng.click("طلب مواد جديد", "button");
+  await sleep(1200);
   await choose(eng, "الشقة أو الطابق", tgt, true);
   await choose(eng, "المادة", CONS);
   await eng.fill("الكمية (حبة)", "60");
-  await sleep(900);
+  await sleep(2500);
   ok((await eng.text()).includes("تجاوز بسيط"), "cumulative 110% shows yellow");
   await sub(eng);
   ok(await eng.waitForText("للاعتماد"), "yellow request sent for approval");
@@ -195,7 +233,7 @@ try {
 
   console.log("6. Approver approves in one tap");
   await pm.login("mgr.projects");
-  await pm.goto("/tasks");
+  await pm.goto("/home");
   ok((await pm.text()).includes("اعتماد طلب مواد"), "approval card in شاشتي");
   await pm.click("موافقة", "button");
   ok(await pm.waitForText("تم اعتماد الطلب"), "approved");
@@ -206,7 +244,7 @@ try {
   await keeper.goto(`/requests/${r1.id}`);
   await keeper.click("تسليم الطلب", "button");
   ok(await keeper.waitForText("تم التسليم"), "issued");
-  await eng.goto("/tasks");
+  await eng.goto("/home");
   await eng.click("سليم", "button");
   ok(await eng.waitForText("تم تأكيد الاستلام"), "engineer confirms receipt");
   ok((await service.from("material_requests").select("status").eq("id", r1.id).single()).data.status === "in_use", "request in use");
@@ -220,7 +258,7 @@ try {
   await eng.fill("الكمية", "5");
   await sub(eng);
   ok(await eng.waitForText("تم الإرسال"), "surplus return sent", await eng.evaluate("[...document.querySelectorAll('[role=alert]')].map(e=>e.innerText).join(' / ')"));
-  await keeper.goto("/tasks");
+  await keeper.goto("/home");
   await keeper.click("سليم", "button");
   ok(await keeper.waitForText("تم تأكيد الاستلام"), "keeper confirms the return");
   await eng.goto(`/requests/${r1.id}`);
@@ -247,7 +285,7 @@ try {
   }
 } catch (e) {
   failed++;
-  console.log("  ✗ crashed:", e.message);
+  console.log("  ✗ crashed:", e.message, (e.stack || "").split("\n")[1]);
 } finally {
   for (const p of [eng, admin, pm, keeper, phone]) p.close();
   await cleanup();
@@ -255,4 +293,5 @@ try {
 }
 
 console.log(failed ? `\n${failed} e2e check(s) FAILED` : "\nAll Phase 4+5 e2e checks passed ✓");
+await cleanupDb({ emptyLedger: false });
 process.exit(failed ? 1 : 0);
