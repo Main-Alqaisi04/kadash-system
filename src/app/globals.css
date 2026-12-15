@@ -160,6 +160,10 @@
   html.font-large {
     font-size: 18.4px;
   }
+  /* "كبير جداً": +30% */
+  html.font-xlarge {
+    font-size: 20.8px;
+  }
   body {
     @apply bg-background text-foreground;
     line-height: 1.6;

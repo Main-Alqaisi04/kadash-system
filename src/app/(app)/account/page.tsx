@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { signOutAction } from "@/app/auth/actions";
 import { requireUser } from "@/lib/auth";
 import { DisplayPrefs } from "./display-prefs";
+import { InstallCard } from "./install-card";
 import { PasswordCard } from "./password-card";
 import { PushCard } from "./push-card";
 import { SoundCard, ViewModeCard } from "./view-mode-card";
@@ -56,6 +57,8 @@ export default async function AccountPage() {
         <PushCard />
 
         <DisplayPrefs />
+
+        <InstallCard />
 
         <div className="flex flex-wrap gap-2">
           {me.isAdmin && (

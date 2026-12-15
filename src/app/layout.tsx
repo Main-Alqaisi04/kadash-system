@@ -37,7 +37,7 @@ export const viewport: Viewport = {
 };
 
 // Applies local UI preferences before first paint (no flash): "خط كبير" and the collapsed sidebar.
-const fontSizeScript = `try{var c=document.documentElement.classList;if(localStorage.getItem('ops-font-large')==='1')c.add('font-large');if(localStorage.getItem('ops-sidebar-collapsed')==='1')c.add('sidebar-collapsed')}catch(e){}`;
+const fontSizeScript = `try{var c=document.documentElement.classList;var f=localStorage.getItem('ops-font-size');if(f==='xlarge')c.add('font-xlarge');else if(f==='large'||(f===null&&localStorage.getItem('ops-font-large')==='1'))c.add('font-large');if(localStorage.getItem('ops-sidebar-collapsed')==='1')c.add('sidebar-collapsed')}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -3,11 +3,11 @@
 import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { Monitor, Moon, Sun, Type } from "lucide-react";
-import { toast } from "sonner";
+import { saveFontSizeAction } from "./prefs-actions";
+import { applyFontSize, type FontSize } from "@/components/shell/font-sync";
+import { useAction } from "@/lib/use-action";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-
-const FONT_KEY = "ops-font-large";
 
 function subscribeFont(cb: () => void) {
   window.addEventListener("ops-font-change", cb);
@@ -15,23 +15,25 @@ function subscribeFont(cb: () => void) {
 }
 
 const mounted = () => () => {};
+const SIZES: { key: FontSize; label: string; sample: string }[] = [
+  { key: "normal", label: "عادي", sample: "text-base" },
+  { key: "large", label: "كبير", sample: "text-xl" },
+  { key: "xlarge", label: "كبير جداً", sample: "text-2xl" },
+];
 
 export function DisplayPrefs() {
   const { theme, setTheme } = useTheme();
   const isClient = useSyncExternalStore(mounted, () => true, () => false);
-  const large = useSyncExternalStore(
+  const size = useSyncExternalStore(
     subscribeFont,
-    () => document.documentElement.classList.contains("font-large"),
-    () => false,
-  );
+    () => (document.documentElement.classList.contains("font-xlarge") ? "xlarge" : document.documentElement.classList.contains("font-large") ? "large" : "normal"),
+    () => "normal",
+  ) as FontSize;
+  const [, run] = useAction();
 
-  function setLarge(next: boolean) {
-    document.documentElement.classList.toggle("font-large", next);
-    try {
-      localStorage.setItem(FONT_KEY, next ? "1" : "0");
-    } catch {}
-    window.dispatchEvent(new Event("ops-font-change"));
-    toast.success(next ? "تم تكبير الخط ✓" : "تم إرجاع الخط للحجم العادي ✓");
+  function setSize(next: FontSize) {
+    applyFontSize(next);
+    run(() => saveFontSizeAction(next), "تم حفظ حجم الخط ✓");
   }
 
   const themes = [
@@ -76,28 +78,15 @@ export function DisplayPrefs() {
           <CardTitle>حجم الخط</CardTitle>
         </CardHeader>
         <CardContent>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={large}
-            onClick={() => setLarge(!large)}
-            className="flex h-20 w-full items-center gap-3 rounded-lg border px-4 text-start hover:bg-muted"
-          >
-            <Type className="size-6 shrink-0" />
-            <span className="flex-1">
-              <span className="block font-medium">خط كبير</span>
-              <span className="block text-sm text-muted-foreground">يكبّر كل النصوص 15%</span>
-            </span>
-            <span
-              aria-hidden
-              className={cn(
-                "flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors",
-                large ? "justify-end bg-success" : "justify-start bg-border",
-              )}
-            >
-              <span className="size-5 rounded-full bg-white shadow" />
-            </span>
-          </button>
+          <div role="radiogroup" aria-label="حجم الخط" className="grid grid-cols-3 gap-2">
+            {SIZES.map((z) => (
+              <button key={z.key} type="button" role="radio" aria-checked={size === z.key} onClick={() => setSize(z.key)}
+                className={cn("flex h-20 flex-col items-center justify-center gap-1 rounded-lg border-2 font-bold", size === z.key ? "border-primary bg-primary-soft text-primary" : "hover:bg-muted")}>
+                <Type className="size-5" aria-hidden />
+                <span>{z.label}</span>
+              </button>
+            ))}
+          </div>
         </CardContent>
       </Card>
     </div>
