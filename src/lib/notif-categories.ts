@@ -1,12 +1,13 @@
-import { Bell, ClipboardCheck, Hammer, MessageSquare, PackageSearch, Repeat, ShieldCheck, Smile, Star, type LucideIcon } from "lucide-react";
+import { Bell, ClipboardCheck, Hammer, MessageSquare, PackageMinus, PackageSearch, Repeat, ShieldCheck, Smile, Star, type LucideIcon } from "lucide-react";
 
 /** Notification categories (V2 C1): label, icon and a fixed status colour. Kept in step with _notif_category() in 0026. */
-export type NotifCategory = "evaluation" | "request" | "approval" | "damage" | "lost" | "feedback" | "message" | "transfer" | "general";
+export type NotifCategory = "evaluation" | "request" | "approval" | "damage" | "lost" | "shortage" | "feedback" | "message" | "transfer" | "general";
 
 export const NOTIF_CATEGORIES: { key: NotifCategory; label: string; icon: LucideIcon; tone: "danger" | "warning" | "success" | "info" | "neutral" }[] = [
   { key: "transfer", label: "استلام وتسليم", icon: Repeat, tone: "info" },
   { key: "request", label: "طلبات", icon: ClipboardCheck, tone: "warning" },
   { key: "approval", label: "اعتماد", icon: ShieldCheck, tone: "warning" },
+  { key: "shortage", label: "نقص", icon: PackageMinus, tone: "danger" },
   { key: "damage", label: "تلف", icon: Hammer, tone: "danger" },
   { key: "lost", label: "فاقد", icon: PackageSearch, tone: "danger" },
   { key: "evaluation", label: "فورم تقييم موظف", icon: Star, tone: "info" },
