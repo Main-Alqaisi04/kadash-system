@@ -128,6 +128,22 @@ export async function v3r1Checks({ service, as, ok, ids }) {
     ok((await service.from("transfers").select("reverses_id").eq("id", rv.data.id).single()).data.reverses_id === d.data.id, "the reverse movement points at the original");
     ok(err(await keeper.rpc("reverse_transfer", { p_id: d.data.id, p_reason: "again" })).includes("ALREADY_REVERSED"), "it can only be reversed once");
 
+    // --- take goods back from ANY person (keeper), confirmed at once
+    ok((await driver.rpc("person_stock", { p_user: ids.driver })).error?.message?.includes("NOT_ALLOWED"), "a driver cannot list other people's custody");
+    ok((await driver.rpc("people_with_custody")).error?.message?.includes("NOT_ALLOWED"), "only keepers see who holds goods");
+    const held = ((await keeper.rpc("person_stock", { p_user: ids.driver })).data ?? []).filter((r) => r.item_id === itemA);
+    ok(held.length > 0, "the keeper sees what the driver holds");
+    if (held.length) {
+      const before = held.reduce((n, r) => n + Number(r.qty), 0);
+      const tb = await keeper.rpc("take_back", { p_warehouse: mainWh, p_from_holder: held[0].holder_id, p_lines: [{ item_id: itemA, condition: held[0].condition, qty: 1 }], p_notes: null });
+      ok(!tb.error && !!tb.data?.id, "the keeper takes one back from the driver");
+      const t = (await service.from("transfers").select("type, status").eq("id", tb.data.id).single()).data;
+      ok(t?.type === "return" && t?.status === "confirmed", "…and it is confirmed immediately");
+      const after = ((await keeper.rpc("person_stock", { p_user: ids.driver })).data ?? []).filter((r) => r.item_id === itemA).reduce((n, r) => n + Number(r.qty), 0);
+      ok(after === before - 1, "the driver's balance dropped by one");
+      ok((await special.rpc("take_back", { p_warehouse: mainWh, p_from_holder: held[0].holder_id, p_lines: [{ item_id: itemA, condition: held[0].condition, qty: 1 }], p_notes: null })).error?.message?.includes("NOT_ALLOWED"), "a keeper of another warehouse cannot take back into this one");
+    }
+
     // --- recent items, repeat the last operation, ready kits
     const rec = (await keeper.rpc("recent_items", { p_limit: 5 })).data ?? [];
     ok(rec[0] === itemA, "recent_items: the item I just moved comes first");

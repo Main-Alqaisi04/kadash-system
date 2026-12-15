@@ -100,7 +100,7 @@ export default async function WarehouseHome({ searchParams }: PageProps<"/wareho
         {can("warehouse.receive") && <ActionTile href="/warehouse/receive" icon={ArrowDownToLine} label="استلام بضاعة جديدة" color="blue" />}
         <ActionTile href="/warehouse/issue" icon={ArrowUpFromLine} label="تسليم بضاعة لسائق / موظف" color="green" />
         {can("reports.new") && <ActionTile href="/report" icon={Bug} label="إبلاغ عن تلف أو فقدان عدة" color="red" />}
-        {can("warehouse.returns") && <ActionTile href="/warehouse/returns" icon={Undo2} label="استلام فائض مرتجع" color="orange" />}
+        {can("warehouse.returns") && <ActionTile href="/warehouse/returns" icon={Undo2} label="استلام بضاعة من شخص" color="orange" />}
       </div>
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="order-2 space-y-4 lg:order-1">

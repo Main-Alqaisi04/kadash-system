@@ -5,8 +5,12 @@ import { TransferHistory } from "@/components/custody/transfer-history";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { requireScreen } from "@/lib/auth";
 import { getRecentTransfers } from "@/lib/data/transfers";
+import { getPeopleWithCustody } from "@/lib/data/picker";
+import { resolveWarehouse } from "@/lib/data/warehouses";
+import { TakeBackFlow } from "@/components/custody/take-back-flow";
+import { WarehouseSwitch } from "@/components/custody/warehouse-switch";
 
-export const metadata: Metadata = { title: "استلام فائض" };
+export const metadata: Metadata = { title: "استلام بضاعة من شخص" };
 
 async function Lists() {
   const [waiting, done] = await Promise.all([getRecentTransfers(["return"], ["pending"], 20), getRecentTransfers(["return"], ["confirmed", "partial", "rejected"], 10)]);
@@ -25,12 +29,24 @@ async function Lists() {
   );
 }
 
-export default async function ReturnsPage() {
+async function TakeBack({ warehouseId }: { warehouseId: string }) {
+  const people = await getPeopleWithCustody();
+  return <TakeBackFlow warehouseId={warehouseId} people={people} />;
+}
+
+export default async function ReturnsPage({ searchParams }: PageProps<"/warehouse/returns">) {
   await requireScreen("warehouse.returns");
+  const { all, current } = await resolveWarehouse((await searchParams).w);
   return (
     <>
-      <PageHeader title="استلام فائض" description="المواد التي يعيدها الموظفون والسائقون إلى المستودع." />
-      <div className="mx-auto max-w-2xl space-y-3">
+      <PageHeader title="استلام بضاعة من شخص" description="اختر الشخص، ثم ما أعاده. يُسجَّل الاستلام فوراً." />
+      <div className="mx-auto max-w-2xl space-y-6">
+        {current && <WarehouseSwitch all={all} currentId={current.id} />}
+        {current && (
+          <Suspense fallback={<CardListSkeleton count={1} />}>
+            <TakeBack warehouseId={current.id} />
+          </Suspense>
+        )}
         <LiveRefresh tables={["transfers"]} />
         <Suspense fallback={<CardListSkeleton count={2} />}>
           <Lists />

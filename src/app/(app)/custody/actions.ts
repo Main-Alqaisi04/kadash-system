@@ -260,3 +260,28 @@ export async function attachProofAction(form: FormData): Promise<ActionResult> {
     await admin.from("transfers").update({ proof_path: path }).eq("id", id);
   });
 }
+
+/** V3 R1-C: the keeper takes goods back from a person; confirmed at once (no task on the person). */
+export async function takeBackAction(input: { warehouseId: string; fromHolder: string; lines: LineInput[]; notes: string }): Promise<ActionResult<DocResult>> {
+  return userAction(everyone, async ({ supabase }) => {
+    const res = check(await supabase.rpc("take_back", { p_warehouse: input.warehouseId, p_from_holder: input.fromHolder, p_lines: toLines(input.lines), p_notes: text(input.notes) || null }));
+    return doc(res.data);
+  });
+}
+
+export type PersonCustody = { holderId: string; projectName: string | null; itemId: string; name: string; unit: string; decimal: boolean; condition: Condition; qty: number }[];
+
+export async function personCustodyAction(userId: string): Promise<ActionResult<PersonCustody>> {
+  return userAction(everyone, async ({ supabase }) => {
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) throw new ActionError("اختر الشخص.");
+    const { data, error } = await supabase.rpc("person_stock", { p_user: userId });
+    if (error) throw error;
+    const rows = (data ?? []) as { holder_id: string; project_name: string | null; item_id: string; condition: Condition; qty: number | string }[];
+    const ids = [...new Set(rows.map((r) => r.item_id))];
+    const { data: items } = ids.length ? await supabase.from("items").select("id, name, units(name, allow_decimal)").in("id", ids) : { data: [] };
+    const byId = new Map(((items ?? []) as unknown as { id: string; name: string; units: { name: string; allow_decimal: boolean } | null }[]).map((i) => [i.id, i]));
+    return rows
+      .map((r) => ({ holderId: r.holder_id, projectName: r.project_name, itemId: r.item_id, name: byId.get(r.item_id)?.name ?? "—", unit: byId.get(r.item_id)?.units?.name ?? "", decimal: !!byId.get(r.item_id)?.units?.allow_decimal, condition: r.condition, qty: Number(r.qty) }))
+      .sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  });
+}

@@ -81,7 +81,7 @@ export const SCREENS = [
   { key: "warehouse.board", group: "warehouse", label: "لوحة المستودع", href: "/warehouse", icon: Warehouse, phase: 3, mobile: true },
   { key: "warehouse.receive", group: "warehouse", label: "استلام بضاعة", href: "/warehouse/receive", icon: ArrowDownToLine, phase: 3 },
   { key: "warehouse.issue", group: "warehouse", label: "تسليم بضاعة", href: "/warehouse/issue", icon: ArrowUpFromLine, phase: 3 },
-  { key: "warehouse.returns", group: "warehouse", label: "استلام فائض", href: "/warehouse/returns", icon: Undo2, phase: 3 },
+  { key: "warehouse.returns", group: "warehouse", label: "استلام من شخص", href: "/warehouse/returns", icon: Undo2, phase: 3 },
   { key: "warehouse.stock", group: "warehouse", label: "الأرصدة", href: "/warehouse/stock", icon: Boxes, phase: 3 },
 
   { key: "custody.mine", group: "custody", label: "عهدتي", href: "/custody", icon: Package, phase: 2, mobile: true },

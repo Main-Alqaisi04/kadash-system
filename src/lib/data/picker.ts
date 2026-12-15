@@ -72,3 +72,10 @@ export async function getIssueCatalog(holderId: string | null): Promise<import("
     balances: bal.get(i.id) ?? {},
   }));
 }
+
+/** Everyone who holds something right now (keepers and admin only): the list for "استلام بضاعة" from a person. */
+export async function getPeopleWithCustody(): Promise<{ id: string; name: string; role: string; items: number }[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("people_with_custody");
+  return ((data ?? []) as { user_id: string; full_name: string; role_name: string | null; items: number }[]).map((p) => ({ id: p.user_id, name: p.full_name, role: p.role_name ?? "موظفون", items: p.items }));
+}
