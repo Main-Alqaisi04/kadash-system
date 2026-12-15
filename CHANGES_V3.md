@@ -129,6 +129,12 @@ Used identically in delivery, receipt edit, request, return, maintenance materia
 40. **Multiple direct managers**; any of them can evaluate the person.
 41. **Multiple departments**; linked projects chosen freely.
 42. Existing users migrate automatically without losing anything.
+43a. **Self-registration for new employees.** Login page gets a clear button **"تسجيل موظف جديد"**. The form asks: full name, username, password, phone (optional).
+   - Username and password have **no rules**: Arabic letters, spaces and any characters are accepted. (Owner choice. Internally map the username to a safe auth identifier; never put Arabic into the auth email directly.)
+   - The new account is **pending**: no role, no permissions, no data. On login it only sees a waiting screen "طلبك بانتظار موافقة الإدارة".
+   - Admin gets a notification and a **"طلبات التسجيل"** list (also a number on the dashboard): approve while choosing roles / managers / departments / projects / warehouses in the same screen, or reject.
+   - Keep Supabase public sign-up **disabled**; registration goes through our own server action with rate limiting (and Turnstile when keys exist) so it cannot be abused.
+   - The admin can still create users directly as before.
 43. **Clearance (إخلاء طرف):** a user with custody cannot be deactivated; the system shows what they hold and transfers it to another person in one tap.
 
 ### R2-B. Admin security

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CheckCheck, CheckSquare2, ClipboardCheck, Clock, ImageIcon, Printer, TriangleAlert, XCircle } from "lucide-react";
-import { FlowFooter, RouteLine } from "@/components/common/kit";
+import { CheckCheck, CheckSquare2, ClipboardCheck, Clock, ImageIcon, Pencil, Printer, TriangleAlert, XCircle } from "lucide-react";
+import { RouteLine } from "@/components/common/kit";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/states";
 import { StatusBadge, stripeClass, type StatusTone } from "@/components/common/status-badge";
@@ -17,7 +17,7 @@ import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { CustodyActions } from "./custody-actions";
 import { CloseApprovalButtons } from "@/components/team/close-approval-buttons";
-import { RespondSheet, respondFull } from "./respond-sheet";
+import { respondFull } from "./respond-sheet";
 
 const SLA_UI: Record<TaskSla, { tone: StatusTone; label: string }> = {
   late: { tone: "danger", label: "متأخر" },
@@ -103,7 +103,6 @@ function Shell({ task, children }: { task: TaskRow; children: React.ReactNode })
 }
 
 export function TaskList({ tasks, holders, receivers }: { tasks: TaskRow[]; holders: HolderStock[]; receivers: Receiver[] }) {
-  const [sheet, setSheet] = useState<{ task: TaskRow; decision: "partial" | "reject" } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ kind: "finish" | "cancel"; task: TaskRow } | null>(null);
   const [pending, run] = useAction();
@@ -123,10 +122,10 @@ export function TaskList({ tasks, holders, receivers }: { tasks: TaskRow[]; hold
                 <RouteCard from={tr.from} to={tr.to} at={tr.sentAt} />
                 <Checklist lines={tr.lines} />
                 {tr.notes && <p className="mt-2 text-sm text-muted-foreground">ملاحظة: {tr.notes}</p>}
-                <div className="mt-3 grid grid-cols-2 gap-2">
+                <div className="mt-3 space-y-2">
                   <Button
                     variant="success"
-                    className="h-14 text-base"
+                    className="h-16 w-full text-xl"
                     disabled={busy === t.id}
                     onClick={async () => {
                       setBusy(t.id);
@@ -134,20 +133,14 @@ export function TaskList({ tasks, holders, receivers }: { tasks: TaskRow[]; hold
                       setBusy(null);
                     }}
                   >
-                    <CheckCheck className="size-5" />
-                    سليم
+                    <CheckCheck className="size-6" />
+                    استلام الكل
                   </Button>
-                  <Button variant="outline" className="h-14 text-base" onClick={() => setSheet({ task: t, decision: "partial" })}>
-                    <TriangleAlert className="size-5 text-warning" />
-                    فيه ملاحظة / نقص
-                  </Button>
+                  <Link href={`/transfers/${tr.id}`} className={cn(buttonVariants({ variant: "outline", size: "block" }))}>
+                    <Pencil className="size-5" />
+                    تعديل أو رفض
+                  </Link>
                 </div>
-                <FlowFooter hint="سليم = استلمت كل المواد كما هي. أي نقص أو تلف اضغط «فيه ملاحظة».">
-                  <Button variant="danger" onClick={() => setSheet({ task: t, decision: "reject" })}>
-                    <XCircle className="size-5" />
-                    رفضت الاستلام
-                  </Button>
-                </FlowFooter>
               </Shell>
             );
           }
@@ -276,7 +269,6 @@ export function TaskList({ tasks, holders, receivers }: { tasks: TaskRow[]; hold
         })}
       </div>
 
-      {sheet?.task.transfer && <RespondSheet transfer={sheet.task.transfer} decision={sheet.decision} onClose={() => setSheet(null)} />}
 
       <ConfirmDialog
         open={!!confirm}

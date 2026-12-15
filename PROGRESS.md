@@ -3,7 +3,7 @@
 > Resume rule: when told "continue from PROGRESS.md", read this file, then `BUILD_PLAN.md` (checked items + "قرارات أثناء البناء"), then continue with **Next**.
 
 ## Status
-- **Current phase:** Phase 14 = V3 Round 1 (CHANGES_V3.md; plan in BUILD_PLAN Phase 14 + the plan file in ~/.claude/plans). DONE: 1 docs, 2 defaults/Amman/digits (0027), 3 warehouses (0028, 0029, 0031 hardening), 4 transfer states/shortages/cancel/reverse (0030) + rls-v3r1.mjs. **Next: step 5 receipt page `/transfers/[id]` (استلام الكل / تعديل / رفض / إلغاء / عكس) + notification links.** Resume: git status, DB state (restore-defaults), continue the build order.
+- **Current phase:** Phase 14 = V3 Round 1 (CHANGES_V3.md; plan in BUILD_PLAN Phase 14 + the plan file in ~/.claude/plans). DONE: 1 docs, 2 defaults/Amman/digits (0027), 3 warehouses (0028, 0029, 0031 hardening), 4 transfer states/shortages/cancel/reverse (0030) + rls-v3r1.mjs. 5 receipt page `/transfers/[id]` (0032-0034; استلام الكل / تعديل / رفض / إلغاء / عكس, SuccessScreen+chime, QtyStepper, `src/lib/image.ts` compress+thumb utility ready, not yet wired to uploads). **Next: step 6 ItemPicker v3 + PersonPicker + kits (0035).** Old e2e suites still use old UI texts (سليم / فيه ملاحظة) — fix in the regression step. Resume: git status, DB state (restore-defaults), continue the build order.
 - (previous) Phase 13 (V2). Batches A, B and C built (e2e-phaseA/B/C pass). **Next:** full regression of all e2e suites + full scenario walkthrough, then the one combined test list.
 - **Next:** Phase 13 batch B → C → regression; then Phase 10/12.
 - **Checkpoints:** stop after Phase 0, 1, 1.5, 2, 3 (all done). Phases 4+5 and 6+11 were built together on request.

@@ -7,7 +7,6 @@ export async function v3r1Checks({ service, as, ok, ids }) {
   const admin = await as("admin");
   const keeper = await as("keeper");
   const driver = await as("driver");
-  const eng = await as("engineer");
   const guard = await as("guard1");
   const special = await as("special");
   const err = (r) => r.error?.message ?? "";
