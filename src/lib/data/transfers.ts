@@ -227,3 +227,50 @@ export async function getHolderStocks(holders: HolderInfo[]): Promise<HolderStoc
     })
     .filter((h) => h.options.length > 0);
 }
+
+
+// ---- V3 R1-A.5: the receipt screen (one request) ----------------------------------------------------------------------
+
+export type TransferDetail = {
+  id: string;
+  docNo: string;
+  type: TransferType;
+  status: string;
+  notes: string | null;
+  reason: string | null;
+  sentAt: string | null;
+  confirmedAt: string | null;
+  from: string | null;
+  to: string | null;
+  sender: string | null;
+  receiver: string | null;
+  reverses: string | null;
+  reversedBy: string | null;
+  request: string | null;
+  canRespond: boolean;
+  canCancel: boolean;
+  canReverse: boolean;
+  lines: { id: string; itemId: string; name: string; unit: string; decimal: boolean; cls: string; qty: number; received: number | null; condition: Condition; conditionReceived: Condition | null }[];
+  shortages: { id: string; docNo: string; item: string | null; qty: number; status: string; resolution: string | null; lossUser: string | null }[];
+};
+
+export async function getTransferDetail(id: string): Promise<TransferDetail | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("transfer_detail", { p_id: id });
+  if (error) throw error;
+  if (!data) return null;
+  const d = data as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  return {
+    id: d.id, docNo: d.doc_no, type: d.type, status: d.status, notes: d.notes, reason: d.reason, sentAt: d.sent_at, confirmedAt: d.confirmed_at,
+    from: d.from, to: d.to, sender: d.sender, receiver: d.receiver, reverses: d.reverses, reversedBy: d.reversed_by, request: d.request,
+    canRespond: !!d.can_respond, canCancel: !!d.can_cancel, canReverse: !!d.can_reverse,
+    lines: (d.lines ?? []).map((l: Record<string, any>) => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
+      id: l.id, itemId: l.item_id, name: l.name, unit: l.unit, decimal: !!l.decimal, cls: l.class, qty: Number(l.qty),
+      received: l.received === null ? null : Number(l.received), condition: l.condition, conditionReceived: l.condition_received,
+    })),
+    shortages: (d.shortages ?? []).map((x: Record<string, any>) => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
+      id: x.id, docNo: x.doc_no, item: x.item, qty: Number(x.qty), status: x.status, resolution: x.resolution, lossUser: x.loss_user,
+    })),
+  };
+}

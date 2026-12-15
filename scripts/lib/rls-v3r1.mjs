@@ -94,6 +94,8 @@ export async function v3r1Checks({ service, as, ok, ids }) {
     const sh = (await service.from("incidents").select("id, kind, qty, status").eq("transfer_id", ta)).data ?? [];
     ok(sh.length === 1 && sh[0].kind === "shortage" && Number(sh[0].qty) === 2, "one shortage of 2 is recorded");
     ok(((await admin.from("notifications").select("id").eq("kind", "incident_shortage").gte("created_at", started)).data ?? []).length >= 1, "the admin is alerted");
+    const viaOld = await (await as("mgr.warehouse")).rpc("close_incident", { p_id: sh[0].id, p_resolution: "found", p_holder: null, p_condition: null, p_note: "x" });
+    ok(err(viaOld).length > 0 && (await service.from("incidents").select("status").eq("id", sh[0].id).single()).data.status !== "closed", "the old close_incident cannot close a V3 shortage (ledger stays correct)", err(viaOld));
     ok(!!(await keeper.rpc("close_shortage", { p_id: sh[0].id, p_resolution: "loss", p_user: ids.keeper, p_note: "x" })).error, "only the admin closes a shortage");
     const loss = await admin.rpc("close_shortage", { p_id: sh[0].id, p_resolution: "loss", p_user: ids.keeper, p_note: "ضاع" });
     ok(!loss.error, "the admin closes it as a loss on the keeper", err(loss));

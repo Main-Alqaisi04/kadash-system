@@ -1,4 +1,5 @@
 /** Labels and status colors shared by server and client components (no server-only imports here). */
+import { AlertTriangle, Ban, CheckCheck, CheckCircle2, Lock, PackageMinus, Truck, Undo2, XCircle, type LucideIcon } from "lucide-react";
 import type { StatusTone } from "@/components/common/status-badge";
 
 export type ProjectStatus = "active" | "paused" | "done";
@@ -90,3 +91,26 @@ export const TICKET_STATUS_UI: Record<TicketStatusKey, { label: string; tone: St
   done: { label: "تمت الصيانة", tone: "success" },
   closed: { label: "مغلق", tone: "success" },
 };
+
+/** V3 R1-A.2: every transfer state = colour + icon + word. */
+export type TransferState = "pending" | "confirmed" | "partial" | "rejected" | "cancelled" | "closed";
+export const TRANSFER_STATUS_UI: Record<TransferState, { label: string; tone: StatusTone; icon: LucideIcon; hint: string }> = {
+  pending: { label: "بالطريق", tone: "warning", icon: Truck, hint: "العهدة ما زالت على المُسلِّم" },
+  confirmed: { label: "مستلمة", tone: "success", icon: CheckCircle2, hint: "انتقلت العهدة للمستلم" },
+  partial: { label: "ناقصة", tone: "danger", icon: AlertTriangle, hint: "الفرق باقٍ على عهدة المُسلِّم" },
+  rejected: { label: "مرفوضة", tone: "danger", icon: XCircle, hint: "رفض المستلم الشحنة، المواد عند المُسلِّم" },
+  cancelled: { label: "ملغاة", tone: "neutral", icon: Ban, hint: "أُلغي التسليم قبل أن يصل" },
+  closed: { label: "مغلقة", tone: "neutral", icon: Lock, hint: "انتهت العملية" },
+};
+export const transferStatus = (s: string) => TRANSFER_STATUS_UI[(s as TransferState) in TRANSFER_STATUS_UI ? (s as TransferState) : "pending"];
+
+/** Shortage states: open / found (انوجدت) / loss on a person (فقدان). */
+export type ShortageState = "open" | "found" | "loss";
+export const SHORTAGE_STATE_UI: Record<ShortageState, { label: string; tone: StatusTone; icon: LucideIcon }> = {
+  open: { label: "ناقصة مفتوحة", tone: "danger", icon: AlertTriangle },
+  found: { label: "انوجدت", tone: "success", icon: CheckCheck },
+  loss: { label: "فقدان", tone: "danger", icon: PackageMinus },
+};
+export const shortageState = (status: string, resolution: string | null): ShortageState =>
+  status !== "closed" ? "open" : resolution === "found" ? "found" : "loss";
+export const REVERSED_UI = { label: "معكوسة", tone: "neutral" as StatusTone, icon: Undo2 };

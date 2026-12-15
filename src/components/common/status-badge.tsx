@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -35,20 +36,24 @@ type Props = {
   status?: keyof typeof STATUS_PRESETS;
   children?: React.ReactNode;
   className?: string;
+  /** V3: colour is never alone — an icon goes with the word. */
+  icon?: LucideIcon;
+  size?: "sm" | "lg";
 };
 
-export function StatusBadge({ tone, status, children, className }: Props) {
+export function StatusBadge({ tone, status, children, className, icon: Icon, size = "sm" }: Props) {
   const preset = status ? STATUS_PRESETS[status] : undefined;
   const t: StatusTone = tone ?? preset?.tone ?? "neutral";
   return (
     <span
       className={cn(
-        "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap",
+        "inline-flex items-center rounded-full font-medium whitespace-nowrap",
+        size === "lg" ? "h-10 gap-2 px-4 text-base font-bold" : "h-7 gap-1.5 px-2.5 text-[13px]",
         toneClass[t],
         className,
       )}
     >
-      <span aria-hidden className={cn("size-2 rounded-full", dotClass[t])} />
+      {Icon ? <Icon aria-hidden className={size === "lg" ? "size-5" : "size-4"} /> : <span aria-hidden className={cn("size-2 rounded-full", dotClass[t])} />}
       {children ?? preset?.label}
     </span>
   );

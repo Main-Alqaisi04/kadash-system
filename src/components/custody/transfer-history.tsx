@@ -1,19 +1,12 @@
-import { StatusBadge, type StatusTone } from "@/components/common/status-badge";
+import { StatusBadge } from "@/components/common/status-badge";
 import type { RecentTransfer } from "@/lib/data/transfers";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDateTime, formatNumber } from "@/lib/format";
-import { CONDITION_UI, TRANSFER_TYPE_UI } from "@/lib/ui-labels";
+import { CONDITION_UI, TRANSFER_TYPE_UI, transferStatus } from "@/lib/ui-labels";
+import Link from "next/link";
 import { Printer } from "lucide-react";
 import { WhatsAppButton } from "@/components/common/whatsapp-button";
 
-const STATUS: Record<string, { label: string; tone: StatusTone }> = {
-  pending: { label: "بانتظار التأكيد", tone: "warning" },
-  confirmed: { label: "مؤكد", tone: "success" },
-  partial: { label: "استلام جزئي", tone: "danger" },
-  rejected: { label: "مرفوض", tone: "danger" },
-  cancelled: { label: "ملغى", tone: "neutral" },
-  closed: { label: "مغلق", tone: "neutral" },
-};
 
 /** A short list of recent transfers: document, parties, lines, status, receipt. Server component. */
 export function TransferHistory({ rows, empty }: { rows: RecentTransfer[]; empty: string }) {
@@ -21,14 +14,14 @@ export function TransferHistory({ rows, empty }: { rows: RecentTransfer[]; empty
   return (
     <ul className="space-y-3">
       {rows.map((r) => {
-        const st = STATUS[r.status] ?? STATUS.pending;
+        const st = transferStatus(r.status);
         return (
           <li key={r.id} className="rounded-lg border bg-card p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-bold">
-                {r.docNo} <span className="font-normal text-muted-foreground">· {TRANSFER_TYPE_UI[r.type]}</span>
+                <Link href={`/transfers/${r.id}`} className="underline-offset-4 hover:underline">{r.docNo}</Link> <span className="font-normal text-muted-foreground">· {TRANSFER_TYPE_UI[r.type]}</span>
               </p>
-              <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+              <StatusBadge tone={st.tone} icon={st.icon}>{st.label}</StatusBadge>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
               {(r.from ?? r.source ?? "—") + " ← " + (r.to ?? "—")}

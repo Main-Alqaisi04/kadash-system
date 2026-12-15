@@ -131,6 +131,13 @@ export async function cancelTransferAction(id: string): Promise<ActionResult> {
   });
 }
 
+export async function reverseTransferAction(id: string, reason: string): Promise<ActionResult<DocResult>> {
+  return userAction(everyone, async ({ supabase }) => {
+    if (!text(reason)) throw new ActionError("اكتب سبب العكس.");
+    return doc(check(await supabase.rpc("reverse_transfer", { p_id: id, p_reason: text(reason) })).data);
+  });
+}
+
 export async function consumeAction(input: { holderId: string; lines: LineInput[]; notes: string }): Promise<ActionResult<DocResult>> {
   return userAction(everyone, async ({ supabase }) => {
     const res = check(

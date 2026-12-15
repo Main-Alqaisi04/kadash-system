@@ -97,7 +97,7 @@ export async function phase4Checks({ service, as, ok, ids }) {
     const sh1 = (await service.from("incidents").select("id, kind, qty, status").eq("transfer_id", t1)).data ?? [];
     ok(sh1.length === 1 && sh1[0].kind === "shortage" && Number(sh1[0].qty) === 4, "a partial receipt opens a shortage incident for the missing 4");
     const loss = (await service.from("holders").select("id").eq("kind", "loss").single()).data.id;
-    ok(err(await mgrW.rpc("close_incident", { p_id: sh1[0].id, p_resolution: "no_action", p_holder: null, p_condition: null, p_note: "x" })).includes("INVALID_RESOLUTION"), "a shortage cannot be dismissed, it must be written off or found");
+    ok(err(await mgrW.rpc("close_incident", { p_id: sh1[0].id, p_resolution: "no_action", p_holder: null, p_condition: null, p_note: "x" })).includes("USE_CLOSE_SHORTAGE"), "a V3 shortage is closed only through close_shortage (admin)");
     const whAt1 = await stock(whHolder, itemC);
     ok(!!(await mgrW.rpc("close_shortage", { p_id: sh1[0].id, p_resolution: "loss", p_user: null, p_note: "x" })).error, "only the admin closes a shortage");
     ok(!(await admin.rpc("close_shortage", { p_id: sh1[0].id, p_resolution: "loss", p_user: null, p_note: "ضاع فعلاً" })).error && (await stock(whHolder, itemC)) === whAt1 - 4 && (await stock(loss, itemC)) === 0, "loss: the missing 4 leave the sender's custody");

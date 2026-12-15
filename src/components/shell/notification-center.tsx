@@ -9,8 +9,8 @@ import { saveSoundMutedAction } from "@/app/(app)/account/prefs-actions";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-type Ctx = { muted: boolean; setMuted: (m: boolean) => void; unread: number };
-const NotifCtx = createContext<Ctx>({ muted: false, setMuted: () => {}, unread: 0 });
+type Ctx = { muted: boolean; setMuted: (m: boolean) => void; unread: number; chime: () => void };
+const NotifCtx = createContext<Ctx>({ muted: false, setMuted: () => {}, unread: 0, chime: () => {} });
 export const useNotifications = () => useContext(NotifCtx);
 
 /** A short two-tone beep made with Web Audio (no sound file). Urgent = three longer beeps. */
@@ -28,6 +28,23 @@ function beep(ctx: AudioContext, urgent: boolean) {
     o.connect(g).connect(ctx.destination);
     o.start(t0);
     o.stop(t0 + (urgent ? 0.26 : 0.16));
+  });
+}
+
+/** V3 R1-E.27: a light, rising three-note chime after every successful operation. */
+function chimeTones(ctx: AudioContext) {
+  [660, 880, 1175].forEach((f, i) => {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = f;
+    o.type = "triangle";
+    const t0 = ctx.currentTime + i * 0.11;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+    o.connect(g).connect(ctx.destination);
+    o.start(t0);
+    o.stop(t0 + 0.24);
   });
 }
 
@@ -51,6 +68,15 @@ export function NotificationCenter({ userId, initialMuted, initialUnread, childr
     setMutedState(m);
     mutedRef.current = m;
     saveSoundMutedAction(m).then((r) => (r.ok ? toast.success(m ? "تم كتم صوت الإشعارات" : "تم تشغيل صوت الإشعارات ✓") : toast.error(r.error)));
+  }, []);
+
+  const chime = useCallback(() => {
+    if (mutedRef.current) return;
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    audio.current ??= new AC();
+    if (audio.current.state === "suspended") void audio.current.resume();
+    chimeTones(audio.current);
   }, []);
 
   useEffect(() => {
@@ -93,7 +119,7 @@ export function NotificationCenter({ userId, initialMuted, initialUnread, childr
     };
   }, [userId, router]);
 
-  return <NotifCtx.Provider value={{ muted, setMuted, unread: initialUnread + extra }}>{children}</NotifCtx.Provider>;
+  return <NotifCtx.Provider value={{ muted, setMuted, unread: initialUnread + extra, chime }}>{children}</NotifCtx.Provider>;
 }
 
 /** Speaker switch next to the bell. */
