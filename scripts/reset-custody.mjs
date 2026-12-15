@@ -31,6 +31,17 @@ await del("transfers", (q) => q.not("reverses_id", "is", null));
 await del("transfers");
 await del("opening_imports");
 await del("holders");
+// Every warehouse must keep its holder (V3: created with the warehouse). Deleting all holders used to leave none, so the next
+// suite that looked one up crashed with a null id (the "phase B flake", which depended on which suite ran last).
+{
+  const { data: whs, error: e } = await sb.from("warehouses").select("id");
+  if (e) throw new Error("warehouses: " + e.message);
+  for (const w of whs ?? []) {
+    const r = await sb.rpc("holder_for", { p_kind: "warehouse", p_ref: w.id, p_project: null });
+    if (r.error) throw new Error("holder_for: " + r.error.message);
+  }
+  console.log(`  warehouse holders recreated: ${(whs ?? []).length}`);
+}
 await del("items", (q) => q.in("source", ["opening"]));
 await del("units", (q) => q.not("name", "in", '("حبة","زوج","متر","لوح","كرتونة","ربع كرتونة","نص كرتونة","ربطة","لفة","طقم")'));
 const { error } = await sb.from("units").update({ aliases: ["بالحبة", "حبه", "بالحبه"] }).eq("name", "حبة");

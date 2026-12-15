@@ -119,12 +119,11 @@ try {
   ok((await phone.text()).includes("استلمت من جهة خارجية"), "external receive button on عهدتي");
   await phone.click("استلمت من جهة خارجية", "button");
   await sleep(500);
-  await phone.click("قائمة اختيار", "[role=tab]");
-  await phone.click("الكل", "[role=radio]");
+  await phone.click("الكل", "button");
   ok(await phone.evaluate(`[...document.querySelectorAll('[role=dialog] li button')].length > 0`), "picker shows group tiles");
   await phone.clickExpr(`document.querySelector('[role=dialog] li button')`);
   await sleep(300);
-  await phone.clickExpr(`document.querySelector('[role=dialog] [role=checkbox]')`);
+  await phone.clickExpr(`[...document.querySelectorAll('[role=dialog] button')].find((b) => /^\\s*إضافة/.test(b.innerText))`);
   await sleep(300);
   const basket = await phone.evaluate(`document.querySelector('[role=dialog] [data-testid=basket]')?.innerText ?? ''`);
   ok(/السلة/.test(basket) && !basket.includes("لم تُختر"), "one basket with the chosen item", basket.replace(/\n/g, " ").slice(0, 80));
