@@ -226,6 +226,10 @@ try {
   await admin.waitForText("تم إرجاع الواجهات لإعدادات الدور ✓");
 
   console.log("15. Dashboard");
+  // V3: the default dashboard shows 4 numbers + "needs action" only. This suite checks the section cards, so these two users get a
+  // saved layout that shows everything (removed again below); the V3 default itself is checked in e2e-v3r1.
+  const showAll = { order: [], hidden: [], collapsed: [], bottom: [] };
+  for (const u of ["admin", "mgr.warehouse"]) await service.from("user_prefs").upsert({ user_id: await idOf(u), dashboard: showAll, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
   await admin.goto("/dashboard");
   const cards = await admin.evaluate("document.querySelectorAll('main section[aria-labelledby^=card-]').length");
   const soon = await admin.evaluate("[...document.querySelectorAll('main section[aria-labelledby^=card-]')].filter(s => s.innerText.includes('قريباً')).length");
@@ -269,6 +273,7 @@ try {
   failed++;
   console.log("  ✗ crashed:", e.message);
 } finally {
+  for (const u of ["admin", "mgr.warehouse"]) await service.from("user_prefs").update({ dashboard: {} }).eq("user_id", await idOf(u));
   admin.close();
   other.close();
   await removeTestUser();

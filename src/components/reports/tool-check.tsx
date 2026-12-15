@@ -39,7 +39,7 @@ export function ToolCheck({ tools }: { tools: { itemId: string; name: string }[]
       form.set("item", item);
       form.set("qty", String(qty));
       form.set("reason", reason);
-      form.set("date", new Date().toISOString().slice(0, 10));
+      form.set("date", new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Amman" }).format(new Date()));
       form.set("photo", p.photo);
       form.set("thumb", p.thumb);
       const res = await createIncidentAction(form);

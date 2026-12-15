@@ -9,11 +9,16 @@ export type ItemOption = { id: string; name: string; unit: string; itemClass: st
 
 export async function getItemOptions(consumableOnly = false): Promise<ItemOption[]> {
   const supabase = await createClient();
-  let q = supabase.from("items").select("id, name, item_class, shape, size, units(name, allow_decimal), item_groups(name)").eq("active", true).order("name");
-  if (consumableOnly) q = q.eq("item_class", "consumable");
-  const { data, error } = await q;
-  if (error) throw error;
-  return ((data ?? []) as unknown as { id: string; name: string; item_class: string; shape: string | null; size: string | null; units: { name: string; allow_decimal: boolean } | null; item_groups: { name: string } | null }[]).map((i) => ({
+  const all: unknown[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = supabase.from("items").select("id, name, item_class, shape, size, units(name, allow_decimal), item_groups(name)").eq("active", true).order("name").range(from, from + 999);
+    if (consumableOnly) q = q.eq("item_class", "consumable");
+    const { data, error } = await q;
+    if (error) throw error;
+    all.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  return (all as unknown as { id: string; name: string; item_class: string; shape: string | null; size: string | null; units: { name: string; allow_decimal: boolean } | null; item_groups: { name: string } | null }[]).map((i) => ({
     id: i.id,
     name: i.name,
     unit: i.units?.name ?? "",

@@ -29,7 +29,7 @@ export function friendlyError(e: unknown): string {
   if (msg.includes("ALREADY_REVERSED")) return "عُكست هذه العملية من قبل.";
   if (msg.includes("INVALID_CONDITION")) return "حالة غير صالحة.";
   if (msg.includes("NOT_ALLOWED_RECEIVER")) return "لا يمكنك التسليم لهذا المستلم. اختر من القائمة.";
-  if (msg.includes("CONFIRMER_REQUIRED")) return "اختر من يؤكد الاستلام.";
+  if (msg.includes("CONFIRMER_REQUIRED")) return "لا يوجد من يؤكد الاستلام. اختر من يؤكد، وإن كان المستلم مستودعاً فأضف له أميناً من الإعدادات ← المستودعات.";
   if (msg.includes("NOT_PENDING")) return "تمت معالجة هذا الطلب من قبل.";
   if (msg.includes("TEMPLATE_LOCKED")) return "الفورم المعتمد لا يُعدَّل. انسخه كمسودة وعدّل النسخة.";
   if (msg.includes("NO_CRITERIA")) return "الفورم يحتاج بنداً واحداً على الأقل في المرحلة الأولى.";

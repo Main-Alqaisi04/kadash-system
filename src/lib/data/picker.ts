@@ -51,10 +51,19 @@ export async function getLastOperation(): Promise<LastOperation> {
  */
 export async function getIssueCatalog(holderId: string | null): Promise<import("@/components/custody/line-picker").PickOption[]> {
   const supabase = await createClient();
-  const [{ data: items }, { data: stock }] = await Promise.all([
-    supabase.from("items").select("id, name, item_class, units(name, allow_decimal), item_groups(name)").eq("active", true).order("name"),
-    holderId ? supabase.from("v_stock").select("item_id, condition, qty").eq("holder_id", holderId) : Promise.resolve({ data: [] as { item_id: string; condition: Condition; qty: number }[] }),
-  ]);
+  // PostgREST returns at most 1000 rows per request: read the catalogue in pages so no item silently disappears
+  const items: unknown[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await supabase.from("items").select("id, name, item_class, units(name, allow_decimal), item_groups(name)").eq("active", true).order("name").range(from, from + 999);
+    items.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  const stock: unknown[] = [];
+  for (let from = 0; holderId; from += 1000) {
+    const { data } = await supabase.from("v_stock").select("item_id, condition, qty").eq("holder_id", holderId).range(from, from + 999);
+    stock.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
   const bal = new Map<string, Partial<Record<Condition, number>>>();
   for (const s of (stock ?? []) as { item_id: string; condition: Condition; qty: number | string }[]) {
     const m = bal.get(s.item_id) ?? {};

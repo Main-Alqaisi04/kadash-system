@@ -10,6 +10,11 @@ export function westernDigits(s: string): string {
 /** Typed text → number. Empty or not a number → NaN. */
 export function toNumber(v: unknown): number {
   if (typeof v === "number") return v;
-  const s = westernDigits(String(v ?? "")).replace(/,/g, ".").trim();
-  return s === "" ? NaN : Number(s);
+  const s = westernDigits(String(v ?? "")).trim();
+  if (s === "") return NaN;
+  // "1,500" is fifteen hundred; "1,5" is one and a half. A comma is a decimal point only when it is the single separator and
+  // is followed by one or two digits (no dot); otherwise it is a thousands separator. Ambiguous text stays NaN.
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) return Number(s.replace(/,/g, ""));
+  if (/^\d+,\d{1,2}$/.test(s)) return Number(s.replace(",", "."));
+  return Number(s.replace(/,/g, "."));
 }
