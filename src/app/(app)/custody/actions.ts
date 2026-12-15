@@ -288,3 +288,12 @@ export async function personCustodyAction(userId: string): Promise<ActionResult<
       .sort((a, b) => a.name.localeCompare(b.name, "ar"));
   });
 }
+
+/** V3 R1-F: the admin closes a shortage: "found" (delivered to the receiver) or "loss" on a chosen person (default: the sender). */
+export async function closeShortageAction(id: string, resolution: "found" | "loss", userId: string | null, note: string): Promise<ActionResult> {
+  return userAction((u) => u.isAdmin, async ({ supabase }) => {
+    if (resolution !== "found" && resolution !== "loss") throw new ActionError("اختر طريقة الإغلاق.");
+    if (userId && !/^[0-9a-f-]{36}$/i.test(userId)) throw new ActionError("اختر الشخص.");
+    check(await supabase.rpc("close_shortage", { p_id: id, p_resolution: resolution, p_user: userId || null, p_note: text(note) || null }));
+  });
+}

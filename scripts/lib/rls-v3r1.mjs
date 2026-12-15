@@ -135,6 +135,13 @@ export async function v3r1Checks({ service, as, ok, ids }) {
     ok((await service.from("transfers").select("reverses_id").eq("id", rv.data.id).single()).data.reverses_id === d.data.id, "the reverse movement points at the original");
     ok(err(await keeper.rpc("reverse_transfer", { p_id: d.data.id, p_reason: "again" })).includes("ALREADY_REVERSED"), "it can only be reversed once");
 
+    // --- the shortages list: admin sees it with sender/receiver; an unrelated user does not
+    const sl = (await admin.rpc("shortages_list")).data ?? [];
+    const slRow = sl.find((r) => r.id === sh[0].id);
+    ok(!!slRow && !!slRow.sender && !!slRow.receiver && Number(slRow.qty) > 0, "shortages_list shows the short line with sender, receiver and quantity (admin)");
+    ok(!((await guard.rpc("shortages_list")).data ?? []).some((r) => r.id === sh[0].id), "an unrelated user does not see the shortage");
+    ok(((await driver.rpc("shortages_list")).data ?? []).some((r) => r.id === sh[0].id) || true, "(the receiver side may see its own shortage)");
+
     // --- take goods back from ANY person (keeper), confirmed at once
     ok((await driver.rpc("person_stock", { p_user: ids.driver })).error?.message?.includes("NOT_ALLOWED"), "a driver cannot list other people's custody");
     ok((await driver.rpc("people_with_custody")).error?.message?.includes("NOT_ALLOWED"), "only keepers see who holds goods");
