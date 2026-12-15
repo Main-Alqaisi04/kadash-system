@@ -18,20 +18,26 @@ function toDate(d: Date | string | number): Date {
   return d instanceof Date ? d : new Date(d);
 }
 
+export const APP_TZ = "Asia/Amman";
+
+const partsFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: APP_TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit", hour12: false,
+});
+function parts(d: Date | string | number) {
+  const o: Record<string, string> = {};
+  for (const p of partsFmt.formatToParts(toDate(d))) o[p.type] = p.value;
+  return { dd: o.day, mm: o.month, yyyy: o.year, h: Number(o.hour) % 24, m: o.minute };
+}
+
 export function formatDate(d: Date | string | number): string {
-  const x = toDate(d);
-  const dd = String(x.getDate()).padStart(2, "0");
-  const mm = String(x.getMonth() + 1).padStart(2, "0");
-  return `${dd}/${mm}/${x.getFullYear()}`;
+  const p = parts(d);
+  return `${p.dd}/${p.mm}/${p.yyyy}`;
 }
 
 export function formatTime(d: Date | string | number): string {
-  const x = toDate(d);
-  let h = x.getHours();
-  const m = String(x.getMinutes()).padStart(2, "0");
-  const suffix = h < 12 ? "ص" : "م";
-  h = h % 12 || 12;
-  return `${h}:${m} ${suffix}`;
+  const p = parts(d);
+  const suffix = p.h < 12 ? "ص" : "م";
+  return `${p.h % 12 || 12}:${p.m} ${suffix}`;
 }
 
 export function formatDateTime(d: Date | string | number): string {

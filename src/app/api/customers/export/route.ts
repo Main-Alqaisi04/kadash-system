@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 const FACE = ["", "سيئ", "مقبول", "ممتاز"];
-const fmt = (d: string | null) => (d ? new Intl.DateTimeFormat("ar-EG-u-nu-latn", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Riyadh" }).format(new Date(d)) : "");
+const fmt = (d: string | null) => (d ? new Intl.DateTimeFormat("ar-EG-u-nu-latn", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Amman" }).format(new Date(d)) : "");
 
 /**
  * GET /api/customers/export?kind=apartment|maintenance&from=YYYY-MM-DD&to=YYYY-MM-DD&project=<id>

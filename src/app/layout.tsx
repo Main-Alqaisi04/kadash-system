@@ -1,3 +1,4 @@
+import { DigitsFix } from "@/components/common/digits-fix";
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import { Providers } from "@/components/providers";
@@ -50,7 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: fontSizeScript }} />
       </head>
       <body className="min-h-full">
-        <Providers>{children}</Providers>
+        <Providers>{children}<DigitsFix /></Providers>
       </body>
     </html>
   );

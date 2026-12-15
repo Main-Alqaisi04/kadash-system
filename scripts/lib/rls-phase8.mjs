@@ -46,8 +46,8 @@ export async function phase8Checks({ service, as, ok, ids }) {
     const u1 = await lastNotif(ids.driver, "t8_urgent");
     ok(u1.push_due_at && new Date(u1.push_due_at) <= new Date(Date.now() + 5000), "an urgent notification is due for push at once");
 
-    const hhmm = (d) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Riyadh", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
-    const quiet = { ...settingsBefore.notifications, tz: "Asia/Riyadh", quiet_from: hhmm(new Date(Date.now() - 3600e3)), quiet_to: hhmm(new Date(Date.now() + 3600e3)) };
+    const hhmm = (d) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Amman", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+    const quiet = { ...settingsBefore.notifications, tz: "Asia/Amman", quiet_from: hhmm(new Date(Date.now() - 3600e3)), quiet_to: hhmm(new Date(Date.now() + 3600e3)) };
     await setSetting("notifications", { ...quiet, urgent_overrides: true });
     await notify(ids.driver, "urgent", "t8_ov");
     ok(new Date((await lastNotif(ids.driver, "t8_ov")).push_due_at) <= new Date(Date.now() + 5000), "quiet hours: urgent still goes out when 'urgent overrides' is on");

@@ -3,7 +3,8 @@
 > Resume rule: when told "continue from PROGRESS.md", read this file, then `BUILD_PLAN.md` (checked items + "قرارات أثناء البناء"), then continue with **Next**.
 
 ## Status
-- **Current phase:** Phase 13 (V2). Batches A, B and C built (e2e-phaseA/B/C pass). **Next:** full regression of all e2e suites + full scenario walkthrough, then the one combined test list.
+- **Current phase:** Phase 14 = V3 Round 1 (CHANGES_V3.md, plan in BUILD_PLAN Phase 14). Steps done: 1 docs, 2 migration 0027 + defaults.mjs + Amman + digits. Next: step 3 warehouses (0028). Resume: git status, DB state, then continue the build order in the plan file.
+- (previous) Phase 13 (V2). Batches A, B and C built (e2e-phaseA/B/C pass). **Next:** full regression of all e2e suites + full scenario walkthrough, then the one combined test list.
 - **Next:** Phase 13 batch B → C → regression; then Phase 10/12.
 - **Checkpoints:** stop after Phase 0, 1, 1.5, 2, 3 (all done). Phases 4+5 and 6+11 were built together on request.
 - **Rule for every later phase:** fill that phase's dashboard card with real numbers + Realtime (BUILD_PLAN Phase 1.5, decisions 53–54).
