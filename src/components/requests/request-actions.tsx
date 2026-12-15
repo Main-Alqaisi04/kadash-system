@@ -1,13 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { CheckCheck, PackageCheck, Undo2, XCircle } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Field, FormSheet } from "@/components/common/form-sheet";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { closeRequestAction, decideRequestAction, issueRequestAction } from "@/app/(app)/requests/actions";
-import { selectClass, type PickOption } from "@/components/custody/line-picker";
+import { closeRequestAction, decideRequestAction } from "@/app/(app)/requests/actions";
+import type { PickOption } from "@/components/custody/line-picker";
 import { SendSheet } from "@/components/custody/send-form";
 import type { Receiver } from "@/lib/data/transfers";
 import { COLOR_UI } from "@/lib/ui-labels";
@@ -29,7 +30,6 @@ export function RequestActions({ id, flags }: { id: string; flags: RequestFlags 
   const [pending, run] = useAction();
   const [reject, setReject] = useState(false);
   const [note, setNote] = useState("");
-  const [wh, setWh] = useState(flags.warehouses[0]?.id ?? "");
   const [ret, setRet] = useState(false);
   const [closing, setClosing] = useState(false);
 
@@ -48,21 +48,12 @@ export function RequestActions({ id, flags }: { id: string; flags: RequestFlags 
         </div>
       )}
       {flags.status === "approved" && flags.canIssue && (
-        <div className="space-y-2 rounded-lg border p-3">
-          {flags.warehouses.length > 1 && (
-            <select className={selectClass} value={wh} onChange={(e) => setWh(e.target.value)} aria-label="المستودع">
-              {flags.warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.label}
-                </option>
-              ))}
-            </select>
-          )}
-          <Button variant="success" className="w-full" disabled={pending || !wh} onClick={() => run(() => issueRequestAction(id, wh), (d) => `تم التسليم ${d?.docNo ?? ""} — بانتظار تأكيد المستلم.`)}>
+        <Button asChild variant="success" size="block" className="h-14 text-lg">
+          <Link href={`/warehouse/issue?request=${id}`}>
             <PackageCheck className="size-5" />
             تسليم الطلب
-          </Button>
-        </div>
+          </Link>
+        </Button>
       )}
       {(flags.status === "issued" || flags.status === "in_use") && flags.canWork && (
         <div className="grid gap-2 sm:grid-cols-2">

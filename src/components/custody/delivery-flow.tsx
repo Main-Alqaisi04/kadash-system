@@ -12,6 +12,7 @@ import { confirmersAction, sendTransferAction } from "@/app/(app)/custody/action
 import { rememberChoiceAction } from "@/lib/choice-actions";
 import type { LastOperation } from "@/lib/data/picker";
 import type { Receiver } from "@/lib/data/transfers";
+import type { Condition } from "@/lib/import/normalize";
 import { formatNumber } from "@/lib/format";
 import { toNumber } from "@/lib/digits";
 import { ItemPicker, type PickerKit } from "./item-picker";
@@ -33,6 +34,7 @@ export function DeliveryFlow({
   kits,
   last,
   request = null,
+  initialLines,
 }: {
   fromHolder: string;
   options: PickOption[];
@@ -41,9 +43,11 @@ export function DeliveryFlow({
   kits: PickerKit[];
   last: LastOperation;
   request?: string | null;
+  /** a request opens the screen already filled (the keeper edits it, then chooses who receives it) */
+  initialLines?: { itemId: string; qty: number; condition: Condition }[];
 }) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [lines, setLines] = useState<PickLine[]>([newLine()]);
+  const [lines, setLines] = useState<PickLine[]>(() => (initialLines?.length ? initialLines.map((l) => ({ ...newLine(), itemId: l.itemId, qty: String(l.qty), condition: l.condition })) : [newLine()]));
   const [to, setTo] = useState("");
   const [confirmer, setConfirmer] = useState("");
   const [confirmers, setConfirmers] = useState<{ id: string; name: string; role: string }[]>([]);

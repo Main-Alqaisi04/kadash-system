@@ -1,66 +1,76 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Field, FormSheet } from "@/components/common/form-sheet";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { createRequestAction, previewRequestAction, type Preview } from "@/app/(app)/requests/actions";
-import { selectClass } from "@/components/custody/line-picker";
+import { createRequestV3Action, previewRequestAction, type Preview } from "@/app/(app)/requests/actions";
+import { ItemPicker } from "@/components/custody/item-picker";
+import { newLine, selectClass, type PickLine, type PickOption } from "@/components/custody/line-picker";
+import { toNumber } from "@/lib/digits";
 import type { ItemOption, RequestTarget } from "@/lib/data/waste";
-import { formatNumber } from "@/lib/format";
 import { COLOR_UI } from "@/lib/ui-labels";
 import { cn } from "@/lib/utils";
 import { ColorBadge } from "./color-badge";
 
-type Row = { key: number; itemId: string; qty: string };
-let seq = 0;
-const blank = (): Row => ({ key: ++seq, itemId: "", qty: "" });
 const BAR = { green: "bg-success/10 border-success", yellow: "bg-warning/15 border-warning", red: "bg-danger/10 border-danger", none: "bg-muted border-border" } as const;
 
-/** New material request. The color of each line is recomputed on every change (live indicator). */
+/**
+ * V3 R1-D: a material request is project → floor (optional) → items, with the same picker as every custody screen.
+ * Choosing a floor turns the colour check on; without a floor the request still goes through (no colour rule applies).
+ */
 export function NewRequest({ targets, items, label = "طلب مواد جديد" }: { targets: RequestTarget[]; items: ItemOption[]; label?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [target, setTarget] = useState("");
-  const [rows, setRows] = useState<Row[]>([blank()]);
+  const [project, setProject] = useState("");
+  const [floor, setFloor] = useState("");
+  const [lines, setLines] = useState<PickLine[]>([newLine()]);
   const [note, setNote] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const tick = useRef(0);
-  const t = targets.find((x) => `${x.scope}|${x.id}` === target);
+
+  const projects = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const t of targets) m.set(t.projectId, t.projectName);
+    return [...m.entries()].map(([id, name]) => ({ id, name }));
+  }, [targets]);
+  const floors = useMemo(() => targets.filter((t) => t.scope === "floor" && t.projectId === project), [targets, project]);
+  const options = useMemo<PickOption[]>(() => items.map((i) => ({ itemId: i.id, name: i.name, unit: i.unit, group: i.group, decimal: i.decimal, itemClass: i.itemClass as PickOption["itemClass"] })), [items]);
+  const chosen = lines.filter((l) => l.itemId);
+  const asRows = chosen.map((l) => ({ itemId: l.itemId, qty: String(toNumber(l.qty) || "") }));
 
   useEffect(() => {
     const mine = ++tick.current;
-    if (!t) return;
+    if (!floor) return;
     const handle = setTimeout(async () => {
-      const res = await previewRequestAction({ scope: t.scope, id: t.id }, rows);
+      const res = await previewRequestAction({ scope: "floor", id: floor }, asRows);
       if (mine === tick.current && res.ok) setPreview(res.data ?? null);
     }, 250);
     return () => clearTimeout(handle);
-  }, [t, rows]);
+  }, [floor, lines]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const patch = (key: number, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
-  const lineOf = (itemId: string) => preview?.lines.find((l) => l.itemId === itemId);
-  const worst = preview?.color ?? "none";
+  const worst = floor ? (preview?.color ?? "none") : "none";
 
   async function submit() {
     setError(null);
-    if (!t) return setError("اختر الشقة أو الطابق.");
+    if (!project) return setError("اختر المشروع.");
     setPending(true);
-    const res = await createRequestAction({ scope: t.scope, id: t.id }, rows, note);
+    const res = await createRequestV3Action(project, floor || null, asRows, note);
     setPending(false);
     if (!res.ok) return setError(res.error);
     const d = res.data!;
-    toast.success(d.status === "approved" ? `تم اعتماد الطلب ${d.docNo} تلقائياً وأُرسل للمستودع.` : `أُرسل الطلب ${d.docNo} للاعتماد (${COLOR_UI[d.color].label}).`);
+    toast.success(d.status === "approved" ? `تم إرسال الطلب ${d.docNo} للمستودع ✓` : `أُرسل الطلب ${d.docNo} للاعتماد (${COLOR_UI[d.color].label}).`);
     setOpen(false);
-    setRows([blank()]);
+    setLines([newLine()]);
     setNote("");
-    setTarget("");
+    setProject("");
+    setFloor("");
+    setPreview(null);
     router.push(`/requests/${d.id}`);
   }
 
@@ -70,73 +80,47 @@ export function NewRequest({ targets, items, label = "طلب مواد جديد" 
         <Plus className="size-5" />
         {label}
       </Button>
-      <FormSheet open={open} onOpenChange={setOpen} title="طلب مواد" description="يظهر لون كل مادة فور إدخال الكمية. الأخضر يمر بلا اعتماد، والأصفر والأحمر يحتاجان اعتماداً." onSubmit={submit} pending={pending} submitLabel="إرسال الطلب" wide>
-        <Field label="الشقة أو الطابق" required>
-          <select className={selectClass} value={target} onChange={(e) => setTarget(e.target.value)} aria-label="الشقة أو الطابق">
-            <option value="">اختر…</option>
-            {targets.map((x) => (
-              <option key={`${x.scope}|${x.id}`} value={`${x.scope}|${x.id}`}>
-                {x.label}
-              </option>
+      <FormSheet open={open} onOpenChange={setOpen} title="طلب مواد" description="اختر المشروع، ثم الطابق إن أردت، ثم المواد." onSubmit={submit} pending={pending} submitLabel="إرسال الطلب" wide>
+        <Field label="المشروع" required>
+          <select className={selectClass} value={project} onChange={(e) => { setProject(e.target.value); setFloor(""); setPreview(null); }} aria-label="المشروع">
+            <option value="">اختر المشروع…</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </select>
         </Field>
-        <div className="space-y-3">
-          {rows.map((r) => {
-            const l = lineOf(r.itemId);
-            const color = l && Number(r.qty) > 0 ? l.color : "none";
-            const unit = items.find((i) => i.id === r.itemId)?.unit;
-            return (
-              <div key={r.key} className={cn("space-y-2 rounded-lg border p-3", BAR[color])} data-color={color}>
-                <select className={selectClass} value={r.itemId} onChange={(e) => patch(r.key, { itemId: e.target.value })} aria-label="المادة">
-                  <option value="">اختر المادة…</option>
-                  {items.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.name}
-                    </option>
-                  ))}
-                </select>
-                <div className="flex gap-2">
-                  <Input type="number" inputMode="decimal" min={0} step="any" aria-label={`الكمية${unit ? ` (${unit})` : ""}`} placeholder={`الكمية${unit ? ` (${unit})` : ""}`} value={r.qty} onChange={(e) => patch(r.key, { qty: e.target.value })} />
-                  {rows.length > 1 && (
-                    <Button type="button" variant="outline" aria-label="حذف السطر" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>
-                      <Trash2 className="size-5" />
-                    </Button>
-                  )}
-                </div>
-                {l && Number(r.qty) > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 text-sm" aria-live="polite">
-                    <ColorBadge color={l.color} pct={l.pct} />
-                    {l.expected != null ? (
-                      <span className="text-muted-foreground">
-                        المتوقع {formatNumber(l.expected)} · طُلب سابقاً {formatNumber(l.cumBefore)}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">لا توجد قاعدة استهلاك لهذه المادة.</span>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          <Button type="button" variant="outline" onClick={() => setRows((rs) => [...rs, blank()])}>
-            <Plus className="size-5" />
-            إضافة مادة
-          </Button>
-        </div>
-        {t && worst !== "none" && (
+        {project && (
+          <Field label="الطابق" hint="اختياري. عند اختيار طابق يظهر لون الاستهلاك لكل مادة.">
+            <select className={selectClass} value={floor} onChange={(e) => { setFloor(e.target.value); setPreview(null); }} aria-label="الطابق">
+              <option value="">بدون تحديد طابق</option>
+              {floors.map((f) => (
+                <option key={f.id} value={f.id}>{f.floorLabel}</option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label="المواد" required>
+          <ItemPicker options={options} lines={lines} onChange={setLines} fromBalance={false} />
+        </Field>
+        {floor && preview && preview.lines.length > 0 && (
+          <ul className="space-y-1.5" aria-live="polite">
+            {preview.lines.map((l) => (
+              <li key={l.itemId} className={cn("flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2", BAR[l.color])} data-color={l.color}>
+                <span className="font-medium">{items.find((i) => i.id === l.itemId)?.name}</span>
+                <ColorBadge color={l.color} pct={l.pct} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {floor && worst !== "none" && (
           <p className={cn("rounded-md border p-3 font-bold", BAR[worst])} data-worst={worst}>
-            {worst === "green" ? "ضمن المعدل: يُعتمد تلقائياً." : worst === "yellow" ? "تجاوز بسيط: يحتاج اعتماداً قبل التسليم." : "تجاوز كبير: يحتاج اعتماداً وسيُبلَّغ الأدمن والمدير فوراً."}
+            {worst === "green" ? "ضمن المعدل: يُعتمد تلقائياً." : worst === "yellow" ? "تجاوز بسيط: قد يحتاج اعتماداً حسب الإعدادات." : "تجاوز كبير: سيُبلَّغ الأدمن والمدير فوراً."}
           </p>
         )}
         <Field label="ملاحظة">
           <Textarea rows={2} aria-label="ملاحظة" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        {error && (
-          <p role="alert" className="rounded-md bg-danger/10 p-3 text-danger">
-            {error}
-          </p>
-        )}
+        {error && <p role="alert" className="rounded-md bg-danger/10 p-3 text-danger">{error}</p>}
       </FormSheet>
     </>
   );

@@ -38,7 +38,7 @@ export default async function Page({ params }: PageProps<"/requests/[id]">) {
     getHolders(),
     r.status === "closed" ? Promise.resolve(new Map()) : getRequestNumbers(id),
   ]);
-  const { data: apt } = await supabase.from("holders").select("id").eq("kind", r.scope).eq(r.scope === "apartment" ? "apartment_id" : "floor_id", (r.apartmentId ?? r.floorId)!).eq("project_id", r.projectId).maybeSingle();
+  const { data: apt } = r.scope === "project" ? { data: null } : await supabase.from("holders").select("id").eq("kind", r.scope).eq(r.scope === "apartment" ? "apartment_id" : "floor_id", (r.apartmentId ?? r.floorId)!).eq("project_id", r.projectId).maybeSingle();
   const aptHolder = apt?.id ? holders.get(apt.id as string) : undefined;
   const stocks = aptHolder ? await getHolderStocks([aptHolder]) : [];
   const flags: RequestFlags = {

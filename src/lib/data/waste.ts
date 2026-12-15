@@ -5,21 +5,23 @@ import type { IncidentKind, IncidentStatus, RequestColor, RequestStatus } from "
 
 /** Incidents, consumption rules and material requests (Phases 4 + 5). Everything runs as the signed-in user (RLS). */
 
-export type ItemOption = { id: string; name: string; unit: string; itemClass: string; shape: string | null; size: string | null };
+export type ItemOption = { id: string; name: string; unit: string; itemClass: string; shape: string | null; size: string | null; group?: string; decimal?: boolean };
 
 export async function getItemOptions(consumableOnly = false): Promise<ItemOption[]> {
   const supabase = await createClient();
-  let q = supabase.from("items").select("id, name, item_class, shape, size, units(name)").eq("active", true).order("name");
+  let q = supabase.from("items").select("id, name, item_class, shape, size, units(name, allow_decimal), item_groups(name)").eq("active", true).order("name");
   if (consumableOnly) q = q.eq("item_class", "consumable");
   const { data, error } = await q;
   if (error) throw error;
-  return ((data ?? []) as unknown as { id: string; name: string; item_class: string; shape: string | null; size: string | null; units: { name: string } | null }[]).map((i) => ({
+  return ((data ?? []) as unknown as { id: string; name: string; item_class: string; shape: string | null; size: string | null; units: { name: string; allow_decimal: boolean } | null; item_groups: { name: string } | null }[]).map((i) => ({
     id: i.id,
     name: i.name,
     unit: i.units?.name ?? "",
     itemClass: i.item_class,
     shape: i.shape,
     size: i.size,
+    group: i.item_groups?.name ?? undefined,
+    decimal: !!i.units?.allow_decimal,
   }));
 }
 
@@ -123,7 +125,7 @@ export async function listRules(): Promise<RuleRow[]> {
 }
 
 // ---------------------------------------------------------------- requests
-export type RequestTarget = { scope: "apartment" | "floor"; id: string; label: string; projectId: string };
+export type RequestTarget = { scope: "apartment" | "floor"; id: string; label: string; projectId: string; projectName: string; floorLabel: string };
 
 /** Apartments and floors the user may request materials for (his projects; admin: all). */
 export async function getRequestTargets(): Promise<RequestTarget[]> {
@@ -135,8 +137,8 @@ export async function getRequestTargets(): Promise<RequestTarget[]> {
   for (const p of (data ?? []) as unknown as P[])
     for (const b of p.buildings ?? [])
       for (const f of b.floors ?? []) {
-        out.push({ scope: "floor", id: f.id, label: `${p.name} · ${b.name} · طابق ${f.number} (كل الطابق)`, projectId: p.id });
-        for (const a of f.apartments ?? []) out.push({ scope: "apartment", id: a.id, label: `${p.name} · ${b.name} · طابق ${f.number} · شقة ${a.number}`, projectId: p.id });
+        out.push({ scope: "floor", id: f.id, label: `${p.name} · ${b.name} · طابق ${f.number} (كل الطابق)`, projectId: p.id, projectName: p.name, floorLabel: `${b.name} · طابق ${f.number}` });
+        for (const a of f.apartments ?? []) out.push({ scope: "apartment", id: a.id, label: `${p.name} · ${b.name} · طابق ${f.number} · شقة ${a.number}`, projectId: p.id, projectName: p.name, floorLabel: `${b.name} · طابق ${f.number}` });
       }
   return out;
 }
@@ -146,13 +148,13 @@ export type RequestLine = {
   received: number | null; returnedOk: number | null; returnedDamaged: number | null; lost: number | null; consumed: number | null; finalPct: number | null; finalColor: RequestColor | null; outlier: boolean;
 };
 export type RequestRow = {
-  id: string; docNo: string; scope: "apartment" | "floor"; apartmentId: string | null; floorId: string | null; projectId: string; projectName: string; label: string;
+  id: string; docNo: string; scope: "apartment" | "floor" | "project"; apartmentId: string | null; floorId: string | null; projectId: string; projectName: string; label: string;
   requesterId: string | null; requesterName: string | null; status: RequestStatus; color: RequestColor; note: string | null; decisionNote: string | null;
   createdAt: string; closedAt: string | null; lines: RequestLine[];
 };
 
 type RDb = {
-  id: string; doc_no: string; scope: "apartment" | "floor"; apartment_id: string | null; floor_id: string | null; project_id: string; requested_by: string | null;
+  id: string; doc_no: string; scope: "apartment" | "floor" | "project"; apartment_id: string | null; floor_id: string | null; project_id: string; requested_by: string | null;
   requester_name: string | null; status: RequestStatus; color: RequestColor; note: string | null; decision_note: string | null; created_at: string; closed_at: string | null;
   projects: { name: string } | null; apartments: { number: string } | null; floors: { number: number } | null;
   material_request_lines: { id: string; item_id: string; qty: number | string; expected_qty: number | string | null; cumulative_before: number | string; pct: number | string | null; color: RequestColor;
@@ -164,7 +166,7 @@ const RSEL = "id, doc_no, scope, apartment_id, floor_id, project_id, requested_b
 
 const toReq = (r: RDb): RequestRow => ({
   id: r.id, docNo: r.doc_no, scope: r.scope, apartmentId: r.apartment_id, floorId: r.floor_id, projectId: r.project_id, projectName: r.projects?.name ?? "—",
-  label: `${r.projects?.name ?? ""} · ${r.apartments ? `شقة ${r.apartments.number}` : r.floors ? `طابق ${r.floors.number}` : ""}`,
+  label: [r.projects?.name ?? "", r.apartments ? `شقة ${r.apartments.number}` : r.floors ? `طابق ${r.floors.number}` : "بدون تحديد موقع"].join(" · "),
   requesterId: r.requested_by, requesterName: r.requester_name, status: r.status, color: r.color, note: r.note, decisionNote: r.decision_note, createdAt: r.created_at, closedAt: r.closed_at,
   lines: r.material_request_lines.map((l) => ({
     id: l.id, itemId: l.item_id, itemName: l.items?.name ?? "—", unitName: l.items?.units?.name ?? "", qty: Number(l.qty), expected: n(l.expected_qty), cumulativeBefore: Number(l.cumulative_before),

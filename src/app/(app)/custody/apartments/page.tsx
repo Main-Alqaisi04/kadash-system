@@ -7,7 +7,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { CustodyActions } from "@/components/custody/custody-actions";
 import { buttonVariants } from "@/components/ui/button";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
-import { InlineRequest } from "@/components/engineer/inline-request";
+import { NewRequest } from "@/components/requests/new-request";
 import { SurplusCard, type SurplusRequest } from "@/components/engineer/surplus-card";
 import { requireScreen, type CurrentUser } from "@/lib/auth";
 import { listProjects } from "@/lib/data/projects";
@@ -24,8 +24,8 @@ async function NewRequestCard({ user }: { user: CurrentUser }) {
   const [targets, items] = await Promise.all([getRequestTargets(), getItemOptions(true)]);
   if (!targets.length) return null;
   return (
-    <SectionCard title="طلب مواد جديد للشقة / الطابق" icon={ListChecks} tone="info">
-      <InlineRequest targets={targets} items={items} />
+    <SectionCard title="طلب مواد جديد" icon={ListChecks} tone="info">
+      <NewRequest targets={targets} items={items} label="طلب مواد جديد" />
     </SectionCard>
   );
 }

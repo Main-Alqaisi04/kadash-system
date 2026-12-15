@@ -64,7 +64,7 @@ export default async function Page({ searchParams }: PageProps<"/requests">) {
   ];
   return (
     <>
-      <PageHeader title="طلبات المواد" description="الطلب بحسب الشقة أو الطابق. اللون يقارن الكمية بالمعدل المتوقع." actions={canNew && targets.length > 0 ? <NewRequest targets={targets} items={items} /> : undefined} />
+      <PageHeader title="طلبات المواد" description="اختر المشروع ثم الطابق (اختياري) ثم المواد. اللون يقارن الكمية بالمعدل المتوقع." actions={canNew && targets.length > 0 ? <NewRequest targets={targets} items={items} /> : undefined} />
       <div className="mb-3 space-y-3">
         <LiveRefresh tables={["material_requests", "tasks"]} />
         <div className="flex flex-wrap gap-2" role="tablist">

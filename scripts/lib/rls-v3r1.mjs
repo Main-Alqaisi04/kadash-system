@@ -21,6 +21,13 @@ export async function v3r1Checks({ service, as, ok, ids }) {
     const whs = ((await service.from("warehouses").select("id").like("name", `${NAME}%`)).data ?? []).map((w) => w.id);
     const trIds = new Set();
     if (items.length) for (const l of (await service.from("transfer_lines").select("transfer_id").in("item_id", items)).data ?? []) trIds.add(l.transfer_id);
+    const reqIds = items.length ? [...new Set(((await service.from("material_request_lines").select("request_id").in("item_id", items)).data ?? []).map((r) => r.request_id))] : [];
+    if (reqIds.length) {
+      await service.from("transfers").update({ material_request_id: null }).in("material_request_id", reqIds);
+      await service.from("tasks").delete().in("ref_id", reqIds);
+      await service.from("material_request_lines").delete().in("request_id", reqIds);
+      await service.from("material_requests").delete().in("id", reqIds);
+    }
     const ids2 = [...trIds];
     if (ids2.length) {
       await service.from("incidents").delete().in("transfer_id", ids2);
@@ -143,6 +150,23 @@ export async function v3r1Checks({ service, as, ok, ids }) {
       ok(after === before - 1, "the driver's balance dropped by one");
       ok((await special.rpc("take_back", { p_warehouse: mainWh, p_from_holder: held[0].holder_id, p_lines: [{ item_id: itemA, condition: held[0].condition, qty: 1 }], p_notes: null })).error?.message?.includes("NOT_ALLOWED"), "a keeper of another warehouse cannot take back into this one");
     }
+
+    // --- take_back never takes more than the person holds, and the person is told
+    if (held.length) {
+      ok((await keeper.rpc("take_back", { p_warehouse: mainWh, p_from_holder: held[0].holder_id, p_lines: [{ item_id: itemA, condition: held[0].condition, qty: 99999 }], p_notes: null })).error?.message?.includes("INSUFFICIENT_STOCK"), "take_back refuses more than the person holds, even when the over-balance block is off");
+    }
+    // --- a request without a location (project only), then a keeper delivery linked to it
+    const proj = (await service.from("projects").select("id").limit(1)).data[0].id;
+    const rq = await admin.rpc("create_request_v3", { p_project: proj, p_floor: null, p_lines: [{ item_id: itemA, qty: 2 }], p_note: null });
+    ok(!rq.error && rq.data?.status === "approved", "a request with no location is created and approved (no approval needed by default)" + (rq.error ? " :: " + rq.error.message : ""));
+    const rqRow = (await service.from("material_requests").select("scope, status").eq("id", rq.data.id).single()).data;
+    ok(rqRow.scope === "project" && rqRow.status === "approved", "…it has scope 'project'");
+    ok(((await service.from("tasks").select("id").eq("ref_id", rq.data.id).eq("type", "request").eq("status", "open")).data ?? []).length > 0, "the keepers get a task for it");
+    ok((await driver.rpc("create_request_v3", { p_project: proj, p_floor: null, p_lines: [{ item_id: itemA, qty: 1 }], p_note: null })).error?.message?.includes("NOT_ALLOWED"), "a driver (not project staff) cannot create a request");
+    const lnk = await keeper.rpc("create_transfer", { p_type: "issue", p_from: mainHolder, p_to_kind: "user", p_to_ref: ids.driver, p_to_project: null, p_confirmer: null, p_chain: null, p_lines: L(itemA, 2), p_notes: null, p_request: rq.data.id });
+    ok(!lnk.error, "the keeper delivers the request to a person of their choice (the driver)");
+    ok((await service.from("material_requests").select("status").eq("id", rq.data.id).single()).data.status === "issued", "the linked delivery marks the request as issued");
+    ok(((await service.from("tasks").select("id").eq("ref_id", rq.data.id).eq("type", "request").eq("status", "open")).data ?? []).length === 0, "…and closes the keepers' task");
 
     // --- recent items, repeat the last operation, ready kits
     const rec = (await keeper.rpc("recent_items", { p_limit: 5 })).data ?? [];
