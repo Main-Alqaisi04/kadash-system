@@ -2,6 +2,7 @@
 // saved under scripts/shots/A for the design comparison), dashboard customisation, settings (overlap, help lines, labels,
 // menus), phone/desktop view. Needs the app on BASE_URL and `npm run seed`. Test data is removed / restored afterwards.
 import { writeFileSync } from "node:fs";
+import { showAllDashboard } from "./lib/dash.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
 import { launch, sleep } from "./lib/cdp.mjs";
@@ -93,14 +94,14 @@ try {
   const dtxt = await phone.text();
   ok(dtxt.includes("شحنات معلقة في عهدتي") || dtxt.includes("قائمة المواد للتأكيد والتسليم"), "driver sees the pending shipment");
   ok(dtxt.includes("قائمة المواد للتأكيد والتسليم"), "checklist card");
-  ok(dtxt.includes("سليم") && dtxt.includes("فيه ملاحظة / نقص"), "two big answer buttons");
+  ok(dtxt.includes("استلام الكل") && dtxt.includes("تعديل أو رفض"), "two big answer buttons (V3: استلام الكل / تعديل أو رفض)");
   await shot(phone, "03-driver-after");
 
   console.log("4. Keeper (design-refs/05)");
   await phone.logout(); await phone.login("keeper");
   await phone.goto("/warehouse");
   const ktxt = await phone.text();
-  ok(["استلام بضاعة جديدة", "تسليم بضاعة لسائق / موظف", "إبلاغ عن تلف أو فقدان عدة", "استلام فائض مرتجع"].every((x) => ktxt.includes(x)), "four coloured action tiles");
+  ok(["استلام بضاعة جديدة", "تسليم بضاعة لسائق / موظف", "إبلاغ عن تلف أو فقدان عدة", "استلام بضاعة من شخص"].every((x) => ktxt.includes(x)), "four coloured action tiles");
   ok(ktxt.includes("العهدة الحالية بالمستودع") && ktxt.includes("آخر الحركات المعلقة"), "side panels");
   ok(ktxt.includes("بانتظار تأكيد"), "pending move listed (waiting for the driver)");
   await shot(phone, "05-keeper-phone-after");
@@ -121,6 +122,9 @@ try {
   console.log("6. Admin dashboard (design-refs/04) and customisation");
   await desk.logout(); await desk.login("admin");
   await desk.goto("/dashboard");
+  ok((await desk.text()).includes("مواد ناقصة") && (await desk.text()).includes("بحاجة لإجراء"), "V3 default dashboard: 4 numbers + بحاجة لإجراء");
+  await showAllDashboard(service, "admin");
+  await desk.goto("/dashboard");
   const atxt = await desk.text();
   ok(["الطلبات المعلقة", "الحالات الحرجة", "مهام الصيانة الجارية", "طلبات بانتظار الاعتماد", "تقييمات الزبائن"].every((x) => atxt.includes(x)), "five KPI cards");
   ok(atxt.includes("نبض الشركة") && atxt.includes("تنبيهات تجاوز الاستهلاك") && atxt.includes("طلبات بانتظار الاعتماد الإجباري") && atxt.includes("متابعة التقييم"), "feed, alerts, approvals, evaluation tracker");
@@ -136,8 +140,9 @@ try {
   await desk.goto("/dashboard");
   ok(!(await visible(desk, "نبض الشركة")), "hidden card stays hidden after reload (saved per user)");
   await desk.click("تخصيص اللوحة", "button");
-  await desk.click("الترتيب الافتراضي", "button");
+  await desk.click("استعادة الافتراضي", "button");
   await sleep(800);
+  await showAllDashboard(service, "admin");
   await desk.goto("/dashboard");
   ok(await visible(desk, "نبض الشركة"), "reset brings the card back");
   await desk.clickExpr(`document.querySelector('[data-block="feed"] button[aria-label^="طي"]')`);
@@ -150,7 +155,7 @@ try {
   await desk.logout(); await desk.login("engineer");
   await desk.goto("/custody/apartments");
   const etxt = await desk.text();
-  ok(etxt.includes("طلب مواد جديد للشقة / الطابق") && etxt.includes("مؤشر الطلب"), "request row with live indicator");
+  ok(etxt.includes("طلب مواد") && etxt.includes("المشروع"), "V3 request form: project first (the old inline row with the live indicator was replaced)");
   ok(etxt.includes("العهدة المعلقة بالشقق") && etxt.includes("إرجاع فائض المواد إلى المستودع") && etxt.includes("تقييم الاستهلاك النهائي للشقق"), "custody table, surplus card, final tiles");
   await shot(desk, "02-engineer-after");
 

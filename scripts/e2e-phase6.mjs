@@ -3,6 +3,7 @@
 // dashboard cards, regenerating the link. Needs the app on BASE_URL and `npm run seed`.
 // Creates its own test link (the real active link, if any, is switched off for the run and switched back on after).
 import { createHash } from "node:crypto";
+import { showAllDashboard } from "./lib/dash.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
 import { launch, sleep } from "./lib/cdp.mjs";
@@ -192,6 +193,7 @@ try {
   ok((await admin.text()).includes(ticketNo), "تقييمات الصيانة lists it");
 
   console.log("9. Dashboard");
+  await showAllDashboard(service, "admin");
   await admin.goto("/dashboard");
   const cards = await admin.evaluate("[...document.querySelectorAll('main section[aria-labelledby^=card-]')].map(s => s.innerText)");
   const card = (title) => cards.find((c) => c.includes(title)) ?? "";

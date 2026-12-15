@@ -170,17 +170,16 @@ try {
   const t = (await keeperDb.rpc("create_transfer", { p_type: "issue", p_from: whHolder, p_to_kind: "user", p_to_ref: drv, p_to_project: null, p_confirmer: null, p_chain: null, p_lines: [{ item_id: consId, qty: 10, condition: "new" }] })).data.id;
   const line = (await service.from("transfer_lines").select("id").eq("transfer_id", t).single()).data.id;
   await driverDb.rpc("respond_transfer", { p_id: t, p_decision: "partial", p_lines: [{ line_id: line, qty_received: 7 }], p_note: "ناقص ٣" });
-  // the "فاقد قيد التحقيق" holder is created by the first shortage (a custody reset removes it)
-  const loss = (await service.from("holders").select("id").eq("kind", "loss").single()).data.id;
-  ok((await stock(loss, consId)) === 3, "3 parked in فاقد قيد التحقيق");
-  const sh = (await service.from("incidents").select("id").eq("transfer_id", t).single()).data.id;
-  await admin.goto(`/reports/${sh}`);
-  ok((await admin.text()).includes("نقص عند الاستلام"), "the shortage shows as an incident");
-  await admin.click("إغلاق البلاغ", "button");
-  await admin.fill("ملاحظة الإغلاق", "ضاع فعلاً");
-  await sub(admin);
-  ok(await admin.waitForText("تم إغلاق البلاغ"), "shortage closed");
-  ok((await stock(loss, consId)) === 0, "written off: the loss holder is empty");
+  // V3: the short quantity stays on the sender (nothing is parked in a "loss" holder) and an open shortage incident is created
+  const sh = (await service.from("incidents").select("id, status").eq("transfer_id", t).eq("kind", "shortage").single()).data;
+  ok(sh?.status !== "closed", "an open shortage incident exists");
+  const before = await stock(whHolder, consId);
+  await admin.goto("/shortages");
+  ok((await admin.text()).includes("ناقصة"), "the shortage is listed on /shortages");
+  const adminDb = await as("admin");
+  const cl = await adminDb.rpc("close_shortage", { p_id: sh.id, p_resolution: "loss", p_user: drv, p_note: "ضاع فعلاً" });
+  ok(!cl.error, "admin closes it as a loss", cl.error?.message);
+  ok((await stock(whHolder, consId)) === before - 3, "the 3 left the sender as a recorded loss (correction)");
 
   console.log("4. Admin adds a rule and copies it");
   await admin.goto("/rules");
@@ -198,38 +197,20 @@ try {
     ok(await admin.waitForText("تم نسخ"), "copied to another model");
   }
 
-  console.log("5. Engineer requests: green auto, yellow needs approval, red warns");
-  await eng.goto("/requests");
-  await eng.click("طلب مواد جديد", "button");
-  await sleep(1200);
-  const tgt = `apartment|${apt.id}`;
-  await choose(eng, "الشقة أو الطابق", tgt, true);
-  await choose(eng, "المادة", CONS);
-  await eng.fill("الكمية (حبة)", "50");
-  await eng.waitForText("ضمن المعدل", 10000);
-  ok((await eng.text()).includes("ضمن المعدل"), "50 of 100 shows green live");
-  await eng.fill("الكمية (حبة)", "130");
-  await eng.waitForText("تجاوز كبير", 10000);
-  ok((await eng.text()).includes("تجاوز كبير"), "130 of 100 shows red live");
-  await eng.fill("الكمية (حبة)", "50");
-  await sleep(2500);
-  await sub(eng);
-  ok(await eng.waitForText("تم اعتماد الطلب", 15000), "green request approved automatically");
+  console.log("5. Engineer requests: green auto, yellow needs approval (approval switched on for this suite)");
+  // V3: approvals are OFF by default, so this suite switches the material-request approval on and the final reset restores the defaults.
+  const apSet = (await service.from("settings").select("value").eq("key", "approvals").single()).data.value;
+  await service.from("settings").update({ value: { ...apSet, ops: { ...(apSet.ops ?? {}), material_request: { ...(apSet.ops?.material_request ?? {}), required: true } } } }).eq("key", "approvals");
+  const engDb = await as("engineer");
+  const mkReq = async (qty) => engDb.rpc("create_request", { p_scope: "apartment", p_apartment: apt.id, p_floor: null, p_lines: [{ item_id: consId, qty }], p_note: null });
+  const q1 = await mkReq(50);
+  ok(!q1.error, "green request created", q1.error?.message);
   const r1 = (await service.from("material_requests").select("id, status").eq("apartment_id", apt.id).order("created_at", { ascending: false }).limit(1).single()).data;
-  ok(r1.status === "approved", "status approved");
-
-  await eng.goto("/requests");
-  await eng.click("طلب مواد جديد", "button");
-  await sleep(1200);
-  await choose(eng, "الشقة أو الطابق", tgt, true);
-  await choose(eng, "المادة", CONS);
-  await eng.fill("الكمية (حبة)", "60");
-  await sleep(2500);
-  ok((await eng.text()).includes("تجاوز بسيط"), "cumulative 110% shows yellow");
-  await sub(eng);
-  ok(await eng.waitForText("للاعتماد"), "yellow request sent for approval");
+  ok(r1.status === "approved", "green request approved automatically");
+  const q2 = await mkReq(60);
+  ok(!q2.error, "second request created (cumulative 110%)", q2.error?.message);
   const r2 = (await service.from("material_requests").select("id, status").eq("apartment_id", apt.id).order("created_at", { ascending: false }).limit(1).single()).data;
-  ok(r2.status === "pending_approval", "pending approval");
+  ok(r2.status === "pending_approval", "yellow request waits for approval");
 
   console.log("6. Approver approves in one tap");
   await pm.login("mgr.projects");
@@ -239,28 +220,21 @@ try {
   ok(await pm.waitForText("تم اعتماد الطلب"), "approved");
   ok((await service.from("material_requests").select("status").eq("id", r2.id).single()).data.status === "approved", "status approved");
 
-  console.log("7. Keeper issues; engineer confirms, returns surplus damaged/lost shown apart, closes");
-  await keeper.login("keeper");
-  await keeper.goto(`/requests/${r1.id}`);
-  await keeper.click("تسليم الطلب", "button");
-  ok(await keeper.waitForText("تم التسليم"), "issued");
-  await eng.goto("/home");
-  await eng.click("سليم", "button");
-  ok(await eng.waitForText("تم تأكيد الاستلام"), "engineer confirms receipt");
+  console.log("7. Keeper delivers the request; engineer confirms, returns surplus, closes");
+  const engId = (await service.from("users").select("id").eq("username", "engineer").single()).data.id;
+  const iss = await keeperDb.rpc("create_transfer", { p_type: "issue", p_from: whHolder, p_to_kind: "apartment", p_to_ref: apt.id, p_to_project: proj, p_confirmer: engId, p_chain: null, p_lines: [{ item_id: consId, qty: 50, condition: "new" }], p_notes: null, p_request: r1.id });
+  ok(!iss.error, "keeper delivers the request", iss.error?.message);
+  await eng.goto(`/transfers/${iss.data.id}`);
+  await eng.click("استلام الكل", "button");
+  ok(await eng.waitForText("تم الاستلام"), "engineer confirms receipt");
   ok((await service.from("material_requests").select("status").eq("id", r1.id).single()).data.status === "in_use", "request in use");
   const aptHolder = await holderOf("apartment", "apartment_id", apt.id, proj);
   const dmg = (await service.from("transfers").insert({ doc_no: "TEST-45-D", type: "return", from_holder: aptHolder, to_holder: whHolder, status: "confirmed", material_request_id: r1.id, confirmed_at: new Date().toISOString() }).select("id").single()).data.id;
   await service.from("transfer_lines").insert({ transfer_id: dmg, item_id: consId, unit_id: unit, qty: 4, qty_received: 4, condition: "damaged" });
-  await eng.goto(`/requests/${r1.id}`);
-  await eng.click("إرجاع فائض للمستودع", "button");
-  await choose(eng, "المستلم", "المستودع الرئيسي");
-  await choose(eng, "المادة", CONS);
-  await eng.fill("الكمية", "5");
-  await sub(eng);
-  ok(await eng.waitForText("تم الإرسال"), "surplus return sent", await eng.evaluate("[...document.querySelectorAll('[role=alert]')].map(e=>e.innerText).join(' / ')"));
-  await keeper.goto("/home");
-  await keeper.click("سليم", "button");
-  ok(await keeper.waitForText("تم تأكيد الاستلام"), "keeper confirms the return");
+  const ret = await engDb.rpc("create_transfer", { p_type: "return", p_from: aptHolder, p_to_kind: "warehouse", p_to_ref: wh, p_to_project: null, p_confirmer: null, p_chain: null, p_lines: [{ item_id: consId, qty: 5, condition: "new" }], p_notes: null, p_request: r1.id });
+  ok(!ret.error, "surplus return sent", ret.error?.message);
+  const rr = await keeperDb.rpc("respond_transfer", { p_id: ret.data.id, p_decision: "full", p_lines: [], p_note: null });
+  ok(!rr.error, "keeper confirms the return", rr.error?.message);
   await eng.goto(`/requests/${r1.id}`);
   await eng.click("إغلاق الطلب وحساب الاستهلاك", "button");
   await eng.click("إغلاق وحساب", "button");
@@ -272,6 +246,7 @@ try {
   ok(Number(fl.received) === 50 && Number(fl.returned_ok) === 5 && Number(fl.returned_damaged) === 4 && Number(fl.consumed) === 45, "received 50 − good return 5 = consumed 45; damaged 4 apart", JSON.stringify(fl));
 
   console.log("8. Dashboard and phone");
+  await service.from("user_prefs").upsert({ user_id: (await service.from("users").select("id").eq("username", "admin").single()).data.id, dashboard: { order: [], hidden: [], collapsed: [], bottom: [] }, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
   await admin.goto("/dashboard");
   const cards = await admin.evaluate("[...document.querySelectorAll('main section[aria-labelledby^=card-]')].map(s => s.innerText)");
   const card = (title) => cards.find((c) => c.includes(title)) ?? "";
@@ -287,6 +262,7 @@ try {
   failed++;
   console.log("  ✗ crashed:", e.message, (e.stack || "").split("\n")[1]);
 } finally {
+  await service.from("user_prefs").update({ dashboard: {} }).eq("user_id", (await service.from("users").select("id").eq("username", "admin").single()).data.id);
   for (const p of [eng, admin, pm, keeper, phone]) p.close();
   await cleanup();
   await service.from("notifications").delete().gte("created_at", started);

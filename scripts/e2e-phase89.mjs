@@ -1,6 +1,7 @@
 // Browser test of Phases 8 + 9: bell count, History (search, filter, archive, Excel/PDF), dashboard top numbers + feed,
 // فريقي bulk approval of a mandatory close, global search, "الدخول كهذا المستخدم" with the red bar and the way back.
 // Needs the app on BASE_URL and `npm run seed`. Data is named "فحص89" and removed afterwards; settings are restored.
+import { showAllDashboard } from "./lib/dash.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
 import { launch, sleep } from "./lib/cdp.mjs";
@@ -50,6 +51,7 @@ try {
 
   console.log("2. Bell + dashboard");
   await admin.login("admin");
+  await showAllDashboard(service, "admin");
   await admin.goto("/dashboard");
   await admin.waitForText("معلق", 15000);
   const bell = await admin.evaluate(`document.querySelector('a[href="/notifications"]')?.getAttribute('aria-label') ?? ''`);

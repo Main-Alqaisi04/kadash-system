@@ -47,6 +47,10 @@ const fetchIn = (p, url) =>
     b64: r.ok && r.headers.get('content-type') === 'application/pdf' ? btoa(String.fromCharCode(...new Uint8Array(await r.arrayBuffer()))) : '' }))`);
 
 reset();
+// V3: the default dashboard is the 4 numbers; these checks need the section cards, so these users get a show-everything layout (removed in finally)
+const DASH_USERS = ["admin", "pm1"];
+const uid = async (u) => (await service.from("users").select("id").eq("username", u).maybeSingle()).data?.id;
+for (const u of DASH_USERS) await service.from("user_prefs").upsert({ user_id: await uid(u), dashboard: { order: [], hidden: [], collapsed: [], bottom: [] }, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
 const admin = await launch({ width: 1366, height: 900 });
 const watcher = await launch({ width: 1366, height: 900 });
 const other = await launch({ width: 390, height: 844 });
@@ -77,11 +81,11 @@ try {
   let t = await admin.text();
   ok(t.includes("25/25"), "all 25 columns mapped automatically");
   ok(t.includes("أسماء: اختر شخصاً واحداً"), "two-name column flagged");
-  ok(t.includes("3 بانتظار القرار"), "3 unknown units listed (عدد، طقم، وحدة)");
+  // طقم became a seed unit in V2 (0024), so only عدد and وحدة are unknown
+  ok(t.includes("2 بانتظار القرار"), "2 unknown units listed (عدد، وحدة)");
   if (OUT) writeFileSync(path.join(OUT, "opening-preview.png"), await admin.screenshot());
 
   await pick(admin, "الوحدة عدد", "ربطها بـ حبة");
-  await pick(admin, "الوحدة طقم", 'وحدة جديدة "طقم"');
   await pick(admin, "الوحدة وحدة", 'وحدة جديدة "وحدة"');
   t = await admin.text();
   ok(t.includes("0 بانتظار القرار"), "units decided");
@@ -190,6 +194,7 @@ try {
   console.log("  ✗ crashed:", e.message);
   if (OUT) writeFileSync(path.join(OUT, "crash.png"), await admin.screenshot());
 } finally {
+  for (const u of DASH_USERS) await service.from("user_prefs").update({ dashboard: {} }).eq("user_id", await uid(u));
   admin.close();
   watcher.close();
   other.close();

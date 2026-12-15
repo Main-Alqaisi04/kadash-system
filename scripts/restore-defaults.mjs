@@ -21,6 +21,8 @@ export async function restoreDefaults({ seed = true } = {}) {
   }
   // invented test items (names start with "فحص") that a suite left behind; skipped quietly if a movement still uses one
   await sb.from("items").delete().like("name", "فحص%");
+  // saved dashboard layouts of the demo accounts (suites that need every card switch them on)
+  await sb.from("user_prefs").update({ dashboard: {} }).neq("user_id", ALL);
   if (seed) execFileSync(process.execPath, ["scripts/seed.mjs"], { stdio: "ignore" });
 }
 

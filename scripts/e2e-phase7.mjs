@@ -1,6 +1,7 @@
 // Click-through test of Phase 7 in a real (headless) browser: the admin builds, approves and sends a form (with an exclusion),
 // the employee and the manager go self 1 → manager 1 → self 2 → manager 2, results, Excel button, PDF, dashboard card.
 // Needs the app on BASE_URL and `npm run seed`. Test data is named "فحص7" and removed afterwards.
+import { showAllDashboard } from "./lib/dash.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
 import { launch, sleep } from "./lib/cdp.mjs";
@@ -150,6 +151,7 @@ try {
   ok(pdfEmp === 403, "an employee cannot export the PDF", String(pdfEmp));
 
   console.log("7. Dashboard + phone width");
+  await showAllDashboard(service, "admin");
   await admin.goto("/dashboard");
   await admin.waitForText("نسبة الإنجاز", 15000);
   const cards = await admin.evaluate("[...document.querySelectorAll('main section[aria-labelledby^=card-]')].map(s => s.innerText)");
