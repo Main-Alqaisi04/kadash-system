@@ -119,7 +119,7 @@ export function SettingsTabs({
         <CompanyTab initial={settings.company} />
       </TabsContent>
       <TabsContent value="warehouses">
-        <WarehousesTab warehouses={structure.warehouses} vehicles={structure.vehicles} people={structure.people} />
+        <WarehousesTab warehouses={structure.warehouses} vehicles={structure.vehicles} people={structure.people} projects={structure.projects.map((p) => ({ id: p.id, name: p.name }))} />
       </TabsContent>
       <TabsContent value="parties">
         <PartiesTab parties={structure.parties} projects={structure.projects} />

@@ -151,14 +151,21 @@ export async function listParties(): Promise<PartyRow[]> {
   return (data ?? []).map((p) => ({ ...p, projectId: p.project_id })) as PartyRow[];
 }
 
-export type WarehouseRow = { id: string; name: string; location: string | null; keeperId: string | null; active: boolean };
+export type WarehouseRow = { id: string; name: string; location: string | null; keeperId: string | null; active: boolean; kind: "main" | "project"; projectId: string | null; keeperIds: string[] };
 export type VehicleRow = { id: string; plate: string; name: string | null; driverId: string | null; active: boolean };
 
 export async function listWarehouses(): Promise<WarehouseRow[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("warehouses").select("id, name, location, keeper_id, active").order("name");
+  const [{ data, error }, { data: ks }] = await Promise.all([
+    supabase.from("warehouses").select("id, name, location, keeper_id, active, kind, project_id").order("kind").order("name"),
+    supabase.from("warehouse_keepers").select("warehouse_id, user_id"),
+  ]);
   if (error) throw error;
-  return (data ?? []).map((w) => ({ id: w.id, name: w.name, location: w.location, keeperId: w.keeper_id, active: w.active }));
+  return (data ?? []).map((w) => ({
+    id: w.id, name: w.name, location: w.location, keeperId: w.keeper_id, active: w.active,
+    kind: (w.kind === "main" ? "main" : "project") as "main" | "project", projectId: w.project_id,
+    keeperIds: (ks ?? []).filter((k) => k.warehouse_id === w.id).map((k) => k.user_id),
+  }));
 }
 
 export async function listVehicles(): Promise<VehicleRow[]> {

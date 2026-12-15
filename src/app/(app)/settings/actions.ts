@@ -45,12 +45,31 @@ export async function deleteDepartmentAction(id: string): Promise<ActionResult> 
 // Warehouses, vehicles, external parties (Phase 2) ---------------------------------------
 const tx = (v: unknown) => String(v ?? "").trim();
 
-export async function saveWarehouseAction(input: { id?: string; name: string; location: string; keeperId: string | null; active: boolean }): Promise<ActionResult> {
+export async function saveWarehouseAction(input: {
+  id?: string; name: string; location: string; kind: "main" | "project"; projectId: string | null; keeperIds: string[]; active: boolean;
+}): Promise<ActionResult> {
   return adminAction(async ({ supabase }) => {
     if (!tx(input.name)) throw new ActionError("اكتب اسم المستودع");
-    const row = { name: tx(input.name), location: tx(input.location) || null, keeper_id: input.keeperId || null, active: input.active };
-    if (input.id) check(await supabase.from("warehouses").update(row).eq("id", input.id));
-    else check(await supabase.from("warehouses").insert(row));
+    if (!["main", "project"].includes(input.kind)) throw new ActionError("اختر نوع المستودع");
+    const keepers = [...new Set((input.keeperIds ?? []).filter(Boolean))];
+    const row = {
+      name: tx(input.name), location: tx(input.location) || null, active: input.active, kind: input.kind,
+      project_id: input.kind === "project" ? input.projectId || null : null, keeper_id: keepers[0] ?? null,
+    };
+    let id = input.id;
+    if (id) check(await supabase.from("warehouses").update(row).eq("id", id));
+    else {
+      const ins = await supabase.from("warehouses").insert(row).select("id").single();
+      check(ins);
+      id = ins.data!.id;
+    }
+    // keepers: add the new ones, remove the ones taken off
+    const { data: cur } = await supabase.from("warehouse_keepers").select("user_id").eq("warehouse_id", id!);
+    const have = new Set((cur ?? []).map((k) => k.user_id));
+    const add = keepers.filter((u) => !have.has(u));
+    const drop = [...have].filter((u) => !keepers.includes(u));
+    if (add.length) check(await supabase.from("warehouse_keepers").insert(add.map((u) => ({ warehouse_id: id!, user_id: u }))));
+    if (drop.length) check(await supabase.from("warehouse_keepers").delete().eq("warehouse_id", id!).in("user_id", drop));
   });
 }
 

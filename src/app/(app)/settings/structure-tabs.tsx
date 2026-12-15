@@ -47,8 +47,8 @@ export function CompanyTab({ initial }: { initial: CompanySetting }) {
 }
 
 // المستودعات والمركبات ----------------------------------------------------------------
-export function WarehousesTab({ warehouses, vehicles, people }: { warehouses: WarehouseRow[]; vehicles: VehicleRow[]; people: Person[] }) {
-  const [wForm, setWForm] = useState<{ id?: string; name: string; location: string; keeperId: string | null; active: boolean } | null>(null);
+export function WarehousesTab({ warehouses, vehicles, people, projects }: { warehouses: WarehouseRow[]; vehicles: VehicleRow[]; people: Person[]; projects: { id: string; name: string }[] }) {
+  const [wForm, setWForm] = useState<{ id?: string; name: string; location: string; kind: "main" | "project"; projectId: string | null; keeperIds: string[]; active: boolean } | null>(null);
   const [vForm, setVForm] = useState<{ id?: string; plate: string; name: string; driverId: string | null; active: boolean } | null>(null);
   const [del, setDel] = useState<{ table: "warehouses" | "vehicles"; id: string; name: string } | null>(null);
   const [pending, run] = useAction();
@@ -64,7 +64,7 @@ export function WarehousesTab({ warehouses, vehicles, people }: { warehouses: Wa
             <Warehouse className="size-5 text-muted-foreground" />
             المستودعات
           </h2>
-          <Button onClick={() => setWForm({ name: "", location: "", keeperId: null, active: true })}>
+          <Button onClick={() => setWForm({ name: "", location: "", kind: "project", projectId: null, keeperIds: [], active: true })}>
             <Plus />
             إضافة مستودع
           </Button>
@@ -77,9 +77,9 @@ export function WarehousesTab({ warehouses, vehicles, people }: { warehouses: Wa
               <Row
                 key={w.id}
                 title={w.name}
-                sub={`${w.location ?? "بدون موقع"} · الأمين: ${nameOf(w.keeperId)}`}
+                sub={`${w.kind === "main" ? "رئيسي" : "مستودع مشروع"}${w.projectId ? ` · ${projects.find((p) => p.id === w.projectId)?.name ?? ""}` : ""} · المسؤولون: ${w.keeperIds.map(nameOf).join("، ") || "—"}`}
                 active={w.active}
-                onEdit={() => setWForm({ id: w.id, name: w.name, location: w.location ?? "", keeperId: w.keeperId, active: w.active })}
+                onEdit={() => setWForm({ id: w.id, name: w.name, location: w.location ?? "", kind: w.kind, projectId: w.projectId, keeperIds: w.keeperIds, active: w.active })}
                 onDelete={() => setDel({ table: "warehouses", id: w.id, name: w.name })}
               />
             ))}
@@ -130,7 +130,37 @@ export function WarehousesTab({ warehouses, vehicles, people }: { warehouses: Wa
           <Field id="w-loc" label="الموقع">
             <Input id="w-loc" value={wForm.location} onChange={(e) => setWForm({ ...wForm, location: e.target.value })} />
           </Field>
-          <PersonSelect id="w-keeper" label="أمين المستودع" value={wForm.keeperId} people={keepers.length ? keepers : people} onChange={(id) => setWForm({ ...wForm, keeperId: id })} />
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="نوع المستودع">
+            {([["main", "رئيسي"], ["project", "مستودع مشروع"]] as const).map(([k, t]) => (
+              <Button key={k} type="button" variant={wForm.kind === k ? "default" : "outline"} aria-pressed={wForm.kind === k} onClick={() => setWForm({ ...wForm, kind: k })}>
+                <Warehouse />
+                {t}
+              </Button>
+            ))}
+          </div>
+          {wForm.kind === "project" && (
+            <Field id="w-project" label="المشروع">
+              <Select value={wForm.projectId ?? NONE} onValueChange={(v) => setWForm({ ...wForm, projectId: v === NONE ? null : v })}>
+                <SelectTrigger id="w-project" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>بدون</SelectItem>
+                  {projects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
+          <fieldset className="space-y-2">
+            <legend className="mb-1 font-medium">المسؤولون عن المستودع (واحد أو أكثر)</legend>
+            {(keepers.length ? keepers : people).map((p) => {
+              const on = wForm.keeperIds.includes(p.id);
+              return (
+                <label key={p.id} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border px-3">
+                  <input type="checkbox" className="size-5" checked={on} onChange={() => setWForm({ ...wForm, keeperIds: on ? wForm.keeperIds.filter((x) => x !== p.id) : [...wForm.keeperIds, p.id] })} />
+                  <span className="font-medium">{p.name}</span>
+                </label>
+              );
+            })}
+          </fieldset>
           <ActiveRow checked={wForm.active} onChange={(a) => setWForm({ ...wForm, active: a })} />
         </FormSheet>
       )}

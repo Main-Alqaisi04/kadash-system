@@ -6,6 +6,8 @@ import { TransferHistory } from "@/components/custody/transfer-history";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { requireScreen } from "@/lib/auth";
 import { getHolders } from "@/lib/data/stock";
+import { resolveWarehouse } from "@/lib/data/warehouses";
+import { WarehouseSwitch } from "@/components/custody/warehouse-switch";
 import { getHolderStocks, getReceivers, getRecentTransfers } from "@/lib/data/transfers";
 import { ColorBadge } from "@/components/requests/color-badge";
 import { listApprovedRequests } from "@/lib/data/waste";
@@ -14,9 +16,9 @@ import { Warehouse } from "lucide-react";
 
 export const metadata: Metadata = { title: "تسليم بضاعة" };
 
-async function Form() {
+async function Form({ holderId }: { holderId: string | null }) {
   const [holders, receivers] = await Promise.all([getHolders(), getReceivers()]);
-  const stocks = await getHolderStocks([...holders.values()].filter((h) => h.kind === "warehouse"));
+  const stocks = await getHolderStocks([...holders.values()].filter((h) => h.kind === "warehouse" && h.id === holderId));
   const wh = stocks[0];
   if (!wh) return <EmptyState icon={Warehouse} title="لا توجد بضاعة في المستودع" description="استلم بضاعة أولاً من «استلام بضاعة»." />;
   return <SendInline mode="issue" fromHolder={wh.id} options={wh.options} receivers={receivers} />;
@@ -49,18 +51,20 @@ async function History() {
   return <TransferHistory rows={await getRecentTransfers(["issue", "handover"], ["pending", "confirmed", "partial", "rejected"], 12)} empty="لا توجد تسليمات بعد." />;
 }
 
-export default async function IssuePage() {
+export default async function IssuePage({ searchParams }: PageProps<"/warehouse/issue">) {
   await requireScreen("warehouse.issue");
+  const { all, current } = await resolveWarehouse((await searchParams).w);
   return (
     <>
       <PageHeader title="تسليم بضاعة" description="اختر المواد والكميات، ثم المستلم. يبقى التسليم معلقاً حتى يؤكد المستلم." />
       <div className="mx-auto max-w-2xl space-y-6">
+        {current && <WarehouseSwitch all={all} currentId={current.id} />}
         <LiveRefresh tables={["transfers", "material_requests"]} />
         <Suspense fallback={null}>
           <Approved />
         </Suspense>
         <Suspense fallback={<CardListSkeleton count={1} />}>
-          <Form />
+          <Form holderId={current?.holderId ?? null} />
         </Suspense>
         <section>
           <h2 className="mb-3 text-lg font-bold">آخر التسليمات</h2>

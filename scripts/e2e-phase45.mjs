@@ -129,7 +129,7 @@ try {
   // this suite closes incidents directly: no approval step (the default is restored by the cleanup at the end)
   {
     const ap = (await service.from("settings").select("value").eq("key", "approvals").single()).data.value;
-    await service.from("settings").update({ value: { ...ap, ops: { ...ap.ops, incident: { ...ap.ops.incident, required: false } } } }).eq("key", "approvals");
+    await service.from("settings").update({ value: { ...ap, ops: { ...ap.ops, incident: { ...ap.ops.incident, required: false }, material_request: { ...ap.ops.material_request, required: true } } } }).eq("key", "approvals");
   }
   console.log("1. Engineer files a damage report");
   await eng.login("engineer");

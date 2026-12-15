@@ -56,7 +56,7 @@ export async function phase4Checks({ service, as, ok, ids }) {
 
   // closing/write-off run without the optional approval steps; the admin's real setting is restored after
   const approvalsBefore = (await service.from("settings").select("value").eq("key", "approvals").single()).data.value;
-  await service.from("settings").update({ value: { ...approvalsBefore, ops: { ...approvalsBefore.ops, incident: { ...approvalsBefore.ops.incident, required: false }, correction: { ...approvalsBefore.ops.correction, required: false } } } }).eq("key", "approvals");
+  await service.from("settings").update({ value: { ...approvalsBefore, ops: { ...approvalsBefore.ops, incident: { ...approvalsBefore.ops.incident, required: false }, correction: { ...approvalsBefore.ops.correction, required: false }, material_request: { ...approvalsBefore.ops.material_request, required: true } } } }).eq("key", "approvals");
   try {
     // ---------------- Phase 4: incidents ----------------
     const noPhoto = await keeper.rpc("create_incident", { p_kind: "lost", p_item: itemA, p_qty: 1, p_shape: null, p_size: null, p_occurred: null, p_reason: "ضاع", p_comment: null, p_photo: null });

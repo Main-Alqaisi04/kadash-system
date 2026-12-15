@@ -11,13 +11,15 @@ import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { requireScreen } from "@/lib/auth";
 import { formatNumber } from "@/lib/format";
 import { getHolders, getStock } from "@/lib/data/stock";
+import { resolveWarehouse } from "@/lib/data/warehouses";
+import { WarehouseSwitch } from "@/components/custody/warehouse-switch";
 import { getHolderStocks, getReceivers, getRecentTransfers } from "@/lib/data/transfers";
 
 export const metadata: Metadata = { title: "لوحة أمين المستودع" };
 
-async function DeliveryCard() {
+async function DeliveryCard({ holderId }: { holderId: string | null }) {
   const [holders, receivers] = await Promise.all([getHolders(), getReceivers()]);
-  const stocks = await getHolderStocks([...holders.values()].filter((h) => h.kind === "warehouse"));
+  const stocks = await getHolderStocks([...holders.values()].filter((h) => h.kind === "warehouse" && h.id === holderId));
   const wh = stocks[0];
   if (!wh) return <EmptyState icon={Warehouse} title="لا توجد بضاعة في المستودع" description="استلم بضاعة أولاً من «استلام بضاعة»." />;
   return (
@@ -27,9 +29,9 @@ async function DeliveryCard() {
   );
 }
 
-async function CurrentStock() {
+async function CurrentStock({ holderId }: { holderId: string | null }) {
   const holders = await getHolders();
-  const ids = [...holders.values()].filter((h) => h.kind === "warehouse").map((h) => h.id);
+  const ids = [...holders.values()].filter((h) => h.kind === "warehouse" && h.id === holderId).map((h) => h.id);
   const rows = ids.length ? await getStock({ holderIds: ids }) : [];
   const byItem = new Map<string, { name: string; unit: string; qty: number }>();
   for (const r of rows) {
@@ -39,7 +41,7 @@ async function CurrentStock() {
   }
   const top = [...byItem.values()].sort((a, b) => b.qty - a.qty).slice(0, 6);
   return (
-    <SectionCard title="العهدة الحالية بالمستودع" icon={Boxes} action={<Link href="/warehouse/stock" className="text-sm font-medium text-primary underline">كل الأرصدة</Link>}>
+    <SectionCard title="العهدة الحالية بالمستودع" icon={Boxes} action={<Link href={`/warehouse/stock${holderId ? "" : ""}`} className="text-sm font-medium text-primary underline">كل الأرصدة</Link>}>
       {top.length ? (
         <ul className="divide-y">
           {top.map((t) => (
@@ -83,16 +85,18 @@ async function PendingMoves() {
   );
 }
 
-export default async function WarehouseHome() {
+export default async function WarehouseHome({ searchParams }: PageProps<"/warehouse">) {
   const user = await requireScreen("warehouse.board", "warehouse.receive", "warehouse.issue", "warehouse.returns", "warehouse.stock");
   const can = (k: string) => user.isAdmin || user.access.has(k);
   if (!can("warehouse.issue")) {
     const first = ["receive", "returns", "stock"].find((k) => can(`warehouse.${k}`));
     redirect(`/warehouse/${first ?? "stock"}`);
   }
+  const { all, current } = await resolveWarehouse((await searchParams).w);
   return (
     <>
       <PageHeader title="لوحة أمين المستودع وموظف العدة" description="استلام وتسليم وبلاغات المستودع من مكان واحد." />
+      {current && <WarehouseSwitch all={all} currentId={current.id} />}
       <div className="mb-3">
         <LiveRefresh tables={["transfers", "material_requests"]} />
       </div>
@@ -105,12 +109,12 @@ export default async function WarehouseHome() {
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="order-2 space-y-4 lg:order-1">
           <Suspense fallback={<CardListSkeleton count={1} />}>
-            <DeliveryCard />
+            <DeliveryCard holderId={current?.holderId ?? null} />
           </Suspense>
         </div>
         <div className="order-1 space-y-4 lg:order-2">
           <Suspense fallback={<CardListSkeleton count={1} />}>
-            <CurrentStock />
+            <CurrentStock holderId={current?.holderId ?? null} />
           </Suspense>
           <Suspense fallback={<CardListSkeleton count={1} />}>
             <PendingMoves />

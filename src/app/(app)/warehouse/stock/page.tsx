@@ -7,17 +7,19 @@ import { CorrectBalance } from "@/components/custody/correct-balance";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { requireScreen, getCurrentUser } from "@/lib/auth";
 import { getHolders, getStock } from "@/lib/data/stock";
+import { resolveWarehouse } from "@/lib/data/warehouses";
+import { WarehouseSwitch } from "@/components/custody/warehouse-switch";
 import { formatNumber } from "@/lib/format";
 import { CONDITION_UI, ITEM_CLASS_UI } from "@/lib/ui-labels";
 
 export const metadata: Metadata = { title: "الأرصدة" };
 
-async function Body() {
+async function Body({ holderId }: { holderId: string | null }) {
   const me = await getCurrentUser();
   const canFix = !!me && (me.isAdmin || me.permissions.has("warehouse.edit"));
   const [holders, stock] = await Promise.all([getHolders(), getStock()]);
   const groups = [
-    { title: "المستودعات", rows: stock.filter((s) => holders.get(s.holderId)?.kind === "warehouse") },
+    { title: "المستودع", rows: stock.filter((s) => s.holderId === holderId) },
     { title: "فاقد قيد التحقيق", rows: stock.filter((s) => holders.get(s.holderId)?.kind === "loss"), danger: true },
   ];
   if (groups.every((g) => !g.rows.length)) return <EmptyState icon={Boxes} title="لا توجد أرصدة في المستودع" description="تظهر هنا الأرصدة بعد أول استلام بضاعة." />;
@@ -63,16 +65,18 @@ async function Body() {
   );
 }
 
-export default async function StockPage() {
+export default async function StockPage({ searchParams }: PageProps<"/warehouse/stock">) {
   await requireScreen("warehouse.stock");
+  const { all, current } = await resolveWarehouse((await searchParams).w);
   return (
     <>
       <PageHeader title="الأرصدة" description="ما في المستودع الآن، محسوب من الحركات المؤكدة فقط. «فاقد قيد التحقيق» هو النقص الذي يُسجَّل عند الاستلام الجزئي." />
+      {current && <WarehouseSwitch all={all} currentId={current.id} />}
       <div className="mb-3">
         <LiveRefresh tables={["transfers"]} />
       </div>
       <Suspense fallback={<CardListSkeleton count={2} />}>
-        <Body />
+        <Body holderId={current?.holderId ?? null} />
       </Suspense>
     </>
   );

@@ -187,7 +187,12 @@ for (const p of PROJECTS) {
   await upsert("external_parties", [{ name: `مقاول ${p.name}`, kind: "contractor", project_id: proj.id, notes: "بيانات تجريبية" }], "kind,name");
 }
 await upsert("external_parties", [{ name: "مورد مواد البناء", kind: "supplier", notes: "بيانات تجريبية" }], "kind,name");
-await upsert("warehouses", [{ name: "المستودع الرئيسي", location: "المقر", keeper_id: idOf.keeper }], "name");
+await upsert("warehouses", [{ name: "المستودع الرئيسي", location: "المقر", keeper_id: idOf.keeper, kind: "main" }], "name");
+{
+  // V3 R1-C: the main warehouse's responsible people (keeper, warehouse manager, tools keeper)
+  const { data: mw } = await sb.from("warehouses").select("id").eq("name", "المستودع الرئيسي").single();
+  await upsert("warehouse_keepers", ["keeper", "mgr.warehouse", "tools"].map((u) => ({ warehouse_id: mw.id, user_id: idOf[u] })), "warehouse_id,user_id");
+}
 await upsert("vehicles", [{ plate: "DEMO-101", name: "بيك أب (تجريبي)", driver_id: idOf.driver }], "plate");
 
 // 6) A sample of our own items template, to test "استيراد من Excel" (invented items)

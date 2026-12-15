@@ -19,7 +19,7 @@ export function ReceiveForm({
   suppliers: { id: string; name: string }[];
   options: PickOption[];
 }) {
-  const [warehouse, setWarehouse] = useState(warehouses[0]?.id ?? "");
+  const warehouse = warehouses[0]?.id ?? "";
   const [party, setParty] = useState("");
   const [lines, setLines] = useState<PickLine[]>([newLine()]);
   const [notes, setNotes] = useState("");
@@ -45,16 +45,7 @@ export function ReceiveForm({
         });
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="المستودع" required>
-          <select className={selectClass} value={warehouse} onChange={(e) => setWarehouse(e.target.value)} aria-label="المستودع">
-            {warehouses.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+      <div className="grid gap-4">
         <Field label="الجهة المسلِّمة (المورد)">
           <select className={selectClass} value={party} onChange={(e) => setParty(e.target.value)} aria-label="المورد">
             <option value="">بدون / غير محدد</option>
