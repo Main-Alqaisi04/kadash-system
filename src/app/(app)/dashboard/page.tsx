@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
 import { AlertsBlock, ApprovalsBlock, EvalTrackerBlock, FeedBlock, KpiRow } from "@/components/dashboard/blocks";
 import { CustomizableDashboard, type Block } from "@/components/dashboard/customizable";
+import { FourNumbers, NeedsAction, QuickLinks } from "@/components/dashboard/v3-blocks";
 import { ProjectsByWaste } from "@/components/dashboard/top-strip";
 import { WaSummary } from "@/components/dashboard/wa-summary";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
@@ -46,6 +47,9 @@ export default async function DashboardPage() {
   ];
 
   const blocks: Block[] = [
+    { key: "v3.numbers", title: "الأرقام الأربعة", span: "full", node: <Suspense fallback={<Skeleton className="h-28 w-full rounded-xl" />}><FourNumbers /></Suspense> },
+    { key: "v3.todo", title: "بحاجة لإجراء", span: "full", node: <Suspense fallback={fallback}><NeedsAction /></Suspense> },
+    { key: "v3.links", title: "روابط سريعة", span: "full", node: <QuickLinks /> },
     { key: "kpi", title: t("kpi", "الأرقام العلوية"), span: "full", node: <Suspense fallback={<Skeleton className="h-28 w-full rounded-xl" />}><KpiRow /></Suspense> },
     { key: "feed", title: t("feed", "نبض الشركة - الحركات اللحظية"), span: "half", node: <Suspense fallback={fallback}><FeedBlock user={user} title={t("feed", "نبض الشركة - الحركات اللحظية")} /></Suspense> },
     { key: "alerts", title: t("alerts", "تنبيهات تجاوز الاستهلاك"), span: "half", node: <Suspense fallback={fallback}><AlertsBlock title={t("alerts", "تنبيهات تجاوز الاستهلاك والتحذيرات (أحمر وأصفر)")} /></Suspense> },
@@ -66,6 +70,10 @@ export default async function DashboardPage() {
     })),
   ];
   const layoutOwn = Object.keys(user.prefs.dashboard).length > 0;
+  // V3 default for anyone who never customised and has no role default: the 4 numbers + "needs action" on top, نبض الشركة collapsed,
+  // and everything else hidden (reachable through "تخصيص اللوحة" or the quick links). Saved layouts are untouched.
+  const hasRoleDefault = Object.keys(user.dashDefault ?? {}).length > 0;
+  const v3Default = { order: ["v3.numbers", "v3.todo", "v3.links", "feed"], hidden: blocks.map((b) => b.key).filter((k) => !["v3.numbers", "v3.todo", "v3.links", "feed"].includes(k)), collapsed: ["feed"], bottom: [] };
   const roles = user.isAdmin ? await AdminRoles() : undefined;
 
   return (
@@ -90,7 +98,7 @@ export default async function DashboardPage() {
           </Suspense>
         </div>
       </div>
-      <CustomizableDashboard blocks={blocks} initial={layoutOwn ? user.prefs.dashboard : user.dashDefault} hasOwn={layoutOwn} roles={roles} />
+      <CustomizableDashboard blocks={blocks} initial={layoutOwn ? user.prefs.dashboard : hasRoleDefault ? user.dashDefault : v3Default} hasOwn={layoutOwn} roles={roles} />
     </>
   );
 }

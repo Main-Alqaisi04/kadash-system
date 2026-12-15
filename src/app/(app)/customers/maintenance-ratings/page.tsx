@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/common/states";
 import { FeedbackBoard } from "@/components/customers/feedback-board";
-import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { buttonVariants } from "@/components/ui/button";
 import { requireScreen } from "@/lib/auth";
 import { listFeedback } from "@/lib/data/customers";
@@ -18,7 +17,6 @@ export default async function Page({ searchParams }: PageProps<"/customers/maint
   return (
     <>
       <PageHeader title="تقييمات الصيانة" description="تقييم الزبون لكل تذكرة بعد الإنجاز." />
-      <LiveRefresh tables={["customer_feedback"]} />
       <form className="my-3 flex flex-wrap items-end gap-2" action="/customers/maintenance-ratings">
         <select name="project" defaultValue={one("project")} aria-label="المشروع" className="h-12 rounded-md border bg-transparent px-3 md:h-10">
           <option value="">كل المشاريع</option>

@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { TriangleAlert } from "lucide-react";
 import { CardListSkeleton, EmptyState, PageHeader } from "@/components/common/states";
 import { StatusBadge, stripeClass } from "@/components/common/status-badge";
-import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { buttonVariants } from "@/components/ui/button";
 import { requireScreen } from "@/lib/auth";
 import { listIncidents } from "@/lib/data/waste";
@@ -64,7 +63,6 @@ export default async function Page({ searchParams }: PageProps<"/reports">) {
     <>
       <PageHeader title="قائمة البلاغات" description="التلف والفقد والنقص عند الاستلام، من الفتح حتى الإغلاق." actions={<div className="flex flex-wrap gap-2"><Link href="/shortages" className={buttonVariants({ variant: "outline" })}>المواد الناقصة</Link><Link href="/report" className={buttonVariants({ variant: "danger" })}>بلاغ جديد</Link></div>} />
       <div className="mb-3 space-y-3">
-        <LiveRefresh tables={["incidents"]} />
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="الحالة">
           {TABS.map((t) => (
             <Link key={t.label} href={href(t.key, kind)} role="tab" aria-selected={(status === "all" ? "" : status) === t.key} className={buttonVariants({ variant: (status === "all" ? "" : status) === t.key ? "default" : "outline" })}>

@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { Gauge } from "lucide-react";
 import { CardListSkeleton, EmptyState, PageHeader } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/status-badge";
-import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { requireScreen } from "@/lib/auth";
 import { listCycles } from "@/lib/data/evaluations";
 import { AUDIENCE_LABEL } from "@/lib/evaluations";
@@ -54,7 +53,6 @@ export default async function Page() {
     <>
       <PageHeader title="نتائج التقييم" description="كل الدورات ونسبة الإنجاز. افتح دورة لترى كل المراحل والنتيجة النهائية بالألوان." />
       <div className="mb-3">
-        <LiveRefresh tables={["evaluations", "evaluation_cycles"]} />
       </div>
       <Suspense fallback={<CardListSkeleton count={3} />}>
         <List />

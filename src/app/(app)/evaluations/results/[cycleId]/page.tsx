@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { CardListSkeleton, PageHeader } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/status-badge";
-import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { CycleTools } from "@/components/evaluations/cycle-tools";
 import { buttonVariants } from "@/components/ui/button";
 import { requireScreen } from "@/lib/auth";
@@ -79,7 +78,6 @@ export default async function Page({ params }: PageProps<"/evaluations/results/[
   const user = await requireScreen("evaluations.results");
   return (
     <>
-      <LiveRefresh tables={["evaluations"]} />
       <Suspense fallback={<CardListSkeleton count={3} />}>
         <Content params={params} canClose={user.isAdmin} canExport={user.isAdmin || user.permissions.has("evaluations.export")} />
       </Suspense>

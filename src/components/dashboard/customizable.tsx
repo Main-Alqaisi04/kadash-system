@@ -151,7 +151,7 @@ export function CustomizableDashboard({ blocks, initial, hasOwn, roles }: Props)
         {editing && own && (
           <Button variant="outline" onClick={reset}>
             <RotateCcw className="size-4" />
-            الترتيب الافتراضي
+            استعادة الافتراضي
           </Button>
         )}
         {editing && roles && (

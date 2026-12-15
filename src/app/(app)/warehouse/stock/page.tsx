@@ -4,7 +4,6 @@ import { Boxes } from "lucide-react";
 import { CardListSkeleton, EmptyState, PageHeader } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CorrectBalance } from "@/components/custody/correct-balance";
-import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { requireScreen, getCurrentUser } from "@/lib/auth";
 import { getHolders, getStock } from "@/lib/data/stock";
 import { resolveWarehouse } from "@/lib/data/warehouses";
@@ -73,7 +72,6 @@ export default async function StockPage({ searchParams }: PageProps<"/warehouse/
       <PageHeader title="الأرصدة" description="ما في المستودع الآن، محسوب من الحركات المؤكدة فقط. «فاقد قيد التحقيق» هو النقص الذي يُسجَّل عند الاستلام الجزئي." />
       {current && <WarehouseSwitch all={all} currentId={current.id} />}
       <div className="mb-3">
-        <LiveRefresh tables={["transfers"]} />
       </div>
       <Suspense fallback={<CardListSkeleton count={2} />}>
         <Body holderId={current?.holderId ?? null} />
