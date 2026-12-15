@@ -1,6 +1,6 @@
 "use server";
 
-import { ActionError, canEditCatalog, check, userAction, type ActionResult } from "@/lib/actions";
+import { ActionError, adminAction, canEditCatalog, check, userAction, type ActionResult } from "@/lib/actions";
 import { getHolders, getStock } from "@/lib/data/stock";
 import { normalizeName } from "@/lib/import/normalize";
 import type { ItemClass } from "@/lib/ui-labels";
@@ -208,6 +208,32 @@ export async function saveGroupAction(input: { id?: string; name: string }): Pro
     if (!name) throw new ActionError("اكتب اسم المجموعة");
     if (input.id) check(await supabase.from("item_groups").update({ name }).eq("id", input.id));
     else check(await supabase.from("item_groups").insert({ name }));
+  });
+}
+
+// V3 R1-E.24: ready kits (قوائم جاهزة), created by the admin ----------------------------------------------------------
+export async function saveKitAction(input: { id?: string; name: string; lines: { itemId: string; qty: string; condition: "new" | "used" | "damaged" }[] }): Promise<ActionResult> {
+  return adminAction(async ({ supabase }) => {
+    const name = t(input.name);
+    if (!name) throw new ActionError("اكتب اسم القائمة");
+    const lines = (input.lines ?? []).filter((l) => l.itemId).map((l) => ({ item_id: l.itemId, qty: Number(l.qty), condition: l.condition }));
+    if (!lines.length) throw new ActionError("أضف مادة واحدة على الأقل.");
+    if (lines.some((l) => !(l.qty > 0) || !["new", "used", "damaged"].includes(l.condition))) throw new ActionError("راجع الكميات والحالات.");
+    let id = input.id;
+    if (id) check(await supabase.from("item_kits").update({ name }).eq("id", id));
+    else {
+      const ins = await supabase.from("item_kits").insert({ name }).select("id").single();
+      check(ins);
+      id = ins.data!.id;
+    }
+    check(await supabase.from("item_kit_lines").delete().eq("kit_id", id!));
+    check(await supabase.from("item_kit_lines").insert(lines.map((l, i) => ({ ...l, kit_id: id!, sort_order: i }))));
+  });
+}
+
+export async function deleteKitAction(id: string): Promise<ActionResult> {
+  return adminAction(async ({ supabase }) => {
+    check(await supabase.from("item_kits").delete().eq("id", id));
   });
 }
 

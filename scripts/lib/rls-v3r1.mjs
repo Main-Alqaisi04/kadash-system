@@ -32,6 +32,7 @@ export async function v3r1Checks({ service, as, ok, ids }) {
     await service.from("tasks").delete().gte("created_at", started).eq("type", "return");
     await service.from("notifications").delete().gte("created_at", started);
     if (items.length) await service.from("items").delete().in("id", items);
+    await service.from("item_kits").delete().like("name", `${NAME}%`);
     if (whs.length) {
       await service.from("holders").delete().in("warehouse_id", whs);
       await service.from("warehouses").delete().in("id", whs);
@@ -126,6 +127,19 @@ export async function v3r1Checks({ service, as, ok, ids }) {
     ok(!rv.error && (await qty(mainHolder, itemA, "new")) === mainAfter + 5, "the sender reverses it: the 5 are back (a new movement, history kept)", err(rv));
     ok((await service.from("transfers").select("reverses_id").eq("id", rv.data.id).single()).data.reverses_id === d.data.id, "the reverse movement points at the original");
     ok(err(await keeper.rpc("reverse_transfer", { p_id: d.data.id, p_reason: "again" })).includes("ALREADY_REVERSED"), "it can only be reversed once");
+
+    // --- recent items, repeat the last operation, ready kits
+    const rec = (await keeper.rpc("recent_items", { p_limit: 5 })).data ?? [];
+    ok(rec[0] === itemA, "recent_items: the item I just moved comes first");
+    const last = (await keeper.rpc("last_operation")).data;
+    ok(last?.type === "issue" && last.to_kind === "user" && last.to_ref === ids.driver && last.lines.length >= 1, "last_operation: the last delivery (same person, same items) is available to repeat");
+    ok((await guard.rpc("last_operation")).data === null, "last_operation is only my own");
+    const kitIns = await keeper.from("item_kits").insert({ name: `${NAME} طقم` });
+    ok(!!kitIns.error, "a keeper cannot create a ready kit");
+    const kit = (await admin.from("item_kits").insert({ name: `${NAME} طقم` }).select("id").single()).data;
+    ok(!!kit?.id && !(await admin.from("item_kit_lines").insert({ kit_id: kit.id, item_id: itemA, qty: 3, condition: "new" })).error, "the admin creates a kit with lines");
+    ok(((await driver.from("item_kits").select("id, item_kit_lines(qty)").eq("id", kit.id)).data ?? []).length === 1, "everyone can read the kits");
+    await service.from("item_kits").delete().like("name", `${NAME}%`);
 
     // --- no reminders for transfers in transit
     const e = await keeper.rpc("create_transfer", { p_type: "issue", p_from: mainHolder, p_to_kind: "user", p_to_ref: ids.driver, p_to_project: null, p_confirmer: null, p_chain: null, p_lines: L(itemA, 1) });

@@ -20,6 +20,8 @@ import { setItemsActiveAction, setItemsClassAction } from "./actions";
 import { ItemSheet } from "./item-sheet";
 import { ItemsImport, downloadTemplate } from "./items-import";
 import { GroupsTab, ReviewTab } from "./groups-tab";
+import { KitsTab } from "./kits-tab";
+import type { Kit } from "@/lib/data/picker";
 import { UnitsTab } from "./units-tab";
 
 const ALL = "all";
@@ -30,6 +32,8 @@ export function ItemsView({
   units,
   groups,
   pendingItems,
+  kits,
+  isAdmin,
   canEdit,
   canExport,
   prices,
@@ -39,6 +43,8 @@ export function ItemsView({
   units: UnitFull[];
   groups: GroupRow[];
   pendingItems: PendingItem[];
+  kits: Kit[];
+  isAdmin: boolean;
   canEdit: boolean;
   canExport: boolean;
   prices: boolean;
@@ -125,6 +131,9 @@ export function ItemsView({
         </TabsTrigger>
         <TabsTrigger value="groups" className="px-3">
           المجموعات
+        </TabsTrigger>
+        <TabsTrigger value="kits" className="px-3">
+          قوائم جاهزة
         </TabsTrigger>
         <TabsTrigger value="review" className="px-3">
           بانتظار المراجعة{pendingItems.length ? ` (${pendingItems.length})` : ""}
@@ -329,6 +338,9 @@ export function ItemsView({
 
       <TabsContent value="groups">
         <GroupsTab groups={groups} canEdit={canEdit} />
+      </TabsContent>
+      <TabsContent value="kits">
+        <KitsTab kits={kits} items={items} isAdmin={isAdmin} />
       </TabsContent>
       <TabsContent value="review">
         <ReviewTab pendingItems={pendingItems} items={items} canEdit={canEdit} />

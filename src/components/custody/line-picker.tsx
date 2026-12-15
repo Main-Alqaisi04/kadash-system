@@ -13,6 +13,8 @@ export type PickOption = {
   decimal?: boolean;
   group?: string;
   itemClass?: "consumable" | "asset" | "tool";
+  /** V3: available balance per condition (delivery screens show ALL items; zero = greyed with a warning) */
+  balances?: Partial<Record<Condition, number>>;
 };
 
 export type PickLine = { key: string; itemId: string; condition: Condition; qty: string };
