@@ -2,29 +2,25 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { ArrowDownToLine, ArrowUpFromLine, Boxes, Bug, Clock, Undo2, Warehouse } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Boxes, Bug, Clock, Undo2 } from "lucide-react";
 import { ActionTile, SectionCard } from "@/components/common/kit";
-import { CardListSkeleton, EmptyState, PageHeader } from "@/components/common/states";
+import { CardListSkeleton, PageHeader } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/status-badge";
-import { SendInline } from "@/components/custody/send-form";
+import { TransferHistory } from "@/components/custody/transfer-history";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { requireScreen } from "@/lib/auth";
 import { formatNumber } from "@/lib/format";
 import { getHolders, getStock } from "@/lib/data/stock";
 import { resolveWarehouse } from "@/lib/data/warehouses";
 import { WarehouseSwitch } from "@/components/custody/warehouse-switch";
-import { getHolderStocks, getReceivers, getRecentTransfers } from "@/lib/data/transfers";
+import { getRecentTransfers } from "@/lib/data/transfers";
 
 export const metadata: Metadata = { title: "لوحة أمين المستودع" };
 
-async function DeliveryCard({ holderId }: { holderId: string | null }) {
-  const [holders, receivers] = await Promise.all([getHolders(), getReceivers()]);
-  const stocks = await getHolderStocks([...holders.values()].filter((h) => h.kind === "warehouse" && h.id === holderId));
-  const wh = stocks[0];
-  if (!wh) return <EmptyState icon={Warehouse} title="لا توجد بضاعة في المستودع" description="استلم بضاعة أولاً من «استلام بضاعة»." />;
+async function RecentDeliveries() {
   return (
-    <SectionCard title="نموذج تسليم بضاعة ومواد" icon={ArrowUpFromLine} tone="success">
-      <SendInline mode="issue" fromHolder={wh.id} options={wh.options} receivers={receivers} />
+    <SectionCard title="آخر التسليمات" icon={ArrowUpFromLine} tone="success">
+      <TransferHistory rows={await getRecentTransfers(["issue", "handover"], ["pending", "confirmed", "partial", "rejected"], 6)} empty="لا توجد تسليمات بعد." />
     </SectionCard>
   );
 }
@@ -108,8 +104,8 @@ export default async function WarehouseHome({ searchParams }: PageProps<"/wareho
       </div>
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="order-2 space-y-4 lg:order-1">
-          <Suspense fallback={<CardListSkeleton count={1} />}>
-            <DeliveryCard holderId={current?.holderId ?? null} />
+          <Suspense fallback={<CardListSkeleton count={2} />}>
+            <RecentDeliveries />
           </Suspense>
         </div>
         <div className="order-1 space-y-4 lg:order-2">

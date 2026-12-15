@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CardListSkeleton, EmptyState, PageHeader } from "@/components/common/states";
-import { SendInline } from "@/components/custody/send-form";
+import { DeliveryFlow } from "@/components/custody/delivery-flow";
+import { getIssueCatalog, getLastOperation, getPickerExtras } from "@/lib/data/picker";
 import { TransferHistory } from "@/components/custody/transfer-history";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { requireScreen } from "@/lib/auth";
 import { getHolders } from "@/lib/data/stock";
 import { resolveWarehouse } from "@/lib/data/warehouses";
 import { WarehouseSwitch } from "@/components/custody/warehouse-switch";
-import { getHolderStocks, getReceivers, getRecentTransfers } from "@/lib/data/transfers";
+import { getReceivers, getRecentTransfers } from "@/lib/data/transfers";
 import { ColorBadge } from "@/components/requests/color-badge";
 import { listApprovedRequests } from "@/lib/data/waste";
 import Link from "next/link";
@@ -18,10 +19,10 @@ export const metadata: Metadata = { title: "تسليم بضاعة" };
 
 async function Form({ holderId }: { holderId: string | null }) {
   const [holders, receivers] = await Promise.all([getHolders(), getReceivers()]);
-  const stocks = await getHolderStocks([...holders.values()].filter((h) => h.kind === "warehouse" && h.id === holderId));
-  const wh = stocks[0];
-  if (!wh) return <EmptyState icon={Warehouse} title="لا توجد بضاعة في المستودع" description="استلم بضاعة أولاً من «استلام بضاعة»." />;
-  return <SendInline mode="issue" fromHolder={wh.id} options={wh.options} receivers={receivers} />;
+  const wh = [...holders.values()].find((h) => h.kind === "warehouse" && h.id === holderId);
+  if (!wh) return <EmptyState icon={Warehouse} title="لا يوجد مستودع" description="أضف مستودعاً من الإعدادات." />;
+  const [options, extras, last] = await Promise.all([getIssueCatalog(wh.id), getPickerExtras(), getLastOperation()]);
+  return <DeliveryFlow fromHolder={wh.id} options={options} receivers={receivers} recent={extras.recent} kits={extras.kits} last={last} />;
 }
 
 async function Approved() {

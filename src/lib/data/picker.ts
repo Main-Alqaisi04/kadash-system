@@ -44,3 +44,31 @@ export async function getLastOperation(): Promise<LastOperation> {
     lines: (d.lines ?? []).map((l) => ({ itemId: l.item_id, qty: Number(l.qty), condition: l.condition })),
   };
 }
+
+/**
+ * V3 R1-B: the delivery screen lists EVERY active item (not only what the warehouse holds). `balances` carries what this
+ * holder has per condition; an item with nothing shows greyed with a warning instead of disappearing.
+ */
+export async function getIssueCatalog(holderId: string | null): Promise<import("@/components/custody/line-picker").PickOption[]> {
+  const supabase = await createClient();
+  const [{ data: items }, { data: stock }] = await Promise.all([
+    supabase.from("items").select("id, name, item_class, units(name, allow_decimal), item_groups(name)").eq("active", true).order("name"),
+    holderId ? supabase.from("v_stock").select("item_id, condition, qty").eq("holder_id", holderId) : Promise.resolve({ data: [] as { item_id: string; condition: Condition; qty: number }[] }),
+  ]);
+  const bal = new Map<string, Partial<Record<Condition, number>>>();
+  for (const s of (stock ?? []) as { item_id: string; condition: Condition; qty: number | string }[]) {
+    const m = bal.get(s.item_id) ?? {};
+    m[s.condition] = (m[s.condition] ?? 0) + Number(s.qty);
+    bal.set(s.item_id, m);
+  }
+  type Row = { id: string; name: string; item_class: "consumable" | "asset" | "tool"; units: { name: string; allow_decimal: boolean } | null; item_groups: { name: string } | null };
+  return ((items ?? []) as unknown as Row[]).map((i) => ({
+    itemId: i.id,
+    name: i.name,
+    unit: i.units?.name ?? "",
+    decimal: !!i.units?.allow_decimal,
+    group: i.item_groups?.name ?? undefined,
+    itemClass: i.item_class,
+    balances: bal.get(i.id) ?? {},
+  }));
+}
