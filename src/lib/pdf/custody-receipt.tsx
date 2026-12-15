@@ -1,6 +1,7 @@
+/* eslint-disable jsx-a11y/alt-text -- react-pdf Image, not an <img> */
 import "server-only";
 import path from "node:path";
-import { Document, Font, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 
 /**
  * "إستلام عهدة": one receipt per holder (person / contractor / warehouse) per project,
@@ -62,11 +63,12 @@ const COLS = [
   { key: "condition", title: "الحالة", width: "16%" },
 ] as const;
 
-function ReceiptPage({ r, company, date }: { r: Receipt; company: { ar: string; en: string }; date: string }) {
+function ReceiptPage({ r, company, date }: { r: Receipt; company: { ar: string; en: string; logo?: string | null }; date: string }) {
   return (
     <Page size="A4" style={s.page}>
-      {(company.ar || company.en) && (
+      {(company.ar || company.en || company.logo) && (
         <View style={s.company} fixed>
+          {company.logo ? <Image src={company.logo} style={{ height: 28, maxWidth: 90, objectFit: "contain" }} /> : null}
           <Text style={s.companyAr}>{company.ar}</Text>
           <Text style={s.companyEn}>{company.en}</Text>
         </View>
@@ -142,7 +144,7 @@ function ReceiptPage({ r, company, date }: { r: Receipt; company: { ar: string; 
   );
 }
 
-export function CustodyReceiptDocument({ receipts, company, date }: { receipts: Receipt[]; company: { ar: string; en: string }; date: string }) {
+export function CustodyReceiptDocument({ receipts, company, date }: { receipts: Receipt[]; company: { ar: string; en: string; logo?: string | null }; date: string }) {
   registerFonts();
   return (
     <Document title="إستلام عهدة" language="ar" creator="ops-system">

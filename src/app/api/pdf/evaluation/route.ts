@@ -1,3 +1,4 @@
+import { pdfLogo } from "@/lib/branding";
 import { createElement } from "react";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest) {
   const labels = new Map((detail?.template.criteria ?? []).map((c) => [c.id, c.label]));
 
   const report: Report = {
-    company: { ar: company.name_ar ?? "", en: company.name_en ?? "" },
+    company: { ar: company.name_ar ?? "", en: company.name_en ?? "", logo: await pdfLogo() },
     title: `نتائج التقييم: ${cycle.name}`,
     period: `${formatDate(cycle.startsOn)} – ${formatDate(cycle.endsOn)}`,
     date: formatDate(new Date()),

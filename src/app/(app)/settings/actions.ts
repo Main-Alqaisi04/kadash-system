@@ -1,5 +1,6 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { adminAction, check, ActionError, type ActionResult } from "@/lib/actions";
 import { validateSetting, type SettingKey } from "@/lib/settings";
 
@@ -150,5 +151,45 @@ export async function saveMenuAction(scope: "role" | "user", id: string, items: 
 export async function resetUserMenuAction(userId: string): Promise<ActionResult> {
   return adminAction(async ({ supabase }) => {
     check(await supabase.from("user_screens").delete().eq("user_id", userId));
+  });
+}
+
+// V3 R1-K: system identity (name + logo). Admin only; the logo lives in the public "branding" bucket.
+const LOGO_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+
+export async function saveBrandingAction(form: FormData): Promise<ActionResult> {
+  return adminAction(async ({ supabase }) => {
+    const name = String(form.get("name") ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
+    const { data: cur } = await supabase.from("settings").select("value").eq("key", "branding").maybeSingle();
+    const old = (cur?.value ?? {}) as { name?: string; logo_path?: string };
+    let logo_path = old.logo_path ?? "";
+    const file = form.get("logo");
+    if (file instanceof File && file.size > 0) {
+      const ext = LOGO_TYPES[file.type];
+      if (!ext) throw new ActionError("الشعار يجب أن يكون PNG أو JPG أو WEBP.");
+      if (file.size > 1024 * 1024) throw new ActionError("الشعار أكبر من 1 ميغابايت.");
+      const { createAdminClient } = await import("@/lib/supabase/admin");
+      const store = createAdminClient().storage.from("branding");
+      const path = `logo-${Date.now()}.${ext}`;
+      const up = await store.upload(path, Buffer.from(await file.arrayBuffer()), { contentType: file.type });
+      if (up.error) throw new ActionError("تعذّر رفع الشعار. أعد المحاولة.");
+      if (logo_path) await store.remove([logo_path]);
+      logo_path = path;
+    }
+    check(await supabase.from("settings").update({ value: { name, logo_path } }).eq("key", "branding"));
+    updateTag("branding");
+  });
+}
+
+export async function removeLogoAction(): Promise<ActionResult> {
+  return adminAction(async ({ supabase }) => {
+    const { data: cur } = await supabase.from("settings").select("value").eq("key", "branding").maybeSingle();
+    const old = (cur?.value ?? {}) as { name?: string; logo_path?: string };
+    if (old.logo_path) {
+      const { createAdminClient } = await import("@/lib/supabase/admin");
+      await createAdminClient().storage.from("branding").remove([old.logo_path]);
+    }
+    check(await supabase.from("settings").update({ value: { name: old.name ?? "", logo_path: "" } }).eq("key", "branding"));
+    updateTag("branding");
   });
 }

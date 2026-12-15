@@ -1,3 +1,4 @@
+import { pdfLogo } from "@/lib/branding";
 import { createElement } from "react";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
@@ -70,7 +71,7 @@ async function pdfResponse(supabase: Supabase, receipts: Receipt[], name: string
   const company = (setting?.value ?? {}) as { name_ar?: string; name_en?: string };
   const doc = createElement(CustodyReceiptDocument, {
     receipts,
-    company: { ar: company.name_ar ?? "", en: company.name_en ?? "" },
+    company: { ar: company.name_ar ?? "", en: company.name_en ?? "", logo: await pdfLogo() },
     date: formatDate(new Date()),
   }) as unknown as React.ReactElement<DocumentProps>;
   const pdf = await renderToBuffer(doc);

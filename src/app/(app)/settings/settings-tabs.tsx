@@ -30,12 +30,14 @@ import {
   renameDepartmentAction,
   saveSettingAction,
 } from "./actions";
+import { IdentityTab } from "./identity-tab";
 import { LabelsTab } from "./labels-tab";
 import { MenusTab, type MenuRole, type MenuUser } from "./menus-tab";
 import { CompanyTab, PartiesTab, WarehousesTab } from "./structure-tabs";
 
 const TABS: [string, string][] = [
   ["company", "عام"],
+  ["identity", "الهوية"],
   ["sla", "المدد"],
   ["approvals", "الاعتماد"],
   ["notifications", "الإشعارات"],
@@ -53,6 +55,7 @@ const TABS: [string, string][] = [
 
 /** One line per tab: what it does and which screens it affects (V2 A6). */
 const TAB_HELP: Record<string, string> = {
+  identity: "اسم النظام وشعاره. يظهران في صفحة الدخول والرأس وعنوان التبويب وأيقونة التطبيق وبوابة الزبون وملفات PDF.",
   company: "اسم الشركة الذي يظهر في رأس ملفات PDF وفي بوابة الزبون.",
   sla: "المدد التي تتحول بعدها المهام من جديد إلى معلق (أصفر) ثم متأخر (أحمر). تؤثر على شاشتي واللوحة والتنبيهات.",
   approvals: "العمليات التي تحتاج اعتماداً قبل الإغلاق ومن يعتمدها. تؤثر على طلبات المواد وإغلاق البلاغات والصيانة وشاشة فريقي.",
@@ -80,6 +83,7 @@ export function SettingsTabs({
   structure,
   labels,
   menus,
+  brand,
 }: {
   initialTab: string;
   settings: AllSettings;
@@ -94,6 +98,7 @@ export function SettingsTabs({
     people: { id: string; name: string; roleKey: string }[];
   };
   labels: Record<string, string>;
+  brand: { name: string; logoUrl: string | null };
   menus: { roles: MenuRole[]; users: MenuUser[]; roleScreens: React.ComponentProps<typeof MenusTab>["roleScreens"]; userScreens: React.ComponentProps<typeof MenusTab>["userScreens"]; meId: string };
 }) {
   const [tab, setTab] = useState(TABS.some(([k]) => k === initialTab) ? initialTab : "company");
@@ -115,6 +120,9 @@ export function SettingsTabs({
         </TabsList>
       </div>
       <p className="text-[15px] text-muted-foreground" data-testid="tab-help">{TAB_HELP[tab]}</p>
+      <TabsContent value="identity">
+        <IdentityTab name={brand.name} logoUrl={brand.logoUrl} />
+      </TabsContent>
       <TabsContent value="company">
         <CompanyTab initial={settings.company} />
       </TabsContent>

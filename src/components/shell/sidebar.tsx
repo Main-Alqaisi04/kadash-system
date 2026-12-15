@@ -22,7 +22,7 @@ function toggleCollapsed() {
  * Desktop sidebar on the right (RTL), 260px, collapsible to icons. Main-menu items are grouped by screen group;
  * screens placed in المزيد open in a panel from the المزيد item.
  */
-export function Sidebar({ items }: { items: NavItem[] }) {
+export function Sidebar({ items, logoUrl = null }: { items: NavItem[]; logoUrl?: string | null }) {
   const pathname = usePathname();
   const labels = useLabels();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -42,9 +42,14 @@ export function Sidebar({ items }: { items: NavItem[] }) {
   return (
     <aside className="sticky top-0 hidden h-dvh w-[260px] shrink-0 flex-col border-e bg-sidebar transition-[width] md:flex collapsed:w-[76px]">
       <div className="flex h-16 items-center gap-3 border-b px-5 collapsed:justify-center collapsed:px-0">
-        <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <Building className="size-5" />
-        </span>
+        {logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl} alt="" className="size-9 rounded-lg object-contain" />
+        ) : (
+          <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <Building className="size-5" />
+          </span>
+        )}
         <span className="text-lg font-bold collapsed:hidden">{labels["app.name"]?.trim() || "منظومة العمليات"}</span>
       </div>
 

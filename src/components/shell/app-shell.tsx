@@ -37,6 +37,7 @@ type Props = {
   soundMuted?: boolean;
   impersonation?: { adminName: string } | null;
   labels?: Record<string, string>;
+  logoUrl?: string | null;
   viewMode?: "mobile" | "desktop";
   homeHref?: string;
   children: React.ReactNode;
@@ -74,7 +75,7 @@ function UserMenu({ user }: { user: ShellUser }) {
   );
 }
 
-export function AppShell({ mainScreens, moreScreens = [], user, showBell = true, unreadCount = 0, userId, soundMuted = false, impersonation = null, labels = {}, viewMode = "mobile", homeHref = "/home", children }: Props) {
+export function AppShell({ mainScreens, moreScreens = [], user, showBell = true, unreadCount = 0, userId, soundMuted = false, impersonation = null, labels = {}, logoUrl = null, viewMode = "mobile", homeHref = "/home", children }: Props) {
   const pathname = usePathname();
   const items = navFor(mainScreens, moreScreens, labels);
   const title = titleForPath(pathname, labels);
@@ -84,7 +85,7 @@ export function AppShell({ mainScreens, moreScreens = [], user, showBell = true,
     <LabelsProvider labels={labels}>
     <ViewModeApplier mode={viewMode} />
     <div className="flex min-h-dvh">
-      <Sidebar items={items} />
+      <Sidebar items={items} logoUrl={logoUrl} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         {impersonation && <ImpersonationBar adminName={impersonation.adminName} targetName={user.name} />}

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getDepartments, getRoles, getSettings, listUsers } from "@/lib/data/admin";
 import { listParties, listProjects, listVehicles, listWarehouses } from "@/lib/data/projects";
 import type { AllSettings } from "@/lib/settings";
+import { DEFAULT_NAME, getBranding } from "@/lib/branding";
 import { SettingsTabs } from "./settings-tabs";
 
 export const metadata: Metadata = { title: "الإعدادات" };
@@ -14,6 +15,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   const sp = await searchParams;
   const me = await requireAdmin();
   const supabase = await createClient();
+  const brand = await getBranding();
   const [settings, roles, departments, users, warehouses, vehicles, parties, projects] = await Promise.all([
     getSettings(),
     getRoles(),
@@ -39,6 +41,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         departments={departments.map((d) => ({ ...d, used: usedDepartments.has(d.id) }))}
         aiKeySet={Boolean(process.env.AI_API_KEY)}
         labels={(settings.labels as Record<string, string>) ?? {}}
+        brand={{ name: brand.name === DEFAULT_NAME ? "" : brand.name, logoUrl: brand.logoUrl }}
         menus={{
           roles: roles.map((r) => ({ id: r.id, key: r.key, name: r.name_ar, kind: r.kind })),
           users: users.filter((u) => u.isActive).map((u) => ({ id: u.id, name: u.fullName, roleId: u.roleId })),

@@ -1,6 +1,7 @@
+/* eslint-disable jsx-a11y/alt-text -- react-pdf Image, not an <img> */
 import "server-only";
 import path from "node:path";
-import { Document, Font, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 
 /** Cycle report: a summary page, then one page per person with all four stages (never merged). Company name from settings. */
 
@@ -18,7 +19,7 @@ function registerFonts() {
 
 export type ReportStage = { label: string; score: string; color: string; colorLabel: string; by: string; comment: string | null; items: { label: string; value: string }[] };
 export type ReportPerson = { name: string; evaluator: string; status: string; final: string; finalColor: string; finalLabel: string; stages: ReportStage[]; cells: string[] };
-export type Report = { company: { ar: string; en: string }; title: string; period: string; date: string; stageLabels: string[]; people: ReportPerson[] };
+export type Report = { company: { ar: string; en: string; logo?: string | null }; title: string; period: string; date: string; stageLabels: string[]; people: ReportPerson[] };
 
 const HEX: Record<string, string> = { green: "#16a34a", yellow: "#ca8a04", red: "#dc2626", none: "#6b7280" };
 const BORDER = "#9aa3ae";
@@ -43,6 +44,7 @@ function Header({ r }: { r: Report }) {
   return (
     <>
       <View style={s.company}>
+        {r.company.logo ? <Image src={r.company.logo} style={{ height: 28, maxWidth: 90, objectFit: "contain" }} /> : null}
         <Text style={s.companyAr}>{r.company.ar}</Text>
         <Text style={s.companyEn}>{r.company.en}</Text>
       </View>

@@ -57,14 +57,14 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
         <Label htmlFor="password" className="text-base">
           كلمة المرور
         </Label>
-        <div className="relative">
+        <div className="relative" dir="ltr">
           <Input
             id="password"
             name="password"
             type={show ? "text" : "password"}
             autoComplete="current-password"
             dir="ltr"
-            className="pe-12 text-start"
+            className="pr-14 text-left"
             aria-invalid={!!errors.password}
             aria-describedby={errors.password ? "password-error" : undefined}
           />
@@ -72,7 +72,7 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
             type="button"
             onClick={() => setShow((s) => !s)}
             aria-label={show ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
-            className="absolute inset-y-0 end-0 flex w-12 items-center justify-center text-muted-foreground"
+            className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
           >
             {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
           </button>

@@ -2,6 +2,7 @@ import { DigitsFix } from "@/components/common/digits-fix";
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import { Providers } from "@/components/providers";
+import { getBranding } from "@/lib/branding";
 import "./globals.css";
 
 const plexArabic = IBM_Plex_Sans_Arabic({
@@ -11,20 +12,16 @@ const plexArabic = IBM_Plex_Sans_Arabic({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "منظومة العمليات",
-    template: "%s · منظومة العمليات",
-  },
-  description: "نظام إدارة عمليات شركة الإسكان والتصميم الداخلي",
-  applicationName: "منظومة العمليات",
-  appleWebApp: {
-    capable: true,
-    title: "العمليات",
-    statusBarStyle: "default",
-  },
-  formatDetection: { telephone: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { name } = await getBranding();
+  return {
+    title: { default: name, template: `%s · ${name}` },
+    description: "نظام إدارة عمليات شركة الإسكان والتصميم الداخلي",
+    applicationName: name,
+    appleWebApp: { capable: true, title: name, statusBarStyle: "default" },
+    formatDetection: { telephone: false },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

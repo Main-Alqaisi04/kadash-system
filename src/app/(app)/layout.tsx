@@ -1,3 +1,4 @@
+import { DEFAULT_NAME, getBranding } from "@/lib/branding";
 import { FontSync, type FontSize } from "@/components/shell/font-sync";
 import { Suspense } from "react";
 import { AppShell } from "@/components/shell/app-shell";
@@ -18,6 +19,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 async function AuthedShell({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const supabase = await createClient();
+  const brand = await getBranding();
   const [{ count }, { data: fp }] = await Promise.all([
     supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null),
     supabase.from("user_prefs").select("font_size").eq("user_id", user.id).maybeSingle(),
@@ -27,7 +29,8 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
       mainScreens={user.main}
       moreScreens={user.more}
       user={{ name: user.fullName, roleLabel: user.roleName, field: ["driver", "driver_secondary", "maintenance_tech", "engineer"].includes(user.roleKey) }}
-      labels={user.labels}
+      labels={{ ...(user.labels ?? {}), "app.name": brand.name !== DEFAULT_NAME ? brand.name : (user.labels?.["app.name"]?.trim() || DEFAULT_NAME) }}
+      logoUrl={brand.logoUrl}
       viewMode={user.prefs.viewMode}
       homeHref={homeFor(user)}
       showBell={user.isAdmin || user.access.has("tasks.notifications")}
