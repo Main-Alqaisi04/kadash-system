@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { PickOption } from "@/components/custody/line-picker";
 import { holdersOfUser } from "./stock";
+import { thumbPath } from "@/lib/uploads";
 import { getHolderStocks } from "./transfers";
 
 /** Maintenance tickets (Phase 6). Everything runs as the signed-in user (RLS decides who sees which ticket). */
@@ -37,7 +38,7 @@ export type TicketRow = {
   /** past the target response time and not finished (red) */
   late: boolean;
 };
-export type TicketPhoto = { id: string; kind: "customer" | "before" | "after"; url: string };
+export type TicketPhoto = { id: string; kind: "customer" | "before" | "after"; url: string; thumbUrl: string };
 export type TicketEvent = { id: string; event: string; note: string | null; createdAt: string; actor: string | null };
 
 type Db = {
@@ -92,9 +93,10 @@ export async function getTicket(id: string): Promise<{ ticket: TicketRow; photos
 
 async function signPhotos(rows: { id: string; kind: TicketPhoto["kind"]; path: string }[]): Promise<TicketPhoto[]> {
   if (!rows.length) return [];
-  const { data } = await createAdminClient().storage.from("ticket-photos").createSignedUrls(rows.map((r) => r.path), 3600);
-  const urls = new Map((data ?? []).map((u) => [u.path, u.signedUrl]));
-  return rows.map((r) => ({ id: r.id, kind: r.kind, url: urls.get(r.path) ?? "" })).filter((p) => p.url);
+  const { data } = await createAdminClient().storage.from("ticket-photos").createSignedUrls(rows.flatMap((r) => [r.path, thumbPath(r.path)]), 3600);
+  const urls = new Map((data ?? []).filter((u) => u.signedUrl).map((u) => [u.path, u.signedUrl]));
+  // lists show the small thumbnail (when the phone made one); the link opens the full photo
+  return rows.map((r) => ({ id: r.id, kind: r.kind, url: urls.get(r.path) ?? "", thumbUrl: urls.get(thumbPath(r.path)) ?? urls.get(r.path) ?? "" })).filter((p) => p.url);
 }
 
 /** The technician's jobs: assigned to him and not finished, with the photo counts the 4 steps need. */

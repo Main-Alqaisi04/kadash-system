@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { ActionError, check, closePending, userAction, type ActionResult } from "@/lib/actions";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { storeThumb } from "@/lib/uploads";
 
 /** Quick damage / loss report (Phase 4) and the incident follow-up. The database functions are the guard. */
 
@@ -29,6 +30,7 @@ export async function createIncidentAction(form: FormData): Promise<ActionResult
         path = `incident/${randomUUID()}.${(photo.type.split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "")}`;
         const up = await admin.storage.from("incident-photos").upload(path, Buffer.from(await photo.arrayBuffer()), { contentType: photo.type });
         if (up.error) throw new ActionError("تعذّر رفع الصورة. أعد المحاولة.");
+        await storeThumb(admin, "incident-photos", path, form.get("thumb"));
       }
       const res = await supabase.rpc("create_incident", {
         p_kind: kind,

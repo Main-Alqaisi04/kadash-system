@@ -24,7 +24,7 @@ function Gallery({ title, items }: { title: string; items: TicketPhoto[] }) {
           {items.map((p) => (
             <a key={p.id} href={p.url} target="_blank" rel="noopener">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.url} alt={title} className="aspect-square w-full rounded-md border object-cover" />
+              <img src={p.thumbUrl} loading="lazy" alt={title} className="aspect-square w-full rounded-md border object-cover" />
             </a>
           ))}
         </div>

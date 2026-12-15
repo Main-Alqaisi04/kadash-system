@@ -57,3 +57,9 @@ async function render(file: File, maxSide: number, target: number, startQuality:
 export const compressImage = (file: File) => render(file, 1600, TARGET, 0.8);
 /** The small copy for lists: ~20 KB. */
 export const makeThumbnail = (file: File) => render(file, 240, 25 * 1024, 0.7);
+
+/** Everything a form needs for one photo: the compressed picture (~300 KB) and its list thumbnail (~25 KB). */
+export async function prepareImage(file: File): Promise<{ photo: File; thumb: File }> {
+  const [photo, thumb] = await Promise.all([compressImage(file), makeThumbnail(file)]);
+  return { photo, thumb };
+}

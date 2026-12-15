@@ -11,6 +11,7 @@ import { completeTicketAction, startTicketAction, uploadJobPhotosAction } from "
 import { newLine, type PickLine, type PickOption } from "@/components/custody/line-picker";
 import { ItemPicker } from "@/components/custody/item-picker";
 import type { TicketRow } from "@/lib/data/maintenance";
+import { prepareImage } from "@/lib/image";
 import { formatTime } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
@@ -50,11 +51,17 @@ function PhotoTile({ id, kind, label, count }: { id: string; kind: "before" | "a
           e.target.value = "";
           if (!files.length) return;
           setThumb(URL.createObjectURL(files[0]));
-          const fd = new FormData();
-          fd.set("id", id);
-          fd.set("kind", kind);
-          files.forEach((f) => fd.append("photos", f));
-          run(() => uploadJobPhotosAction(fd), "تم رفع الصور ✓");
+          run(async () => {
+            const fd = new FormData();
+            fd.set("id", id);
+            fd.set("kind", kind);
+            for (const f of files) {
+              const p = await prepareImage(f);
+              fd.append("photos", p.photo);
+              fd.append("thumbs", p.thumb);
+            }
+            return uploadJobPhotosAction(fd);
+          }, "تم رفع الصور ✓");
         }}
       />
     </label>

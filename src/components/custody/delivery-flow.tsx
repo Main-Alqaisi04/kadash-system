@@ -15,6 +15,7 @@ import type { Receiver } from "@/lib/data/transfers";
 import type { Condition } from "@/lib/import/normalize";
 import { formatNumber } from "@/lib/format";
 import { toNumber } from "@/lib/digits";
+import { ToolCheck } from "@/components/reports/tool-check";
 import { ItemPicker, type PickerKit } from "./item-picker";
 import { newLine, selectClass, type PickLine, type PickOption } from "./line-picker";
 
@@ -221,6 +222,7 @@ export function DeliveryFlow({
               );
             })}
           </ul>
+          <ToolCheck tools={chosen.map((l) => options.find((o) => o.itemId === l.itemId)).filter((o): o is PickOption => !!o && (o.itemClass === "tool" || o.itemClass === "asset")).map((o) => ({ itemId: o.itemId, name: o.name }))} />
           {error && <p role="alert" className="rounded-md bg-danger/10 p-3 text-danger">{error}</p>}
           <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t bg-background/95 p-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
             <Button type="button" size="block" variant="success" className="h-14 text-lg" disabled={pending} onClick={submit}>

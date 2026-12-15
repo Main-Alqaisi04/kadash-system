@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { attachProofAction, confirmersAction, sendTransferAction, type SendInput } from "@/app/(app)/custody/actions";
 import type { Receiver } from "@/lib/data/transfers";
+import { prepareImage } from "@/lib/image";
 import { newLine, selectClass, type PickLine, type PickOption } from "./line-picker";
 import { ItemPicker } from "./item-picker";
 
@@ -78,7 +79,9 @@ export function useSendForm({ mode, fromHolder, options, receivers, chain = null
       if (proof && res.data?.id) {
         const fd = new FormData();
         fd.set("id", res.data.id);
-        fd.set("photo", proof);
+        const p = await prepareImage(proof);
+        fd.set("photo", p.photo);
+        fd.set("thumb", p.thumb);
         const up = await attachProofAction(fd);
         if (!up.ok) toast.error(up.error);
       }

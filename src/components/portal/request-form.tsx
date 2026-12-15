@@ -9,6 +9,7 @@ import { submitRequestAction } from "@/app/c/actions";
 import { selectClass } from "@/components/custody/line-picker";
 import { BotFields } from "./bot-fields";
 import { DetailsFields, detailsError, emptyDetails, type Details } from "./details-fields";
+import { prepareImage } from "@/lib/image";
 
 export function RequestForm({ token, projects, problemTypes, siteKey }: { token: string; projects: { id: string; name: string }[]; problemTypes: string[]; siteKey: string | null }) {
   const [d, setD] = useState<Details>(emptyDetails);
@@ -49,8 +50,12 @@ export function RequestForm({ token, projects, problemTypes, siteKey }: { token:
     fd.set("problem", problem);
     fd.set("description", desc);
     fd.delete("photos");
-    files.forEach((f) => fd.append("photos", f));
     start(async () => {
+      for (const f of files) {
+        const p = await prepareImage(f);
+        fd.append("photos", p.photo);
+        fd.append("thumbs", p.thumb);
+      }
       const res = await submitRequestAction(token, fd);
       if (!res.ok) return setError(res.error);
       setTicket(res.data!.ticketNo);

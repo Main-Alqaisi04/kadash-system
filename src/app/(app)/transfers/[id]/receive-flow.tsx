@@ -12,7 +12,8 @@ import { SuccessScreen } from "@/components/common/success-screen";
 import { Button } from "@/components/ui/button";
 import type { TransferDetail } from "@/lib/data/transfers";
 import { formatNumber } from "@/lib/format";
-import { compressImage } from "@/lib/image";
+import { ToolCheck } from "@/components/reports/tool-check";
+import { prepareImage } from "@/lib/image";
 import { CONDITION_UI } from "@/lib/ui-labels";
 import { cn } from "@/lib/utils";
 
@@ -46,7 +47,11 @@ export function ReceiveFlow({ t }: { t: TransferDetail }) {
     form.set("decision", decision);
     if (note) form.set("note", note);
     if (decision === "partial") form.set("lines", JSON.stringify(t.lines.map((l) => ({ line_id: l.id, qty_received: qty[l.id] ?? l.qty, condition: cond[l.id] }))));
-    if (photo && decision !== "full") form.set("photo", await compressImage(photo));
+    if (photo && decision !== "full") {
+      const p = await prepareImage(photo);
+      form.set("photo", p.photo);
+      form.set("thumb", p.thumb);
+    }
     start(async () => {
       const res = await respondTransferAction(form);
       if (!res.ok) return void toast.error(res.error);
@@ -82,6 +87,7 @@ export function ReceiveFlow({ t }: { t: TransferDetail }) {
             </li>
           ))}
         </ul>
+        <ToolCheck tools={t.lines.filter((l) => l.cls === "tool" || l.cls === "asset").map((l) => ({ itemId: l.itemId, name: l.name }))} />
         <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 space-y-2 border-t bg-background/95 p-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
           <Button size="block" variant="success" className="h-16 text-xl" disabled={pending} onClick={() => send("full")}>
             <CheckCheck className="size-6" />

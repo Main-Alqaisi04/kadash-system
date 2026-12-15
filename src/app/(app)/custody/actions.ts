@@ -2,6 +2,7 @@
 
 import { ActionError, check, closePending, userAction, type ActionResult } from "@/lib/actions";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { storeThumb } from "@/lib/uploads";
 import type { Condition } from "@/lib/import/normalize";
 
 /** Server actions of the custody workflows (Phase 3). The database functions are the real guard (RLS + checks). */
@@ -115,6 +116,7 @@ export async function respondTransferAction(form: FormData): Promise<ActionResul
       const path = `${id}/${Date.now()}.${(photo.type.split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "")}`;
       const up = await admin.storage.from("transfer-photos").upload(path, Buffer.from(await photo.arrayBuffer()), { contentType: photo.type });
       if (!up.error) {
+        await storeThumb(admin, "transfer-photos", path, form.get("thumb"));
         const { data: ls } = await admin.from("transfer_lines").select("id, qty, qty_received").eq("transfer_id", id);
         const short = (ls ?? []).filter((l) => Number(l.qty_received ?? l.qty) < Number(l.qty)).map((l) => l.id);
         if (short.length) await admin.from("transfer_lines").update({ photo_path: path }).in("id", short);
@@ -257,6 +259,7 @@ export async function attachProofAction(form: FormData): Promise<ActionResult> {
     const path = `${id}/proof-${Date.now()}.${(photo.type.split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "")}`;
     const up = await admin.storage.from("transfer-photos").upload(path, Buffer.from(await photo.arrayBuffer()), { contentType: photo.type });
     if (up.error) throw new ActionError("تعذر رفع الصورة.");
+    await storeThumb(admin, "transfer-photos", path, form.get("thumb"));
     await admin.from("transfers").update({ proof_path: path }).eq("id", id);
   });
 }

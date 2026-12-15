@@ -163,6 +163,9 @@ export async function v3r1Checks({ service, as, ok, ids }) {
     ok(rqRow.scope === "project" && rqRow.status === "approved", "…it has scope 'project'");
     ok(((await service.from("tasks").select("id").eq("ref_id", rq.data.id).eq("type", "request").eq("status", "open")).data ?? []).length > 0, "the keepers get a task for it");
     ok((await driver.rpc("create_request_v3", { p_project: proj, p_floor: null, p_lines: [{ item_id: itemA, qty: 1 }], p_note: null })).error?.message?.includes("NOT_ALLOWED"), "a driver (not project staff) cannot create a request");
+    ok((await admin.rpc("create_request_v3", { p_project: proj, p_floor: null, p_lines: [{ item_id: itemA, qty: 0 }], p_note: null })).error?.message?.includes("INVALID_QTY"), "a request line with quantity 0 is refused");
+    const toolItem = await mk("أداة طلب", "tool");
+    ok((await admin.rpc("create_request_v3", { p_project: proj, p_floor: null, p_lines: [{ item_id: toolItem, qty: 1 }], p_note: null })).error?.message?.includes("NOT_CONSUMABLE"), "a tool cannot be requested as material");
     const lnk = await keeper.rpc("create_transfer", { p_type: "issue", p_from: mainHolder, p_to_kind: "user", p_to_ref: ids.driver, p_to_project: null, p_confirmer: null, p_chain: null, p_lines: L(itemA, 2), p_notes: null, p_request: rq.data.id });
     ok(!lnk.error, "the keeper delivers the request to a person of their choice (the driver)");
     ok((await service.from("material_requests").select("status").eq("id", rq.data.id).single()).data.status === "issued", "the linked delivery marks the request as issued");

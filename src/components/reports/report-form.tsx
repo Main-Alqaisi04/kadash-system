@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { createIncidentAction } from "@/app/(app)/report/actions";
 import { selectClass } from "@/components/custody/line-picker";
 import type { ItemOption } from "@/lib/data/waste";
+import { prepareImage } from "@/lib/image";
 
 /** The quick report: kind, item, quantity, reason and a photo. Opens fast on a phone; one screen, one button. */
 export function ReportForm({ items, photoRequired }: { items: ItemOption[]; photoRequired: boolean }) {
@@ -51,8 +52,12 @@ export function ReportForm({ items, photoRequired }: { items: ItemOption[]; phot
     form.set("date", date);
     form.set("reason", reason);
     form.set("comment", comment);
-    if (photo) form.set("photo", photo);
     start(async () => {
+      if (photo) {
+        const p = await prepareImage(photo);
+        form.set("photo", p.photo);
+        form.set("thumb", p.thumb);
+      }
       const res = await createIncidentAction(form);
       if (!res.ok) return setError(res.error);
       toast.success(`تم إرسال البلاغ ${res.data?.docNo ?? ""} وإبلاغ المدير والأدمن.`);

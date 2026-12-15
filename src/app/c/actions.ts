@@ -1,6 +1,7 @@
 "use server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { storeThumb } from "@/lib/uploads";
 import { clientHashes, findLink, passesBotCheck, portalError } from "@/lib/portal";
 
 /** Public actions of the customer portal (no login). Every one validates the link, the bot check and the input. */
@@ -45,10 +46,14 @@ export async function submitRequestAction(token: string, form: FormData): Promis
     if (res.error) return { ok: false, error: portalError(res.error) };
     const t = res.data as { id: string; ticket_no: string };
     let n = 0;
+    const thumbs = form.getAll("thumbs");
     for (const f of files) {
       const path = `portal/${t.id}/${++n}-${Date.now()}.${(f.type.split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "")}`;
       const up = await db.storage.from("ticket-photos").upload(path, Buffer.from(await f.arrayBuffer()), { contentType: f.type });
-      if (!up.error) await db.from("ticket_photos").insert({ ticket_id: t.id, kind: "customer", path });
+      if (!up.error) {
+        await db.from("ticket_photos").insert({ ticket_id: t.id, kind: "customer", path });
+        await storeThumb(db, "ticket-photos", path, thumbs[n - 1]);
+      }
     }
     return { ok: true, data: { ticketNo: t.ticket_no } };
   } catch {

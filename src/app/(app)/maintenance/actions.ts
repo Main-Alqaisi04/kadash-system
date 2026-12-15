@@ -2,6 +2,7 @@
 
 import { ActionError, check, closePending, userAction, type ActionResult } from "@/lib/actions";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { storeThumb } from "@/lib/uploads";
 
 /** Maintenance actions (Phase 6). The database functions are the real guard (RLS + checks). */
 
@@ -66,6 +67,7 @@ export async function uploadJobPhotosAction(form: FormData): Promise<ActionResul
     }
     const admin = createAdminClient();
     let n = 0;
+    const thumbs = form.getAll("thumbs");
     for (const f of files) {
       const path = `${id}/${kind}-${Date.now()}-${++n}.${(f.type.split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "")}`;
       // the database function refuses (not assigned / wrong state) before anything stays attached
@@ -76,6 +78,7 @@ export async function uploadJobPhotosAction(form: FormData): Promise<ActionResul
         await admin.from("ticket_photos").delete().eq("path", path);
         throw new ActionError("تعذّر رفع الصورة. أعد المحاولة.");
       }
+      await storeThumb(admin, "ticket-photos", path, thumbs[n - 1]);
     }
     return { count: files.length };
   });
