@@ -24,6 +24,9 @@ export function friendlyError(e: unknown): string {
   if (msg.includes("FRACTION_NOT_ALLOWED")) return "كمية بكسور على وحدة لا تقبل الكسور. صحّح الملف أو فعّل الكسور للوحدة.";
   if (msg.includes("UNKNOWN_UNIT")) return "وحدة غير معروفة في الملف. راجع قسم الوحدات.";
   if (msg.includes("INSUFFICIENT_STOCK")) return "الكمية المتاحة لا تكفي (تشمل ما هو معلق في تسليمات أخرى).";
+  if (msg.includes("NOT_REVERSIBLE")) return "لا يمكن عكس هذه العملية.";
+  if (msg.includes("ALREADY_REVERSED")) return "عُكست هذه العملية من قبل.";
+  if (msg.includes("INVALID_CONDITION")) return "حالة غير صالحة.";
   if (msg.includes("NOT_ALLOWED_RECEIVER")) return "لا يمكنك التسليم لهذا المستلم. اختر من القائمة.";
   if (msg.includes("CONFIRMER_REQUIRED")) return "اختر من يؤكد الاستلام.";
   if (msg.includes("NOT_PENDING")) return "تمت معالجة هذا الطلب من قبل.";

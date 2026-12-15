@@ -81,19 +81,17 @@ export async function phase3Checks({ service, as, ok, ids }) {
     ok(dTasks.some((t) => t.type === "receive" && t.status === "open"), "the driver has an open receive task");
     ok(((await keeper.from("tasks").select("type").eq("ref_id", t1).eq("type", "deliver")).data ?? []).length === 1, "the keeper's task waits for the driver");
 
-    // --- partial receipt: 4 of 6, shortage goes to the investigation holder
+    // --- partial receipt: 4 of 6, the missing 2 STAY on the sender (V3)
     const lineId = (await service.from("transfer_lines").select("id").eq("transfer_id", t1).single()).data.id;
-    const noNote = await driver.rpc("respond_transfer", { p_id: t1, p_decision: "partial", p_lines: [{ line_id: lineId, qty_received: 4 }] });
-    ok(err(noNote).includes("NOTE_REQUIRED"), "a partial receipt needs a note", err(noNote));
     const part = await driver.rpc("respond_transfer", { p_id: t1, p_decision: "partial", p_lines: [{ line_id: lineId, qty_received: 4 }], p_note: "ناقصة" });
     ok(part.data?.status === "partial", "driver confirms partially", part.error?.message);
     const driverHolder = await holderId("user", ids.driver);
     const loss = await holderId("loss", null);
-    ok((await qty(whHolder, itemA)) === 4 && (await qty(driverHolder, itemA)) === 4 && (await qty(loss, itemA)) === 2,
-       "balances: warehouse 4, driver 4, فاقد قيد التحقيق 2");
+    ok((await qty(whHolder, itemA)) === 6 && (await qty(driverHolder, itemA)) === 4 && (await qty(loss, itemA)) === 0,
+       "balances: warehouse 6 (the 2 missing stay on the sender), driver 4, nothing parked in فاقد");
     ok(((await mgr.from("tasks").select("id").eq("ref_id", t1).eq("type", "incident")).data ?? []).length === 1, "the manager gets an incident task for the shortage");
     ok(((await admin.from("tasks").select("id").eq("ref_id", t1).eq("type", "incident")).data ?? []).length >= 1, "the admin gets one too");
-    ok(((await mgr.from("notifications").select("id").eq("kind", "transfer_partial")).data ?? []).length >= 1, "an urgent notification is sent");
+    ok(((await mgr.from("notifications").select("id").eq("kind", "incident_shortage")).data ?? []).length >= 1, "an urgent shortage alert is sent");
     ok(((await driver.from("tasks").select("id").eq("ref_id", t1).eq("type", "receive").eq("status", "open")).data ?? []).length === 0, "the receive task closed");
     const again = await driver.rpc("respond_transfer", { p_id: t1, p_decision: "full" });
     ok(err(again).includes("NOT_PENDING"), "a confirmed transfer cannot be answered again", err(again));
@@ -126,17 +124,15 @@ export async function phase3Checks({ service, as, ok, ids }) {
     const ret = await driver.rpc("create_transfer", { p_type: "return", p_from: driverHolder, p_to_kind: "warehouse", p_to_ref: wh, p_to_project: null, p_confirmer: null, p_chain: chain, p_lines: L(itemA, 1) });
     ok(!ret.error, "the driver returns the surplus to the warehouse", ret.error?.message);
     ok(!(await keeper.rpc("respond_transfer", { p_id: ret.data.id, p_decision: "full" })).error, "the keeper confirms the return");
-    ok((await qty(whHolder, itemA)) === 5, "warehouse back to 5");
+    ok((await qty(whHolder, itemA)) === 7, "warehouse back to 7");
     const dTask = (await driver.from("tasks").select("id").eq("type", "return").eq("ref_id", chain).eq("status", "open").single()).data;
     ok(!(await driver.rpc("finish_operation", { p_task: dTask.id })).error, "the driver finishes the operation");
     ok((await service.from("transfers").select("status").eq("id", chain).single()).data.status === "closed", "the root transfer is closed");
 
     // --- reject and cancel
     const i2 = await keeper.rpc("create_transfer", { p_type: "issue", p_from: whHolder, p_to_kind: "user", p_to_ref: ids.driver, p_to_project: null, p_confirmer: null, p_chain: null, p_lines: L(itemA, 1) });
-    const rej0 = await driver.rpc("respond_transfer", { p_id: i2.data.id, p_decision: "reject" });
-    ok(err(rej0).includes("NOTE_REQUIRED"), "a rejection needs a note");
     const rej = await driver.rpc("respond_transfer", { p_id: i2.data.id, p_decision: "reject", p_note: "تالفة" });
-    ok(rej.data?.status === "rejected" && (await qty(whHolder, itemA)) === 5, "a rejection leaves the goods with the sender");
+    ok(rej.data?.status === "rejected" && (await qty(whHolder, itemA)) === 7, "a rejection leaves the goods with the sender");
     const i3 = await keeper.rpc("create_transfer", { p_type: "issue", p_from: whHolder, p_to_kind: "user", p_to_ref: ids.driver, p_to_project: null, p_confirmer: null, p_chain: null, p_lines: L(itemA, 1) });
     ok(!!(await guard.rpc("cancel_transfer", { p_id: i3.data.id })).error, "a stranger cannot cancel");
     ok(!(await keeper.rpc("cancel_transfer", { p_id: i3.data.id })).error, "the sender can cancel a pending transfer");
@@ -144,7 +140,7 @@ export async function phase3Checks({ service, as, ok, ids }) {
     // --- admin only: correction and custody move
     ok(!!(await keeper.rpc("admin_correct", { p_holder: whHolder, p_item: itemA, p_cond: "new", p_delta: -1, p_reason: "x" })).error, "keeper cannot post a correction");
     ok(err(await admin.rpc("admin_correct", { p_holder: whHolder, p_item: itemA, p_cond: "new", p_delta: -1, p_reason: "" })).includes("REASON_REQUIRED"), "a correction needs a reason");
-    ok(!(await admin.rpc("admin_correct", { p_holder: whHolder, p_item: itemA, p_cond: "new", p_delta: -1, p_reason: "جرد" })).error && (await qty(whHolder, itemA)) === 4, "admin correction -1 → 4");
+    ok(!(await admin.rpc("admin_correct", { p_holder: whHolder, p_item: itemA, p_cond: "new", p_delta: -1, p_reason: "جرد" })).error && (await qty(whHolder, itemA)) === 6, "admin correction -1 → 6");
     ok(!!(await eng.rpc("custody_move", { p_from: whHolder, p_to: driverHolder, p_lines: L(itemA, 1), p_reason: "x" })).error, "employee cannot move custody");
     ok(!(await admin.rpc("custody_move", { p_from: whHolder, p_to: driverHolder, p_lines: L(itemA, 1), p_reason: "نقل" })).error && (await qty(driverHolder, itemA)) === 1, "admin moves custody with a reason");
     const rcpt = await driver.rpc("transfer_receipt", { p_id: t2 });

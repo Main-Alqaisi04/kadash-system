@@ -98,12 +98,15 @@ export async function phase4Checks({ service, as, ok, ids }) {
     ok(sh1.length === 1 && sh1[0].kind === "shortage" && Number(sh1[0].qty) === 4, "a partial receipt opens a shortage incident for the missing 4");
     const loss = (await service.from("holders").select("id").eq("kind", "loss").single()).data.id;
     ok(err(await mgrW.rpc("close_incident", { p_id: sh1[0].id, p_resolution: "no_action", p_holder: null, p_condition: null, p_note: "x" })).includes("INVALID_RESOLUTION"), "a shortage cannot be dismissed, it must be written off or found");
-    ok(!(await mgrW.rpc("close_incident", { p_id: sh1[0].id, p_resolution: "written_off", p_holder: null, p_condition: null, p_note: "ضاع فعلاً" })).error && (await stock(loss, itemC)) === 0, "written off: the goods leave فاقد قيد التحقيق");
+    const whAt1 = await stock(whHolder, itemC);
+    ok(!!(await mgrW.rpc("close_shortage", { p_id: sh1[0].id, p_resolution: "loss", p_user: null, p_note: "x" })).error, "only the admin closes a shortage");
+    ok(!(await admin.rpc("close_shortage", { p_id: sh1[0].id, p_resolution: "loss", p_user: null, p_note: "ضاع فعلاً" })).error && (await stock(whHolder, itemC)) === whAt1 - 4 && (await stock(loss, itemC)) === 0, "loss: the missing 4 leave the sender's custody");
     const t2 = await send(10);
     await partial(t2, 5);
     const sh2 = (await service.from("incidents").select("id").eq("transfer_id", t2)).data[0].id;
     const whBefore = await stock(whHolder, itemC);
-    ok(!(await mgrW.rpc("close_incident", { p_id: sh2, p_resolution: "found", p_holder: null, p_condition: null, p_note: "وُجدت" })).error && (await stock(whHolder, itemC)) === whBefore + 5, "found: the goods go back to the sender");
+    const drvBefore = await stock(await holder("user", "user_id", ids.driver), itemC);
+    ok(!(await admin.rpc("close_shortage", { p_id: sh2, p_resolution: "found", p_user: null, p_note: "وُجدت" })).error && (await stock(whHolder, itemC)) === whBefore - 5 && (await stock(await holder("user", "user_id", ids.driver), itemC)) === drvBefore + 5, "found (انوجدت): the missing 5 are delivered to the receiver");
     const rej = await send(2);
     await driver.rpc("respond_transfer", { p_id: rej, p_decision: "reject", p_note: "تالفة" });
     const ri = (await service.from("incidents").select("id, kind").eq("transfer_id", rej)).data ?? [];
@@ -169,6 +172,8 @@ export async function phase4Checks({ service, as, ok, ids }) {
     const i2 = await keeper.rpc("issue_request", { p_id: r2.data.id, p_from: whHolder });
     const line2 = (await service.from("transfer_lines").select("id").eq("transfer_id", i2.data.id).single()).data.id;
     await eng.rpc("respond_transfer", { p_id: i2.data.id, p_decision: "partial", p_lines: [{ line_id: line2, qty_received: 50 }], p_note: "ناقصة" });
+    const shReq = (await service.from("incidents").select("id").eq("transfer_id", i2.data.id).eq("kind", "shortage")).data?.[0];
+    if (shReq) await admin.rpc("close_shortage", { p_id: shReq.id, p_resolution: "loss", p_user: null, p_note: "فقدان" });
     for (const [idx, o] of others.entries()) {
       const rq = (await service.from("material_requests").insert({ doc_no: `TEST-5-R${idx}`, scope: "apartment", apartment_id: o.id, project_id: o.floors.buildings.project_id, status: "closed", color: "green" }).select("id").single()).data.id;
       await service.from("material_request_lines").insert({ request_id: rq, item_id: itemC, unit_id: unit, qty: 10, consumed: 10 + idx });
