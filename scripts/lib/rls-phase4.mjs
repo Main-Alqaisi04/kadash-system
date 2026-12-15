@@ -96,7 +96,8 @@ export async function phase4Checks({ service, as, ok, ids }) {
     await partial(t1, 6);
     const sh1 = (await service.from("incidents").select("id, kind, qty, status").eq("transfer_id", t1)).data ?? [];
     ok(sh1.length === 1 && sh1[0].kind === "shortage" && Number(sh1[0].qty) === 4, "a partial receipt opens a shortage incident for the missing 4");
-    const loss = (await service.from("holders").select("id").eq("kind", "loss").single()).data.id;
+    // V3 no longer parks anything in a "loss" holder (it may not exist at all after a reset): its balance is then 0
+    const loss = (await service.from("holders").select("id").eq("kind", "loss").maybeSingle()).data?.id ?? "00000000-0000-0000-0000-000000000000";
     ok(err(await mgrW.rpc("close_incident", { p_id: sh1[0].id, p_resolution: "no_action", p_holder: null, p_condition: null, p_note: "x" })).includes("USE_CLOSE_SHORTAGE"), "a V3 shortage is closed only through close_shortage (admin)");
     const whAt1 = await stock(whHolder, itemC);
     ok(!!(await mgrW.rpc("close_shortage", { p_id: sh1[0].id, p_resolution: "loss", p_user: null, p_note: "x" })).error, "only the admin closes a shortage");
