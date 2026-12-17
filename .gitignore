@@ -27,3 +27,8 @@ npm-debug.log*
 
 # screenshots of real data stay local (R1)
 /scripts/shots/FIX-R1/
+
+# owner screenshots (never commit)
+bugs/
+bugs2/
+bugs*/
