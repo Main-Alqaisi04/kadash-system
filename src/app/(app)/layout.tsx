@@ -22,7 +22,7 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
   const brand = await getBranding();
   const [{ count }, { data: fp }] = await Promise.all([
     supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null),
-    supabase.from("user_prefs").select("font_size").eq("user_id", user.id).maybeSingle(),
+    supabase.from("user_prefs").select("font_size, sun_mode").eq("user_id", user.id).maybeSingle(),
   ]);
   return (
     <AppShell
@@ -38,7 +38,7 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
       soundMuted={user.prefs.soundMuted}
       impersonation={user.impersonatedBy ? { adminName: user.impersonatedBy.name } : null}
     >
-      <FontSync size={((fp?.font_size as FontSize | undefined) ?? "normal")} />
+      <FontSync size={((fp?.font_size as FontSize | undefined) ?? "normal")} sun={!!fp?.sun_mode} />
       <LiveRefresh tables={["notifications"]} silent />
       {children}
     </AppShell>

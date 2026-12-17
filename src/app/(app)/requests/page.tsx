@@ -10,6 +10,7 @@ import { NewRequest } from "@/components/requests/new-request";
 import { ColorBadge } from "@/components/requests/color-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireScreen } from "@/lib/auth";
+import { getReceivers } from "@/lib/data/transfers";
 import { getItemOptions, getRequestTargets, listRequests } from "@/lib/data/waste";
 import { formatRelative } from "@/lib/format";
 import { COLOR_UI, REQUEST_STATUS_UI } from "@/lib/ui-labels";
@@ -28,7 +29,7 @@ async function List({ tab, userId, canNew, status }: { tab: string; userId: stri
   const base = tab === "approve" ? all.filter((r) => toApprove.has(r.id)) : tab === "all" ? all : all.filter((r) => r.requesterId === userId);
   const rows = status ? base.filter((r) => r.status === status) : base;
   if (!rows.length) {
-    return <EmptyState icon={ClipboardList} title={tab === "approve" ? "لا طلبات بانتظار اعتمادك" : "لا توجد طلبات"} description={canNew ? "أنشئ طلب مواد للشقة أو الطابق." : "تظهر هنا الطلبات عند وصولها."} />;
+    return <EmptyState icon={ClipboardList} title={tab === "approve" ? "لا طلبات بانتظار اعتمادك" : "لا توجد طلبات"} description={canNew ? "أنشئ طلب مواد لمشروعك: اختر المشروع ثم المواد (وكم تريد من كل مادة)." : "تظهر هنا الطلبات عند وصولها."} />;
   }
   return (
     <div className="space-y-3">
@@ -58,15 +59,27 @@ export default async function Page({ searchParams }: PageProps<"/requests">) {
   const sp = await searchParams;
   const tab = typeof sp.tab === "string" ? sp.tab : "mine";
   const canNew = user.isAdmin || user.access.has("projects.requests");
-  const [targets, items] = canNew ? await Promise.all([getRequestTargets(), getItemOptions(true)]) : [[], []];
+  const supabase = await createClient();
+  const [[targets, items, receivers, { data: whs }], { data: ap }, { count: waiting }] = await Promise.all([
+    canNew ? Promise.all([getRequestTargets(), getItemOptions(true), getReceivers(), supabase.from("warehouses").select("id, name, kind, keeper_id").eq("active", true).order("name")]) : Promise.resolve([[] as Awaited<ReturnType<typeof getRequestTargets>>, [] as Awaited<ReturnType<typeof getItemOptions>>, [] as Awaited<ReturnType<typeof getReceivers>>, { data: [] as { id: string; name: string; kind: string; keeper_id: string | null }[] }] as const),
+    supabase.from("settings").select("value").eq("key", "approvals").maybeSingle(),
+    supabase.from("tasks").select("id", { count: "exact", head: true }).eq("assignee_id", user.id).eq("type", "approval").eq("status", "open"),
+  ]);
+  // «بانتظار اعتمادي» only matters when material requests need an approval (or something already waits for this user)
+  const rule = (ap?.value as { ops?: { material_request?: { required?: boolean } }; material_requests?: { green_auto?: boolean } } | null) ?? {};
+  const needsApproval = (rule.ops?.material_request?.required ?? true) && !(rule.material_requests?.green_auto ?? true);
   const TABS = [
     ["mine", "طلباتي"],
-    ["approve", "بانتظار اعتمادي"],
+    ...(needsApproval || (waiting ?? 0) > 0 ? [["approve", "بانتظار اعتمادي"]] : []),
     ["all", "الكل"],
   ];
+  const sendTo = {
+    warehouses: ((whs ?? []) as { id: string; name: string; kind: string; keeper_id: string | null }[]).filter((w) => w.keeper_id).map((w) => ({ id: w.keeper_id as string, label: w.name, main: w.kind === "main" })),
+    people: receivers.filter((r) => r.kind === "user").map((r) => ({ id: r.ref, name: r.label, role: r.sub })),
+  };
   return (
     <>
-      <PageHeader title="طلبات المواد" description="اختر المشروع ثم الطابق (اختياري) ثم المواد. اللون يقارن الكمية بالمعدل المتوقع." actions={<div className="flex flex-wrap gap-2"><ExportMenu section="requests" />{canNew && targets.length > 0 ? <NewRequest targets={targets} items={items} /> : null}</div>} />
+      <PageHeader title="طلبات المواد" description="اختر المشروع ثم الطابق (اختياري) ثم المواد. اللون يقارن الكمية بالمعدل المتوقع." actions={<div className="flex flex-wrap gap-2"><ExportMenu section="requests" />{canNew && targets.length > 0 ? <NewRequest targets={targets} items={items} sendTo={sendTo} /> : null}</div>} />
       <div className="mb-3 space-y-3">
         <LiveRefresh tables={["material_requests", "tasks"]} />
         <div className="flex flex-wrap gap-2" role="tablist">

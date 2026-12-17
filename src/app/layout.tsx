@@ -34,7 +34,7 @@ export const viewport: Viewport = {
 };
 
 // Applies local UI preferences before first paint (no flash): "خط كبير" and the collapsed sidebar.
-const fontSizeScript = `try{var c=document.documentElement.classList;var f=localStorage.getItem('ops-font-size');if(f==='xlarge')c.add('font-xlarge');else if(f==='large'||(f===null&&localStorage.getItem('ops-font-large')==='1'))c.add('font-large');if(localStorage.getItem('ops-sidebar-collapsed')==='1')c.add('sidebar-collapsed')}catch(e){}`;
+const fontSizeScript = `try{var c=document.documentElement.classList;var f=localStorage.getItem('ops-font-size');if(f==='xlarge')c.add('font-xlarge');else if(f==='small')c.add('font-small');else if(f==='large'||(f===null&&localStorage.getItem('ops-font-large')==='1'))c.add('font-large');if(localStorage.getItem('ops-sun')==='1')c.add('sun');if(localStorage.getItem('ops-sidebar-collapsed')==='1')c.add('sidebar-collapsed')}catch(e){}`;
 
 // iPhone Safari "Request Desktop Website" keeps width=device-width but sends a Macintosh UA with touch: give it a desktop-wide viewport once (no user switch).
 const iosDesktopScript = `try{if(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1&&screen.width<800){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m)}m.content='width=1100, viewport-fit=cover'}}catch(e){}`;
