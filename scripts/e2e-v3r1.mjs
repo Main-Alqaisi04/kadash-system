@@ -170,27 +170,23 @@ try {
   ok(await keeper.evaluate(`!!document.querySelector('[data-testid="request-banner"]')`), "the delivery screen shows the request banner");
   await shot(keeper, "keeper-delivery-step1-prefilled");
   await fillInput(keeper, `كمية ${CEM}`, "8");
-  await jsClick(keeper, "التالي");
-  await sleep(700);
   await pickPerson(keeper, "أحمد");
-  await shot(keeper, "keeper-delivery-step2-person");
-  await jsClick(keeper, "التالي");
+  await shot(keeper, "keeper-delivery-one-page");
+  await jsClick(keeper, "تسليم لـ");
   await sleep(700);
-  await shot(keeper, "keeper-delivery-step3-summary");
-  await jsClick(keeper, "تأكيد التسليم");
-  ok(await keeper.waitForText("تم التسليم"), "delivery sent (بالطريق)");
+  ok(await keeper.waitForText("تم ✓ التسليم"), "delivery sent (بالطريق), undo bar shown");
   await shot(keeper, "keeper-delivery-done");
   const t1 = (await service.from("transfers").select("id, status, material_request_id").eq("type", "issue").order("created_at", { ascending: false }).limit(1).single()).data;
   ok(t1.status === "pending" && t1.material_request_id === req.id, "the transfer is بالطريق and linked to the request");
   ok((await service.from("material_requests").select("status").eq("id", req.id).single()).data.status === "issued", "the request is marked issued");
 
-  console.log("3. Driver «استلام الكل»");
+  console.log("3. Driver «استلمت الكل»");
   await driver.login("driver");
   await driver.goto("/home");
   await shot(driver, "driver-home");
   await driver.goto(`/transfers/${t1.id}`);
   await shot(driver, "driver-receipt");
-  await driver.click("استلام الكل", "button");
+  await driver.click("استلمت الكل", "button");
   ok(await driver.waitForText("تم الاستلام"), "the driver confirms everything in one tap");
   await shot(driver, "driver-received");
   const drvH = await holderOf("user", "user_id", users.driver);
@@ -272,7 +268,7 @@ try {
   await until(async () => ((await service.from("incidents").select("id").neq("kind", "shortage")).data ?? []).length > 0);
   const dmg = (await service.from("incidents").select("id, kind").neq("kind", "shortage").order("created_at", { ascending: false }).limit(1)).data ?? [];
   ok(dmg.length === 1, "a damage report is filed");
-  await eng.click("استلام الكل", "button");
+  await eng.click("استلمت الكل", "button");
   await shot(eng, "engineer-tool-received");
 
   console.log("9. Return of custody from a person to the main warehouse");

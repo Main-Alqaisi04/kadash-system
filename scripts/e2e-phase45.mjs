@@ -225,7 +225,7 @@ try {
   const iss = await keeperDb.rpc("create_transfer", { p_type: "issue", p_from: whHolder, p_to_kind: "apartment", p_to_ref: apt.id, p_to_project: proj, p_confirmer: engId, p_chain: null, p_lines: [{ item_id: consId, qty: 50, condition: "new" }], p_notes: null, p_request: r1.id });
   ok(!iss.error, "keeper delivers the request", iss.error?.message);
   await eng.goto(`/transfers/${iss.data.id}`);
-  await eng.click("استلام الكل", "button");
+  await eng.click("استلمت الكل", "button");
   ok(await eng.waitForText("تم الاستلام"), "engineer confirms receipt");
   ok((await service.from("material_requests").select("status").eq("id", r1.id).single()).data.status === "in_use", "request in use");
   const aptHolder = await holderOf("apartment", "apartment_id", apt.id, proj);

@@ -94,7 +94,7 @@ try {
   const dtxt = await phone.text();
   ok(dtxt.includes("شحنات معلقة في عهدتي") || dtxt.includes("قائمة المواد للتأكيد والتسليم"), "driver sees the pending shipment");
   ok(dtxt.includes("قائمة المواد للتأكيد والتسليم"), "checklist card");
-  ok(dtxt.includes("استلام الكل") && dtxt.includes("تعديل أو رفض"), "two big answer buttons (V3: استلام الكل / تعديل أو رفض)");
+  ok(dtxt.includes("استلمت الكل") && dtxt.includes("تعديل"), "answer buttons (R1: استلمت الكل / تعديل)");
   await shot(phone, "03-driver-after");
 
   console.log("4. Keeper (design-refs/05)");
@@ -114,21 +114,21 @@ try {
   await phone.goto("/maintenance/jobs");
   const ttxt = await phone.text();
   ok(ttxt.includes("مهمة صيانة جارية - معلقة") && ttxt.includes("ملاحظة المدير") && ttxt.includes("عاجل"), "task card: strip, manager note, urgent pill");
-  ok(["الوصول للموقع", "المواد المستخدمة", "توثيق العمل بالصور", "تقرير العمل"].every((x) => ttxt.includes(x)), "four numbered steps");
+  ok(["الوصول للموقع", "المواد المستخدمة", "صور قبل / بعد", "ملاحظة", "توقيع الزبون"].every((x) => ttxt.includes(x)), "numbered steps (R1 62)");
   ok(ttxt.includes("تم الوصول وبدء الصيانة") && ttxt.includes("صورة قبل الإصلاح") && ttxt.includes("صورة بعد الإصلاح"), "arrived step green, before/after tiles");
-  ok(ttxt.includes("تم إنجاز الصيانة - إنهاء العملية"), "wide finish button");
+  ok(ttxt.includes("خلصت - إنهاء الصيانة"), "wide finish button");
   await shot(phone, "01-technician-after");
 
   console.log("6. Admin dashboard (design-refs/04) and customisation");
   await desk.logout(); await desk.login("admin");
   await desk.goto("/dashboard");
-  ok((await desk.text()).includes("مواد ناقصة") && (await desk.text()).includes("بحاجة لإجراء"), "V3 default dashboard: 4 numbers + بحاجة لإجراء");
+  ok((await desk.text()).includes("مواد ناقصة") && (await desk.text()).includes("بدها إجراء منك"), "R1 default dashboard: numbers + بدها إجراء منك");
   await showAllDashboard(service, "admin");
   await desk.goto("/dashboard");
   const atxt = await desk.text();
   ok(["الطلبات المعلقة", "الحالات الحرجة", "مهام الصيانة الجارية", "طلبات بانتظار الاعتماد", "تقييمات الزبائن"].every((x) => atxt.includes(x)), "five KPI cards");
   ok(atxt.includes("نبض الشركة") && atxt.includes("تنبيهات تجاوز الاستهلاك") && atxt.includes("طلبات بانتظار الاعتماد الإجباري") && atxt.includes("متابعة التقييم"), "feed, alerts, approvals, evaluation tracker");
-  ok(await desk.evaluate(`!!document.querySelector('a[href="/api/dashboard/export?format=xlsx"]') && !!document.querySelector('a[href="/api/dashboard/export?format=pdf"]')`), "Excel and PDF buttons");
+  ok(await desk.evaluate(`!!document.querySelector('button[aria-label="تنزيل"]')`), "download menu (Excel / PDF)");
   const x = await fetch(`http://localhost:3000/api/dashboard/export?format=xlsx`).then((r) => r.status);
   ok(x === 401 || x === 307 || x === 200, "export route answers", String(x));
   await shot(desk, "04-dashboard-after");
@@ -204,19 +204,7 @@ try {
   const bar3 = await phone.evaluate(`document.querySelector('nav[aria-label="التنقل السفلي"]')?.innerText ?? ''`);
   ok(!bar3.includes("عهدتي"), "a screen the admin hid is gone from the role's menu", bar3.replace(/\n/g, " "));
 
-  console.log("9. Phone / desktop view");
-  await phone.goto("/account");
-  await phone.click("عرض سطح المكتب", "button");
-  await sleep(1200);
-  await phone.goto("/home");
-  const vp = await phone.evaluate(`document.querySelector('meta[name=viewport]')?.content ?? ''`);
-  ok(vp.includes("width=1100"), "desktop view applies a wide viewport", vp);
-  await phone.goto("/account");
-  await phone.click("عرض الهاتف", "button");
-  await sleep(1000);
-  await phone.goto("/home");
-  const vp2 = await phone.evaluate(`document.querySelector('meta[name=viewport]')?.content ?? ''`);
-  ok(vp2.includes("device-width"), "phone view is the default again", vp2);
+  // 9. the phone / desktop switch was removed in R1 (FIXES_R1 item 1): nothing to test here
 } catch (e) {
   failed++;
   console.log("  ✗ test crashed:", e.message);

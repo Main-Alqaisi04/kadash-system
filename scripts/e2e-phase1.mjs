@@ -65,13 +65,13 @@ try {
   ok((await admin.url()) === "/dashboard", "admin lands on اللوحة", await admin.url());
   const am = await menu(admin);
   ok(
-    JSON.stringify(am) === JSON.stringify(["تقييمات الشقق", "تقييمات الصيانة", "طلبات صيانة الزبائن", "رابط البوابة", "اللوحة", "المستخدمون", "الأدوار", "الإعدادات", "الرصيد الافتتاحي", "سجل التعديلات", "السجل (History)"]),
+    JSON.stringify(am) === JSON.stringify(["تقييمات الشقق", "تقييمات الصيانة", "طلبات صيانة الزبائن", "رابط البوابة", "اللوحة", "المستخدمون", "الإعدادات", "السجل (History)", "الأدوار", "سجل التعديلات"]),
     "admin main menu = الزبائن + management screens",
     am.join("،"),
   );
   await admin.click("المزيد", "nav[aria-label='القائمة الرئيسية'] button");
   const tiles = await admin.evaluate("[...document.querySelectorAll('nav[aria-label=\"المزيد\"] a')].map(a => a.innerText.trim())");
-  ok(tiles.length === 25 && tiles.includes("استلام بضاعة") && tiles.includes("شاشتي"), `المزيد panel has the 25 operational screens (${tiles.length})`);
+  ok(tiles.length === 26 && tiles.includes("استلام بضاعة") && tiles.includes("شاشتي"), `المزيد panel has the 26 operational screens (${tiles.length})`);
   await admin.press("Escape");
   await admin.goto("/users");
   ok((await admin.text()).includes("مدير النظام") && (await admin.text()).includes("محمود"), "users list loads");

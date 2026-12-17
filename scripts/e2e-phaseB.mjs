@@ -94,7 +94,9 @@ try {
   console.log("4. Balance correction");
   const cor = await admin.rpc("correct_balance", { p_holder: dh, p_item: it.id, p_cond: "new", p_new_qty: 4, p_reason: "جرد فحصB" });
   ok(!cor.error && (await bal(dh, it.id)) === 4, "balance set to 4 by a correction movement", err(cor));
-  ok(!!(await admin.rpc("correct_balance", { p_holder: dh, p_item: it.id, p_cond: "new", p_new_qty: 3, p_reason: "" })).error, "a reason is required");
+  const noReason = await admin.rpc("correct_balance", { p_holder: dh, p_item: it.id, p_cond: "new", p_new_qty: 3, p_reason: "" });
+  ok(!noReason.error && (await bal(dh, it.id)) === 3, "a reason is optional (R1 13)", err(noReason));
+  await admin.rpc("correct_balance", { p_holder: dh, p_item: it.id, p_cond: "new", p_new_qty: 4, p_reason: "رجوع فحصB" });
   ok(!!(await driver.rpc("correct_balance", { p_holder: dh, p_item: it.id, p_cond: "new", p_new_qty: 3, p_reason: "x" })).error, "an employee cannot correct");
   const crd = (await service.from("transfers").select("type").eq("reason", "جرد فحصB")).data ?? [];
   ok(crd.length === 1 && crd[0].type === "correction", "the correction is a new movement with its reason");
