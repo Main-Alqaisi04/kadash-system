@@ -1,6 +1,7 @@
 import "server-only";
 import type { CurrentUser } from "@/lib/auth";
 import { describe } from "@/lib/audit-format";
+import { ammanDay } from "@/lib/format";
 import type { Tone } from "@/lib/dashboard/cards";
 import { createClient } from "@/lib/supabase/server";
 import { ITEM_CLASS_UI, ITEM_SOURCE_UI } from "@/lib/ui-labels";
@@ -36,8 +37,7 @@ async function recentTransfers(): Promise<TransferLite[]> {
   return (data ?? []) as TransferLite[];
 }
 
-const startOfToday = () => new Date(new Date().setHours(0, 0, 0, 0)).getTime();
-const isToday = (iso: string | null) => !!iso && new Date(iso).getTime() >= startOfToday();
+const isToday = (iso: string | null) => !!iso && ammanDay(iso) === ammanDay();
 const DONE = ["confirmed", "partial", "closed"];
 
 export type CardData = {
@@ -163,7 +163,7 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
     const lateHours = Number((sla?.value as { incident?: { late?: number } } | null)?.incident?.late ?? 72);
     const open = (rows ?? []) as unknown as { id: string; doc_no: string; kind: string; created_at: string; items: { name: string } | null }[];
     const isLate = (iso: string) => Date.now() - new Date(iso).getTime() >= lateHours * 3_600_000;
-    const { count: today } = await supabase.from("incidents").select("id", { count: "exact", head: true }).gte("created_at", new Date(startOfToday()).toISOString());
+    const { count: today } = await supabase.from("incidents").select("id", { count: "exact", head: true }).gte("created_at", new Date(`${ammanDay()}T00:00:00+03:00`).toISOString());
     const KIND: Record<string, string> = { damaged: "تلف", lost: "فقد", shortage: "نقص", rejected: "رفض" };
     return {
       metrics: [
@@ -272,14 +272,15 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
     const late = pending.filter((r) => r.sent_at && Date.now() - new Date(r.sent_at).getTime() >= lateHours * 3_600_000);
     return {
       metrics: [
-        { label: "استُلم", value: moves.filter((r) => r.type === "issue" && DONE.includes(r.status) && isToday(r.confirmed_at)).length, tone: "info" as const },
-        { label: "بالطريق", value: pending.length, tone: "warning" as const },
-        { label: "سُلّم اليوم", value: moves.filter((r) => r.type === "handover" && DONE.includes(r.status) && isToday(r.confirmed_at)).length, tone: "success" as const },
-        { label: "متأخر", value: late.length, tone: "danger" as const },
+        { label: "استُلم", value: moves.filter((r) => r.type === "issue" && DONE.includes(r.status) && isToday(r.confirmed_at)).length, tone: "info" as const, href: "/transfers?view=received" },
+        { label: "بالطريق", value: pending.length, tone: "warning" as const, href: "/transfers" },
+        { label: "سُلّم اليوم", value: moves.filter((r) => r.type === "handover" && DONE.includes(r.status) && isToday(r.confirmed_at)).length, tone: "success" as const, href: "/transfers?view=handed" },
+        { label: "متأخر", value: late.length, tone: "danger" as const, href: "/transfers?view=late" },
       ],
       items: latest.map((t) => ({
         id: t.id,
         text: `${t.docNo} · ${t.from ?? "—"} ← ${t.to ?? "—"} · بانتظار التأكيد`,
+        href: `/transfers/${t.id}`,
         at: t.at ?? undefined,
         tone: "warning" as const,
       })),

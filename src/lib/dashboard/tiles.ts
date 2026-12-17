@@ -1,4 +1,4 @@
-import { AlertTriangle, ClipboardList, Clock, PackageMinus, PackageSearch, Smile, Truck, UserPlus, Wrench, ArrowLeftRight, Boxes, FileWarning, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ClipboardList, Clock, PackageMinus, Smile, Truck, UserPlus, Wrench, ArrowLeftRight, Boxes, FileWarning, type LucideIcon } from "lucide-react";
 import type { DashNumbers } from "@/lib/data/dashboard-v3";
 
 export type TileDef = { key: string; label: string; icon: LucideIcon; href: string; value: (n: DashNumbers) => number; tone: (v: number) => "danger" | "warning" | "info" | "success" };
@@ -18,7 +18,8 @@ export const TILES: TileDef[] = [
   { key: "lowStock", label: "مواد قربت تخلص", icon: Boxes, href: "/warehouse/stock?low=1", value: (n) => n.lowStock, tone: red },
   { key: "newUsers", label: "تسجيلات جديدة", icon: UserPlus, href: "/users?new=1", value: (n) => n.newUsers, tone: blue },
   { key: "todayTransfers", label: "تحويلات اليوم", icon: ArrowLeftRight, href: "/transfers?today=1", value: (n) => n.todayTransfers, tone: blue },
-  { key: "oldCustody", label: "عهد قديمة", icon: PackageSearch, href: "/home?old=1", value: (n) => n.oldCustody, tone: yellow },
+  { key: "runningMaintenance", label: "صيانة جارية", icon: Wrench, href: "/maintenance?status=in_progress", value: (n) => n.runningMaintenance, tone: blue },
+  { key: "approvals", label: "بانتظار الاعتماد", icon: ClipboardList, href: "/requests?tab=approve", value: (n) => n.awaitingApproval + n.closeApprovals, tone: yellow },
   { key: "openReports", label: "بلاغات مفتوحة", icon: FileWarning, href: "/reports", value: (n) => n.openReports, tone: red },
   { key: "newItems", label: "مواد جديدة للمراجعة", icon: AlertTriangle, href: "/items?review=1", value: (n) => n.newItems, tone: yellow },
 ];

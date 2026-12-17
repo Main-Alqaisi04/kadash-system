@@ -1,10 +1,7 @@
-/* eslint-disable @next/next/no-html-link-for-pages -- file downloads, not pages */
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { Download, FileText } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { buttonVariants } from "@/components/ui/button";
-import { AlertsBlock, ApprovalsBlock, EvalTrackerBlock, FeedBlock, KpiRow } from "@/components/dashboard/blocks";
+import { AlertsBlock, ApprovalsBlock, EvalTrackerBlock, FeedBlock } from "@/components/dashboard/blocks";
 import { CustomizableDashboard, type Block } from "@/components/dashboard/customizable";
 import { LateMaintenance, LowStock, NeedsAction, QuickLinks, TodayMovement } from "@/components/dashboard/v3-blocks";
 import { getDashNumbers } from "@/lib/data/dashboard-v3";
@@ -55,7 +52,6 @@ export default async function DashboardPage() {
     { key: "v3.late", title: "بلاغات صيانة متأخرة", span: "half", node: <Suspense fallback={fallback}><LateMaintenance /></Suspense> },
     { key: "v3.low", title: "مواد قربت تخلص", span: "half", node: <Suspense fallback={fallback}><LowStock /></Suspense> },
     { key: "v3.links", title: "روابط سريعة", span: "full", node: <QuickLinks /> },
-    { key: "kpi", title: t("kpi", "الأرقام العلوية"), span: "full", node: <Suspense fallback={<Skeleton className="h-28 w-full rounded-xl" />}><KpiRow /></Suspense> },
     { key: "feed", title: t("feed", "نبض الشركة - الحركات اللحظية"), span: "half", node: <Suspense fallback={fallback}><FeedBlock user={user} title={t("feed", "نبض الشركة - الحركات اللحظية")} /></Suspense> },
     { key: "alerts", title: t("alerts", "تنبيهات تجاوز الاستهلاك"), span: "half", node: <Suspense fallback={fallback}><AlertsBlock title={t("alerts", "تنبيهات تجاوز الاستهلاك والتحذيرات (أحمر وأصفر)")} /></Suspense> },
     { key: "approvals", title: t("approvals", "طلبات بانتظار الاعتماد الإجباري"), span: "half", node: <Suspense fallback={fallback}><ApprovalsBlock title={t("approvals", "طلبات بانتظار الاعتماد الإجباري")} /></Suspense> },

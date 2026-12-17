@@ -1,35 +1,18 @@
 import { EvalTracker } from "@/components/dashboard/eval-tracker";
 import { getTrackedCycles } from "@/lib/data/eval-tracking";
 import Link from "next/link";
-import { Activity, AlertTriangle, CheckCircle2, ClipboardList, ListChecks, Package, Star, ThumbsUp, TriangleAlert, Truck, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, ListChecks, Package, TriangleAlert, Truck, Wrench, type LucideIcon } from "lucide-react";
 import { CloseApprovalButtons } from "@/components/team/close-approval-buttons";
-import { IconTile, KpiCard, SectionCard } from "@/components/common/kit";
+import { IconTile, SectionCard } from "@/components/common/kit";
 import { StatusBadge, type StatusTone } from "@/components/common/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { describe } from "@/lib/audit-format";
 import type { CurrentUser } from "@/lib/auth";
 import { getAudit, getNames, listUsers } from "@/lib/data/admin";
-import { getKpis } from "@/lib/data/kpis";
 import { listRequests } from "@/lib/data/waste";
 import { formatNumber, formatRelative } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
-
-/** Top row of 5 KPI cards (design-refs/04). */
-export async function KpiRow() {
-  const k = await getKpis();
-  const pct = k.satisfiedPct;
-  const pctTone: StatusTone = pct == null ? "neutral" : pct >= 80 ? "success" : pct >= 60 ? "warning" : "danger";
-  return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" data-testid="top-numbers">
-      <KpiCard label="الطلبات المعلقة" value={formatNumber(k.pending)} icon={ClipboardList} tone={k.pending ? "info" : "success"} href="/home" />
-      <KpiCard label="الحالات الحرجة / تجاوز الاستهلاك" value={formatNumber(k.critical)} suffix={k.critical ? "(أحمر)" : undefined} icon={AlertTriangle} tone={k.critical ? "danger" : "success"} href="/reports" />
-      <KpiCard label="مهام الصيانة الجارية" value={formatNumber(k.maintenance)} icon={Wrench} tone={k.maintenance ? "info" : "neutral"} href="/maintenance" />
-      <KpiCard label="طلبات بانتظار الاعتماد" value={formatNumber(k.approvals)} icon={CheckCircle2} tone={k.approvals ? "warning" : "success"} href="/team" />
-      <KpiCard label="تقييمات الزبائن" value={pct == null ? "—" : formatNumber(pct)} suffix={pct == null ? undefined : "%"} icon={ThumbsUp} tone={pctTone} href="/customers/ratings" />
-    </div>
-  );
-}
 
 const NOISY = new Set(["tasks", "transfer_lines", "ticket_events", "notifications", "user_prefs", "sla_marks", "message_recipients"]);
 

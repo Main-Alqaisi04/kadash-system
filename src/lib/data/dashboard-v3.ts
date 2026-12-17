@@ -3,8 +3,8 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
 export type DashNumbers = {
-  shortages: number; transit: number; urgentMaintenance: number; newRequests: number; awaitingApproval: number; closeApprovals: number;
-  newRatings: number; maintRequests: number; lateMaintenance: number; newItems: number; newUsers: number; todayTransfers: number; oldCustody: number; lowStock: number; openReports: number;
+  shortages: number; transit: number; urgentMaintenance: number; runningMaintenance: number; newRequests: number; awaitingApproval: number; closeApprovals: number;
+  newRatings: number; maintRequests: number; lateMaintenance: number; newItems: number; newUsers: number; todayTransfers: number; lowStock: number; openReports: number;
 };
 
 /** Every dashboard counter in ONE database call (dash_counts); RLS decides what the user may count. */
@@ -14,9 +14,9 @@ export const getDashNumbers = cache(async (): Promise<DashNumbers> => {
   const d = (data ?? {}) as Record<string, number>;
   const n = (k: string) => Number(d[k] ?? 0);
   return {
-    shortages: n("shortages"), transit: n("transit"), urgentMaintenance: n("urgent_maint"), newRequests: n("new_requests"), awaitingApproval: n("awaiting"), closeApprovals: n("close_approvals"),
+    shortages: n("shortages"), transit: n("transit"), urgentMaintenance: n("urgent_maint"), runningMaintenance: n("running_maint"), newRequests: n("new_requests"), awaitingApproval: n("awaiting"), closeApprovals: n("close_approvals"),
     newRatings: n("new_ratings"), maintRequests: n("maint_requests"), lateMaintenance: n("late_maint"), newItems: n("new_items"), newUsers: n("new_users"), todayTransfers: n("today_transfers"),
-    oldCustody: n("old_custody"), lowStock: n("low_stock"), openReports: n("open_reports"),
+    lowStock: n("low_stock"), openReports: n("open_reports"),
   };
 });
 
