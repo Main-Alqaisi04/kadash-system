@@ -107,7 +107,7 @@ const otherType = types.find((t) => t.id !== apt.apartment_type_id);
 await cleanup();
 const mk = async (name, cls) => (await service.from("items").insert({ name, unit_id: unit, item_class: cls, source: "manual" }).select("id").single()).data.id;
 const consId = await mk(CONS, "consumable");
-const toolId = await mk(TOOL, "asset");
+const toolId = await mk(TOOL, "tool");
 const started = new Date().toISOString();
 const holderOf = async (kind, col, ref, project = null) => {
   let q = service.from("holders").select("id").eq("kind", kind).eq(col, ref);

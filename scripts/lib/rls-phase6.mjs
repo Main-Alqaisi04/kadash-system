@@ -103,14 +103,11 @@ export async function phase6Checks({ service, as, ok, ids }) {
     // ---- technician steps
     ok(!!(await driver.rpc("start_ticket", { p_id: id1 })).error, "only the assigned technician starts it");
     ok(!(await tech.rpc("start_ticket", { p_id: id1 })).error, "technician: وصلت وبدأت الصيانة");
-    ok(err(await tech.rpc("complete_ticket", { p_id: id1, p_summary: "تم", p_materials: [] })).includes("PHOTOS_REQUIRED"), "completion needs before and after photos");
-    await tech.rpc("add_ticket_photo", { p_id: id1, p_kind: "before", p_path: "ticket/test6-before.jpg" });
-    ok(err(await tech.rpc("complete_ticket", { p_id: id1, p_summary: "تم", p_materials: [] })).includes("PHOTOS_REQUIRED"), "a before photo alone is not enough");
-    await tech.rpc("add_ticket_photo", { p_id: id1, p_kind: "after", p_path: "ticket/test6-after.jpg" });
-    ok(err(await tech.rpc("complete_ticket", { p_id: id1, p_summary: "", p_materials: [] })).includes("NOTE_REQUIRED"), "a work description is required");
+    // R1 62: photos and the written report are optional; the customer signs or a reason is given
+    ok(err(await tech.rpc("complete_ticket", { p_id: id1, p_summary: "", p_materials: [] })).includes("SIGNATURE_REQUIRED"), "completion needs a signature or a reason");
     // stock for the technician
     const cable = (await service.from("items").insert({ name: "فحص6 كابل", unit_id: unit, item_class: "consumable", source: "manual" }).select("id").single()).data.id;
-    const rod = (await service.from("items").insert({ name: "فحص6 مثقاب", unit_id: unit, item_class: "asset", source: "manual" }).select("id").single()).data.id;
+    const rod = (await service.from("items").insert({ name: "فحص6 مثقاب", unit_id: unit, item_class: "tool", source: "manual" }).select("id").single()).data.id;
     await keeper.rpc("receive_goods", { p_warehouse: wh, p_party: null, p_lines: [{ item_id: cable, qty: 10, condition: "new" }] });
     const whH = (await service.from("holders").select("id").eq("kind", "warehouse").eq("warehouse_id", wh).is("project_id", null).single()).data.id;
     const iss = await keeper.rpc("create_transfer", { p_type: "issue", p_from: whH, p_to_kind: "user", p_to_ref: ids.tech, p_to_project: null, p_confirmer: null, p_chain: null, p_lines: [{ item_id: cable, qty: 5, condition: "new" }] });
@@ -118,8 +115,8 @@ export async function phase6Checks({ service, as, ok, ids }) {
     const techH = (await service.from("holders").select("id").eq("kind", "user").eq("user_id", ids.tech).is("project_id", null).single()).data.id;
     const bal = async () => ((await service.from("v_stock").select("qty").eq("holder_id", techH).eq("item_id", cable)).data ?? []).reduce((n, r) => n + Number(r.qty), 0);
     ok((await bal()) === 5, "the technician holds 5 cables");
-    ok(err(await tech.rpc("complete_ticket", { p_id: id1, p_summary: "تم", p_materials: [{ item_id: rod, qty: 1, condition: "new" }] })).includes("ASSET_NOT_CONSUMABLE"), "tools cannot be listed as used materials");
-    const done = await tech.rpc("complete_ticket", { p_id: id1, p_summary: "غيّرت القاطع", p_materials: [{ item_id: cable, qty: 2, condition: "new" }] });
+    ok(err(await tech.rpc("complete_ticket", { p_id: id1, p_summary: "تم", p_materials: [{ item_id: rod, qty: 1, condition: "new" }], p_skip_reason: "الزبون غير موجود" })).includes("ASSET_NOT_CONSUMABLE"), "tools cannot be listed as used materials");
+    const done = await tech.rpc("complete_ticket", { p_id: id1, p_summary: "غيّرت القاطع", p_materials: [{ item_id: cable, qty: 2, condition: "new" }], p_skip_reason: "الزبون غير موجود" });
     ok(!done.error, "technician completes with materials", done.error?.message);
     ok((await bal()) === 3, "2 cables left his custody");
     ok(((await service.from("transfers").select("id").eq("type", "consume").not("ticket_id", "is", null).eq("ticket_id", id1)).data ?? []).length === 1, "the movement is tied to the ticket");

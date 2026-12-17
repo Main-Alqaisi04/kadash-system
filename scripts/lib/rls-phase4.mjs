@@ -45,7 +45,7 @@ export async function phase4Checks({ service, as, ok, ids }) {
   await cleanup();
   const mk = async (name, cls) => (await service.from("items").insert({ name, unit_id: unit, item_class: cls, source: "manual" }).select("id").single()).data.id;
   const itemC = await mk("فحص5 زوايا", "consumable");
-  const itemA = await mk("فحص5 مثقاب", "asset");
+  const itemA = await mk("فحص5 مثقاب", "tool");
   const holder = async (kind, col, ref, project = null) => {
     let q = service.from("holders").select("id").eq("kind", kind);
     if (col) q = q.eq(col, ref);

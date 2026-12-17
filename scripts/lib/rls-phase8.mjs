@@ -34,7 +34,7 @@ export async function phase8Checks({ service, as, ok, ids }) {
     await service.from("impersonations").delete().gte("started_at", started);
   }
   await cleanup();
-  const item = (await service.from("items").insert({ name: "فحص8 أداة", unit_id: unit, item_class: "asset", source: "manual" }).select("id").single()).data.id;
+  const item = (await service.from("items").insert({ name: "فحص8 أداة", unit_id: unit, item_class: "tool", source: "manual" }).select("id").single()).data.id;
   const lastNotif = async (user, kind) => (await service.from("notifications").select("*").eq("user_id", user).eq("kind", kind).order("created_at", { ascending: false }).limit(1)).data?.[0];
   const notify = (user, sev, kind) => service.rpc("_notify", { p_user: user, p_sev: sev, p_kind: kind, p_title: "فحص8 " + kind, p_body: null, p_link: null });
 

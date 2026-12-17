@@ -37,7 +37,7 @@ export async function phase3Checks({ service, as, ok, ids }) {
   const mk = async (name, cls) =>
     (await service.from("items").insert({ name, unit_id: unit, item_class: cls, source: "manual" }).select("id").single()).data.id;
   const itemA = await mk("فحص3 إسمنت", "consumable");
-  const itemT = await mk("فحص3 مثقاب", "asset");
+  const itemT = await mk("فحص3 مثقاب", "tool");
 
   async function holderId(kind, ref, project = null) {
     let q = service.from("holders").select("id").eq("kind", kind);
