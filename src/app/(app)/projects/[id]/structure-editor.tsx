@@ -71,7 +71,7 @@ export function StructureEditor({ projectId, floors, canEdit }: { projectId: str
           <div>
             <label htmlFor="s-same" className="mb-1 block font-medium">نفس العدد لكل الطوابق</label>
             <div className="flex gap-2">
-              <Input id="s-same" inputMode="numeric" placeholder="شقق/طابق" value={same} onChange={(e) => setSame(e.target.value)} className="h-12 w-24 text-center text-lg font-bold" />
+              <Input id="s-same" inputMode="numeric" placeholder="العدد" value={same} onChange={(e) => setSame(e.target.value)} className="h-12 w-24 text-center text-lg font-bold" />
               <Button type="button" variant="outline" className="h-12" disabled={!num(same)} onClick={fillSame}>تعبئة</Button>
             </div>
           </div>

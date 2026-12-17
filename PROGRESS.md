@@ -203,3 +203,6 @@ Overrides for testing: `special` has the extra screen الأرصدة; `keeper` h
 - 66 one-tap approve straight from the notification: approvals already appear as tasks with approve/reject buttons on شاشتي; WhatsApp share of the weekly report not built.
 - 60 red counters on the bottom bar: skipped (would need a counters query on every page).
 - 85 PDF zip: separate downloads. 81: cannot be tested on a real iPhone; detection is tested with an iPhone user agent.
+
+## R1B (owner's phone test, 17 Dec): DONE
+FIXES_R1B.md section 0 (audit, `AUDIT_FIX_R1.md`) + items 3-10; items 1-2 were fixed earlier, 11 is later. Migrations 0078 (nav_counts), 0079 (dash_counts fix), 0080 (project structure + apartment area), 0081-0083 (delete guard, definer helper, retired screen placements). Report with the audit summary on top: `REPORT_FIX_R1B.md`. All e2e suites + rls:check pass; the DB was left at clean defaults with an EMPTY ledger (re-import the Excel). Next: wait for the owner's test.

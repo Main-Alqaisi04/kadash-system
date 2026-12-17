@@ -126,7 +126,7 @@ try {
   await showAllDashboard(service, "admin");
   await desk.goto("/dashboard");
   const atxt = await desk.text();
-  ok(["الطلبات المعلقة", "الحالات الحرجة", "مهام الصيانة الجارية", "طلبات بانتظار الاعتماد", "تقييمات الزبائن"].every((x) => atxt.includes(x)), "five KPI cards");
+  ok(["مواد ناقصة", "بالطريق", "طلبات جديدة", "صيانة عاجلة"].every((x) => atxt.includes(x)), "the default number tiles (R1B: the old KPI row is gone)");
   ok(atxt.includes("نبض الشركة") && atxt.includes("تنبيهات تجاوز الاستهلاك") && atxt.includes("طلبات بانتظار الاعتماد الإجباري") && atxt.includes("متابعة التقييم"), "feed, alerts, approvals, evaluation tracker");
   ok(await desk.evaluate(`!!document.querySelector('button[aria-label="تنزيل"]')`), "download menu (Excel / PDF)");
   const x = await fetch(`http://localhost:3000/api/dashboard/export?format=xlsx`).then((r) => r.status);

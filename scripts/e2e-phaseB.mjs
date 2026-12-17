@@ -59,7 +59,9 @@ try {
   ok((await service.from("items").select("category").eq("id", it.id).single()).data.category === `${NAME} كهرباء 2`, "renaming a group renames it on its items");
 
   console.log("2. Over-balance setting");
-  const wh = (await service.from("holders").select("id").eq("kind", "warehouse").limit(1).single()).data;
+  // the keeper's own warehouse (more than one warehouse may exist)
+  const keeperWh = (await service.from("warehouses").select("id").eq("keeper_id", await uid("keeper")).limit(1).single()).data;
+  const wh = (await service.from("holders").select("id").eq("kind", "warehouse").eq("warehouse_id", keeperWh.id).limit(1).single()).data;
   const keeper = await asUser("keeper");
   const driverId = await uid("driver");
   await service.from("settings").update({ value: { block_over_balance: false } }).eq("key", "custody");

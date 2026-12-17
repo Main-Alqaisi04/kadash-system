@@ -56,8 +56,8 @@ try {
   await admin.waitForText("معلق", 15000);
   const bell = await admin.evaluate(`document.querySelector('a[href="/notifications"]')?.getAttribute('aria-label') ?? ''`);
   ok(/غير مقروءة/.test(bell), "the bell shows an unread count", bell);
-  const top = await admin.evaluate(`document.querySelector('[data-testid=top-numbers]')?.innerText ?? ''`);
-  ok(["الطلبات المعلقة", "الحالات الحرجة", "مهام الصيانة الجارية", "طلبات بانتظار الاعتماد", "تقييمات الزبائن"].every((l) => top.includes(l)), "five top numbers", top.replace(/\n/g, " "));
+  const top = await admin.evaluate(`document.querySelector('[data-testid=four-numbers]')?.innerText ?? ''`);
+  ok(["مواد ناقصة", "بالطريق", "طلبات جديدة", "صيانة عاجلة"].every((l) => top.includes(l)), "the default number tiles (R1B: the old KPI row is gone)", top.replace(/\n/g, " "));
   ok(await admin.evaluate(`!!document.querySelector('[data-testid=live-feed]')`), "the live event feed is shown");
 
   console.log("3. فريقي: bulk approval");

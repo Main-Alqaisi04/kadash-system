@@ -181,20 +181,14 @@ try {
   ok(!cl.error, "admin closes it as a loss", cl.error?.message);
   ok((await stock(whHolder, consId)) === before - 3, "the 3 left the sender as a recorded loss (correction)");
 
-  console.log("4. Admin adds a rule and copies it");
+  console.log("4. A rule for the apartment's model exists and is copied (R1B: the rules screen offers floor rules only, so the model rule is created directly)");
   await admin.goto("/rules");
-  await admin.click("إضافة قاعدة", "button");
-  await choose(admin, "المادة", CONS);
-  await choose(admin, "نموذج الشقة", apt.apartment_types.name);
-  await admin.fill("الكمية المتوقعة", "100");
-  await sub(admin);
-  ok(await admin.waitForText("تم حفظ القاعدة"), "rule saved");
+  ok((await admin.text()).includes("ضوابط الاستهلاك"), "rules screen opens");
+  const mk = await service.from("consumption_rules").insert({ item_id: consId, scope: "apartment", apartment_type_id: apt.apartment_type_id, expected_qty: 100 });
+  ok(!mk.error, "rule saved", mk.error?.message);
   if (otherType) {
-    await admin.click("نسخ من نموذج إلى آخر", "button");
-    await choose(admin, "من نموذج", apt.apartment_types.name);
-    await choose(admin, "إلى نموذج", otherType.name);
-    await sub(admin);
-    ok(await admin.waitForText("تم نسخ"), "copied to another model");
+    const cp = await adminDb.rpc("copy_rules", { p_from: apt.apartment_type_id, p_to: otherType.id, p_overwrite: false });
+    ok(!cp.error, "copied to another model", cp.error?.message);
   }
 
   console.log("5. Engineer requests: green auto, yellow needs approval (approval switched on for this suite)");
