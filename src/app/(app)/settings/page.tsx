@@ -6,6 +6,9 @@ import { getDepartments, getRoles, getSettings, listUsers } from "@/lib/data/adm
 import { listParties, listProjects, listVehicles, listWarehouses } from "@/lib/data/projects";
 import type { AllSettings } from "@/lib/settings";
 import { DEFAULT_NAME, getBranding } from "@/lib/branding";
+import { getAdminSecurity } from "@/lib/admin-security";
+import { mailConfigured } from "@/lib/mail";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { SettingsTabs } from "./settings-tabs";
 
 export const metadata: Metadata = { title: "الإعدادات" };
@@ -30,6 +33,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     supabase.from("role_screens").select("role_id, screen_key, visible, placement, sort_order"),
     supabase.from("user_screens").select("user_id, screen_key, visible, placement, sort_order"),
   ]);
+  const sec = await getAdminSecurity(createAdminClient());
   const usedDepartments = new Set(users.map((u) => u.departmentId).filter(Boolean) as string[]);
   return (
     <>
@@ -40,6 +44,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         roles={roles.filter((r) => r.kind !== "employee")}
         departments={departments.map((d) => ({ ...d, used: usedDepartments.has(d.id) }))}
         aiKeySet={Boolean(process.env.AI_API_KEY)}
+        security={{
+          emailCode: sec.email_code,
+          testedAt: sec.tested_at,
+          mailReady: mailConfigured(),
+          admins: users.filter((u) => u.isActive && u.kind === "admin").map((u) => ({ id: u.id, name: u.fullName, hasEmail: !!u.contactEmail })),
+        }}
         labels={(settings.labels as Record<string, string>) ?? {}}
         brand={{ name: brand.name === DEFAULT_NAME ? "" : brand.name, logoUrl: brand.logoUrl }}
         menus={{

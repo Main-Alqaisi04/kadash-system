@@ -101,8 +101,10 @@ export async function createUserAction(input: CreateUserInput): Promise<CreateUs
 // ---------------------------------------------------------------------------
 export async function updateAccountAction(
   userId: string,
-  input: { fullName: string; username: string; phone: string },
+  input: { fullName: string; username: string; phone: string; contactEmail?: string },
 ): Promise<ActionResult> {
+  const contactEmail = clean(input.contactEmail ?? "");
+  if (contactEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) return { ok: false, error: "البريد الإلكتروني غير صحيح" };
   const fullName = clean(input.fullName);
   const username = normalizeUsername(input.username ?? "");
   if (fullName.length < 2) return { ok: false, error: "اكتب الاسم الكامل" };
@@ -120,7 +122,7 @@ export async function updateAccountAction(
     check(
       await supabase
         .from("users")
-        .update({ full_name: fullName, username, phone: clean(input.phone) || null, ...(renamed && !current!.auth_email ? { auth_email: authEmailOf(current!) } : {}) })
+        .update({ full_name: fullName, username, phone: clean(input.phone) || null, contact_email: contactEmail || null, ...(renamed && !current!.auth_email ? { auth_email: authEmailOf(current!) } : {}) })
         .eq("id", userId),
     );
   });

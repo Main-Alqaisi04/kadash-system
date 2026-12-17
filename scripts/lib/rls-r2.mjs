@@ -125,3 +125,51 @@ export async function r2ClearanceChecks({ service, as, ok, ids }) {
   await admin.rpc("admin_correct", { p_holder: (await admin.rpc("holder_for", { p_kind: "user", p_ref: ids.driver, p_project: null })).data, p_item: item, p_cond: "used", p_delta: -3, p_reason: "فحصR2 تنظيف" });
   // the item keeps its (zero-net) ledger lines, so it stays; restore-defaults removes items starting with فحص
 }
+
+/** Step 5: admin lock after 5 wrong attempts; device trust + one-time codes (the email itself is off: no keys) */
+export async function r2SecurityChecks({ service, as, ok, ids }) {
+  console.log("Round 2 · admin security");
+  const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
+  const lockOf = async (u) => (await service.from("users").select("failed_login_count, locked_until").eq("username", u).single()).data;
+  const fail = async (u) => (await service.rpc("register_failed_login", { p_username: u })).data;
+  // admin2: 5th wrong try locks
+  await service.from("users").update({ failed_login_count: 0, locked_until: null }).eq("username", "admin2");
+  let r = null;
+  for (let i = 0; i < 4; i++) r = await fail("admin2");
+  ok(r === null && (await lockOf("admin2")).locked_until === null, "an admin is not locked after 4 wrong tries");
+  r = await fail("admin2");
+  ok(!!r && !!(await lockOf("admin2")).locked_until, "an admin is locked after the 5th wrong try");
+  await service.from("users").update({ failed_login_count: 0, locked_until: null }).eq("username", "admin2");
+  // a driver keeps the old limit of 10
+  await service.from("users").update({ failed_login_count: 0, locked_until: null }).eq("username", "driver");
+  for (let i = 0; i < 9; i++) r = await fail("driver");
+  ok(r === null && (await lockOf("driver")).locked_until === null, "a normal account is not locked after 9 wrong tries");
+  r = await fail("driver");
+  ok(!!r, "a normal account is locked after the 10th");
+  const admin = await as("admin");
+  ok(!(await admin.rpc("admin_unlock_user", { p_user: ids.driver })).error && (await lockOf("driver")).locked_until === null, "the admin unlocks it");
+  // codes and devices
+  const hash = "h".repeat(8);
+  ok((await service.rpc("login_code_store", { p_user: ids.admin, p_hash: hash })).data === true, "a code is stored");
+  ok((await service.rpc("login_code_check", { p_user: ids.admin, p_hash: "wrong" })).data === false, "a wrong code is refused");
+  ok((await service.rpc("login_code_check", { p_user: ids.admin, p_hash: hash })).data === true, "the right code is accepted");
+  ok((await service.rpc("login_code_check", { p_user: ids.admin, p_hash: hash })).data === false, "a code works once");
+  await service.rpc("login_code_store", { p_user: ids.admin, p_hash: hash });
+  for (let i = 0; i < 5; i++) await service.rpc("login_code_check", { p_user: ids.admin, p_hash: "bad" });
+  ok((await service.rpc("login_code_check", { p_user: ids.admin, p_hash: hash })).data === false, "after 5 wrong tries even the right code is refused");
+  let stored = 0;
+  await service.from("login_codes").delete().eq("user_id", ids.admin);
+  for (let i = 0; i < 7; i++) if ((await service.rpc("login_code_store", { p_user: ids.admin, p_hash: hash })).data === true) stored++;
+  ok(stored === 5, "at most 5 codes an hour", String(stored));
+  await service.from("login_codes").delete().eq("user_id", ids.admin);
+  ok((await service.rpc("device_trusted", { p_user: ids.admin, p_hash: "dev1" })).data === false, "an unknown device is not trusted");
+  await service.rpc("device_trust", { p_user: ids.admin, p_hash: "dev1", p_label: "test" });
+  ok((await service.rpc("device_trusted", { p_user: ids.admin, p_hash: "dev1" })).data === true, "a trusted device is remembered");
+  ok(!(await admin.rpc("forget_devices", { p_user: ids.admin })).error && (await service.rpc("device_trusted", { p_user: ids.admin, p_hash: "dev1" })).data === false, "the admin can forget the devices");
+  ok(!!(await (await as("keeper")).rpc("forget_devices", { p_user: ids.admin })).error, "a keeper cannot forget devices");
+  ok(!!(await anon.rpc("device_trusted", { p_user: ids.admin, p_hash: "x" })).error, "anonymous cannot call device_trusted");
+  ok(!!(await admin.rpc("login_code_check", { p_user: ids.admin, p_hash: hash })).error, "even an admin session cannot call login_code_check");
+  ok(((await admin.from("login_codes").select("user_id")).data ?? []).length === 0 && ((await admin.from("trusted_devices").select("id")).data ?? []).length === 0, "codes and devices are invisible to every session");
+  const sec = (await service.from("settings").select("value").eq("key", "admin_security").single()).data.value;
+  ok(sec.email_code === false, "the email code is switched off by default");
+}

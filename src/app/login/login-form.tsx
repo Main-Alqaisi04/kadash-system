@@ -11,6 +11,9 @@ import { loginAction, type LoginState } from "./actions";
 export function LoginForm({ next, notice }: { next: string; notice?: string }) {
   const [state, formAction, pending] = useActionState<LoginState, FormData>(loginAction, {});
   const [show, setShow] = useState(false);
+  // controlled, so they survive the form reset after a submit (the code step re-sends them)
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const errors = state.fields ?? {};
 
   return (
@@ -38,7 +41,8 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
         <Input
           id="username"
           name="username"
-          defaultValue={state.username}
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
@@ -62,6 +66,8 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
           <Input
             id="password"
             name="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             type={show ? "text" : "password"}
             autoComplete="current-password"
             dir="ltr"
@@ -85,8 +91,18 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
         )}
       </div>
 
+      {state.needCode && (
+        <div className="space-y-2 rounded-md border border-info/40 bg-info/10 p-3">
+          <Label htmlFor="code" className="text-base">
+            رمز الدخول
+          </Label>
+          <p className="text-sm text-muted-foreground">جهاز جديد: أرسلنا رمزاً من 6 أرقام إلى <span dir="ltr">{state.needCode.to}</span>. صالح 10 دقائق.</p>
+          <Input id="code" name="code" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={8} dir="ltr" className="qty text-center text-xl tracking-widest" />
+        </div>
+      )}
+
       <Button type="submit" size="block" disabled={pending}>
-        {pending ? "جارٍ الدخول…" : "دخول"}
+        {pending ? "جارٍ الدخول…" : state.needCode ? "تأكيد الرمز" : "دخول"}
       </Button>
       <Link href="/register" className="flex h-12 items-center justify-center rounded-md border font-medium hover:bg-muted">
         تسجيل موظف جديد

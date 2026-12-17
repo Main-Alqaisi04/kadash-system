@@ -180,7 +180,7 @@ export function describe(row: AuditLike, names: Names): string {
 
   switch (row.action) {
     case "lock":
-      return `قفل حساب ${who} بعد 10 محاولات دخول خاطئة`;
+      return `قفل حساب ${who} بعد محاولات دخول خاطئة متكررة`;
     case "unlock":
       return `فتح قفل حساب ${who}`;
     case "signout":
