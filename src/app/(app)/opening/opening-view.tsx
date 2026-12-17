@@ -105,10 +105,17 @@ export function OpeningView({
     if (!f) return;
     if (f.size > MAX_FILE_BYTES) return setFileError("الملف أكبر من 10 ميغابايت.");
     setReading(true);
+    let stage = "read";
     try {
       const buf = await f.arrayBuffer();
+      stage = "parse";
       const [grids, hash] = await Promise.all([readGrids(buf), sha256(buf)]);
+      if (!grids.length || grids.every((g) => !g.rows.some((r) => r.some((c) => c !== null && c !== "")))) {
+        return setFileError("الملف فارغ: لا توجد بيانات في أي ورقة.");
+      }
+      stage = "layout";
       const layout = parseCustodyWorkbook(grids);
+      stage = "server";
       const check = await checkHashAction(hash);
       if (!layout.columns.length) {
         setFile(null);
@@ -120,8 +127,17 @@ export function OpeningView({
       setOverrides({});
       setDecisions({});
       setSkipErrors(false);
-    } catch {
-      setFileError("تعذرت قراءة الملف. تأكد أنه ملف Excel صالح.");
+    } catch (e) {
+      console.error("[opening] file import failed at stage:", stage, e);
+      setFileError(
+        stage === "parse"
+          ? "صيغة الملف غير صالحة: ليس ملف Excel (.xlsx أو .xls) سليماً."
+          : stage === "layout"
+            ? "تعذر فهم أعمدة الملف: تأكد أن الصفوف والأعمدة بنفس تنسيق ملف العهدة."
+            : stage === "server"
+              ? "تعذر الاتصال بالخادم للتحقق من الملف. حاول مرة أخرى."
+              : "تعذرت قراءة الملف من الجهاز. اختره من جديد.",
+      );
     } finally {
       setReading(false);
     }
