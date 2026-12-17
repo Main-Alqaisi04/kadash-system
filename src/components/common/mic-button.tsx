@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Mic } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -8,14 +8,14 @@ type Rec = { lang: string; interimResults: boolean; onresult: ((e: { results: { 
 
 /** Voice search (R1 63): the browser's own speech recognition (Arabic, Jordan). Hidden when the browser has none; nothing is sent to our server. */
 export function MicButton({ onText, className }: { onText: (t: string) => void; className?: string }) {
-  const [supported, setSupported] = useState(false);
+  const supported = useSyncExternalStore(
+    () => () => {},
+    () => "SpeechRecognition" in window || "webkitSpeechRecognition" in window,
+    () => false,
+  );
   const [on, setOn] = useState(false);
   const rec = useRef<Rec | null>(null);
-  useEffect(() => {
-    const w = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
-    setSupported(!!(w.SpeechRecognition ?? w.webkitSpeechRecognition));
-    return () => rec.current?.stop();
-  }, []);
+  useEffect(() => () => rec.current?.stop(), []);
   if (!supported) return null;
   function toggle() {
     if (on) return rec.current?.stop();
