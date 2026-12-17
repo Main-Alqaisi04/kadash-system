@@ -28,7 +28,14 @@ async function Form({ warehouseId }: { warehouseId: string | null }) {
 }
 
 async function FromPerson({ warehouseId }: { warehouseId: string }) {
-  return <TakeBackFlow warehouseId={warehouseId} people={await getPeopleWithCustody()} />;
+  const supabase = await createClient();
+  const [people, { data: items }] = await Promise.all([
+    getPeopleWithCustody(),
+    supabase.from("items").select("id, name, item_class, units(name, allow_decimal), item_groups(name)").eq("active", true).order("name"),
+  ]);
+  type It = { id: string; name: string; item_class: "consumable" | "tool"; units: { name: string; allow_decimal: boolean } | null; item_groups: { name: string } | null };
+  const options = ((items ?? []) as unknown as It[]).map((i) => ({ itemId: i.id, name: i.name, unit: i.units?.name ?? "", decimal: !!i.units?.allow_decimal, group: i.item_groups?.name, itemClass: i.item_class }));
+  return <TakeBackFlow warehouseId={warehouseId} people={people} options={options} />;
 }
 
 const FROM = [

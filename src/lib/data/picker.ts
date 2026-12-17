@@ -84,7 +84,7 @@ export async function getIssueCatalog(holderId: string | null): Promise<import("
   }));
 }
 
-/** Everyone who holds something right now (keepers and admin only): the list for "استلام بضاعة" from a person. */
+/** Every active employee, recent first (keepers and admin only); `items` = how many items they hold now (0 allowed): the list for "استلام بضاعة" from a person. */
 export async function getPeopleWithCustody(): Promise<{ id: string; name: string; role: string; items: number }[]> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("people_with_custody");
