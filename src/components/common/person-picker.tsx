@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, Search, UserRound } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MicButton } from "@/components/common/mic-button";
 import { matchesQuery } from "@/lib/search";
 import { rememberChoiceAction } from "@/lib/choice-actions";
 import { cn } from "@/lib/utils";
@@ -85,6 +86,7 @@ export function PersonPicker({
           <div className="relative">
             <Search className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input autoFocus aria-label="بحث عن شخص" placeholder="ابحث بالاسم…" className="h-12 ps-10 text-base" value={q} onChange={(e) => setQ(e.target.value)} />
+            {!q && <MicButton onText={setQ} className="absolute end-2 top-1/2 -translate-y-1/2" />}
           </div>
           <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
             {!groups.length && <p className="p-6 text-center text-muted-foreground">لا يوجد أحد بهذا الاسم.</p>}

@@ -6,6 +6,7 @@ import { ArrowRight, Boxes, Check, ChevronLeft, Droplets, Hammer, History, Layer
 import { QtyStepper } from "@/components/common/qty-stepper";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MicButton } from "@/components/common/mic-button";
 import { toNumber } from "@/lib/digits";
 import type { Condition } from "@/lib/import/normalize";
 import { formatNumber } from "@/lib/format";
@@ -183,6 +184,7 @@ export function ItemPicker({
       <div className="relative">
         <Search className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input aria-label="بحث في المواد" placeholder="ابحث عن مادة…" className="h-12 ps-10 text-base" value={q} onChange={(e) => setQ(e.target.value)} />
+        {!q && <MicButton onText={setQ} className="absolute end-2 top-1/2 -translate-y-1/2" />}
         {q && (
           <button type="button" aria-label="مسح البحث" className="absolute end-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md hover:bg-muted" onClick={() => setQ("")}>
             <X className="size-5" />
