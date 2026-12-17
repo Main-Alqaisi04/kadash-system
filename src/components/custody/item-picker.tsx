@@ -1,13 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowRight, Boxes, ChevronLeft, Droplets, Hammer, History, Layers, Lightbulb, Package, PaintBucket, Plus, Search, ShoppingBasket, Trash2, TriangleAlert, Wrench, X, Zap, type LucideIcon } from "lucide-react";
+import { ArrowRight, Boxes, Check, ChevronLeft, Droplets, Hammer, History, Layers, Lightbulb, Package, PaintBucket, Plus, Search, ShoppingBasket, Trash2, TriangleAlert, Wrench, X, Zap, type LucideIcon } from "lucide-react";
 import { QtyStepper } from "@/components/common/qty-stepper";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toNumber } from "@/lib/digits";
 import type { Condition } from "@/lib/import/normalize";
 import { formatNumber } from "@/lib/format";
+import { matchesQuery } from "@/lib/search";
+import { StickyBar } from "@/components/common/sticky-bar";
 import { CONDITION_UI } from "@/lib/ui-labels";
 import { cn } from "@/lib/utils";
 import { newLine, type PickLine, type PickOption } from "./line-picker";
@@ -34,16 +36,10 @@ export const groupIcon = (name: string): LucideIcon => GROUP_ICONS.find(([re]) =
 
 const isTool = (o?: PickOption) => o?.itemClass === "tool" || o?.itemClass === "asset";
 const kindOf = (o: PickOption): "tool" | "consumable" => (isTool(o) ? "tool" : "consumable");
-const COND_ALL: { key: Condition; on: string }[] = [
-  { key: "new", on: "border-info bg-info text-white" },
-  { key: "used", on: "border-warning bg-warning text-black" },
-  { key: "damaged", on: "border-danger bg-danger text-white" },
-];
-
 /**
  * V3 R1-E: ONE picker for every custody form.
- * 1) three big tiles الكل / عدة / مواد   2) group tiles with an icon   3) big item cards: name, balance, + / −, condition
- * Search is always on top; recent items and ready kits come first. Zero balance is greyed with a warning, never hidden.
+ * 1) tiles الكل / عدة / مواد   2) group tiles with an icon   3) compact item rows. A chosen item moves to the basket on top as ONE small row (name, − qty +, delete).
+ * Condition is never asked here (damage has its own report). المتوفر / الكل toggle; zero balance is allowed (grey "لا يوجد رصيد"), one warning for all lines.
  * `fromBalance`: options are balances (item + condition fixed). A quantity above the balance only warns (the admin's
  * setting decides whether the server refuses).
  */
@@ -70,6 +66,7 @@ export function ItemPicker({
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<Kind | null>(null);
   const [group, setGroup] = useState<string | null>(null);
+  const [onlyAvail, setOnlyAvail] = useState(true);
   const keyOf = (o: PickOption) => `${o.itemId}|${o.condition ?? ""}`;
   const chosen = lines.filter((l) => l.itemId);
   const matches = (l: PickLine, o: PickOption) => (fromBalance ? l.itemId === o.itemId && l.condition === o.condition : l.itemId === o.itemId);
@@ -112,7 +109,9 @@ export function ItemPicker({
     if (added) onChange(next);
   }
 
-  const byKind = useMemo(() => sorted.filter((o) => kind === null || kind === "all" || kindOf(o) === kind), [sorted, kind]);
+  const hasZero = useMemo(() => sorted.some((o) => (totalOf(o) ?? 1) <= 0), [sorted]); // eslint-disable-line react-hooks/exhaustive-deps
+  const visible = useMemo(() => (onlyAvail && hasZero ? sorted.filter((o) => (totalOf(o) ?? 1) > 0) : sorted), [sorted, onlyAvail, hasZero]); // eslint-disable-line react-hooks/exhaustive-deps
+  const byKind = useMemo(() => visible.filter((o) => kind === null || kind === "all" || kindOf(o) === kind), [visible, kind]);
   const groups = useMemo(() => {
     const m = new Map<string, number>();
     for (const o of byKind) m.set(o.group ?? NO_GROUP, (m.get(o.group ?? NO_GROUP) ?? 0) + 1);
@@ -121,72 +120,47 @@ export function ItemPicker({
   const rows = group ? byKind.filter((o) => (o.group ?? NO_GROUP) === group) : [];
   const found = useMemo(() => {
     const t = q.trim();
-    return t ? sorted.filter((o) => o.name.includes(t)).slice(0, 30) : [];
-  }, [sorted, q]);
-  const recentOptions = useMemo(() => sorted.filter((o) => rank(o) < 999).slice(0, 6), [sorted, recent]); // eslint-disable-line react-hooks/exhaustive-deps
+    return t ? visible.filter((o) => matchesQuery(o.name, t)).slice(0, 30) : [];
+  }, [visible, q]);
+  const recentOptions = useMemo(() => visible.filter((o) => rank(o) < 999).slice(0, 6), [visible, recent]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!options.length) return <p className="rounded-md border border-dashed p-4 text-center text-muted-foreground">لا توجد مواد متاحة هنا.</p>;
 
   // a render helper (not a component): a component declared here would remount on every keystroke and steal the focus
   const renderCard = (o: PickOption) => {
     const l = lineOf(o);
-    const bal = l ? balanceOf(o, l.condition) : totalOf(o);
+    const bal = totalOf(o);
     const zero = bal !== undefined && bal <= 0;
-    const qty = l ? toNumber(l.qty) : 0;
-    const over = l && bal !== undefined && qty > bal;
     return (
-      <li key={keyOf(o)} className={cn("rounded-xl border bg-card p-3", l && "border-success bg-success/5", zero && !l && "bg-muted/40 text-muted-foreground")}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-lg font-bold leading-snug">{o.name}</p>
-            <p className="text-sm text-muted-foreground">
-              {o.condition ? `${CONDITION_UI[o.condition].label} · ` : ""}
-              {bal !== undefined ? (zero ? "لا يوجد رصيد" : `المتاح ${formatNumber(bal)} ${o.unit}`) : o.unit}
-            </p>
-          </div>
-          {l ? (
-            <button type="button" aria-label={`حذف ${o.name}`} className="grid size-11 shrink-0 place-items-center rounded-lg text-danger hover:bg-danger/10" onClick={() => remove(o)}>
-              <Trash2 className="size-5" />
-            </button>
-          ) : (
-            <Button type="button" variant={zero ? "outline" : "default"} className="shrink-0" aria-label={`إضافة ${o.name}`} onClick={() => add(o)}>
-              <Plus />
-              إضافة
-            </Button>
-          )}
-        </div>
-        {zero && !l && (
-          <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-warning-foreground" style={{ color: "color-mix(in oklch, var(--warning), black 30%)" }}>
-            <TriangleAlert className="size-4 shrink-0" aria-hidden />
-            ما في رصيد مسجّل. يمكنك إضافتها وسيظهر تحذير.
+      <li key={keyOf(o)} className={cn("flex items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2", l && "border-success bg-success/5", zero && !l && "bg-muted/40")}>
+        <div className="min-w-0">
+          <p className="truncate font-medium leading-snug">{o.name}</p>
+          <p className="text-sm text-muted-foreground">
+            {o.condition ? `${CONDITION_UI[o.condition].label} · ` : ""}
+            {bal !== undefined ? (zero ? "لا يوجد رصيد" : `المتاح ${formatNumber(bal)} ${o.unit}`) : o.unit}
           </p>
-        )}
-        {l && (
-          <div className="mt-3 space-y-3">
-            <QtyStepper label={`كمية ${o.name}`} value={Number.isNaN(qty) ? 0 : qty} min={1} decimal={o.decimal} onChange={(n) => patch(l.key, { qty: String(n) })} />
-            {!fromBalance && (
-              <div className={cn("grid gap-2", isTool(o) ? "grid-cols-2" : "grid-cols-3")} role="radiogroup" aria-label={`حالة ${o.name}`}>
-                {COND_ALL.filter((c) => !isTool(o) || c.key !== "new").map((c) => (
-                  <button key={c.key} type="button" role="radio" aria-checked={l.condition === c.key} onClick={() => patch(l.key, { condition: c.key })}
-                    className={cn("h-12 rounded-lg border-2 font-bold", l.condition === c.key ? c.on : "bg-card text-muted-foreground")}>
-                    {CONDITION_UI[c.key].label}
-                  </button>
-                ))}
-              </div>
-            )}
-            {over && (
-              <p role="status" className="flex items-center gap-1.5 rounded-md bg-warning/15 p-2 text-sm font-medium" style={{ color: "color-mix(in oklch, var(--warning), black 30%)" }}>
-                <TriangleAlert className="size-4 shrink-0" />
-                الكمية أكبر من الرصيد المسجّل ({formatNumber(bal!)})
-              </p>
-            )}
-          </div>
+        </div>
+        {l ? (
+          <span className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg px-3 text-sm font-medium text-success">
+            <Check className="size-4" aria-hidden />
+            مضافة
+          </span>
+        ) : (
+          <Button type="button" variant={zero ? "outline" : "default"} className="h-10 shrink-0 px-4" aria-label={`إضافة ${o.name}`} onClick={() => add(o)}>
+            <Plus />
+            إضافة
+          </Button>
         )}
       </li>
     );
   };
+  const overCount = chosen.filter((l) => {
+    const o = optionOf(l);
+    const b = o ? balanceOf(o, l.condition) : undefined;
+    return b !== undefined && (toNumber(l.qty) || 0) > b;
+  }).length;
   const cards = (list: PickOption[]) => (
-    <ul className="grid gap-3 md:grid-cols-2">
+    <ul className="grid gap-2 md:grid-cols-2">
       {list.map((o) => renderCard(o))}
     </ul>
   );
@@ -202,6 +176,54 @@ export function ItemPicker({
           </button>
         )}
       </div>
+
+      {chosen.length > 0 && (
+        <section data-testid="basket" aria-label="السلة" className="space-y-1.5">
+          <p className="flex items-center gap-2 font-bold">
+            <ShoppingBasket className="size-5" aria-hidden />
+            السلة
+            <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-primary px-2 text-sm text-primary-foreground" aria-label={`عدد الأصناف ${chosen.length}`}>
+              {formatNumber(chosen.length)}
+            </span>
+          </p>
+          <ul className="divide-y rounded-xl border bg-card">
+            {chosen.map((l) => {
+              const o = optionOf(l);
+              const bal = o ? balanceOf(o, l.condition) : undefined;
+              const qty = toNumber(l.qty);
+              return (
+                <li key={l.key} className="flex items-center gap-2 px-3 py-2">
+                  <span className="min-w-0 flex-1 text-[15px] font-medium leading-snug">
+                    {o?.name ?? "—"}
+                    {o?.condition && <span className="block text-xs text-muted-foreground">{CONDITION_UI[o.condition].label}</span>}
+                    {bal !== undefined && bal <= 0 && <span className="block text-xs text-muted-foreground">الرصيد المسجل: {formatNumber(bal)}</span>}
+                  </span>
+                  <QtyStepper compact chips all={bal !== undefined && bal > 0 ? bal : undefined} label={`كمية ${o?.name ?? ""}`} value={Number.isNaN(qty) ? 0 : qty} min={1} decimal={o?.decimal} onChange={(n) => patch(l.key, { qty: String(n) })} />
+                  <button type="button" aria-label={`حذف ${o?.name ?? ""}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-danger hover:bg-danger/10" onClick={() => o && remove(o)}>
+                    <Trash2 className="size-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {overCount > 0 && (
+            <p role="status" className="flex items-center gap-1.5 rounded-md bg-warning/15 p-2 text-sm font-medium" style={{ color: "color-mix(in oklch, var(--warning), black 30%)" }}>
+              <TriangleAlert className="size-4 shrink-0" />
+              {formatNumber(overCount)} {overCount === 1 ? "صنف" : "أصناف"} أكثر من الرصيد المسجّل. يمكنك المتابعة وسيظهر الرصيد للأدمن للتصحيح.
+            </p>
+          )}
+        </section>
+      )}
+
+      {hasZero && (
+        <div className="flex gap-1 rounded-lg bg-muted p-1" role="radiogroup" aria-label="عرض المواد">
+          {[[true, "المتوفر"], [false, "الكل"]].map(([v, t]) => (
+            <button key={String(v)} type="button" role="radio" aria-checked={onlyAvail === v} onClick={() => setOnlyAvail(v as boolean)} className={cn("h-9 flex-1 rounded-md text-sm font-medium", onlyAvail === v ? "bg-background shadow-sm" : "text-muted-foreground")}>
+              {t as string}
+            </button>
+          ))}
+        </div>
+      )}
 
       {q.trim() ? (
         found.length ? cards(found) : <p className="rounded-md border border-dashed p-4 text-center text-muted-foreground">لا نتائج لهذا الاسم.</p>
@@ -272,38 +294,13 @@ export function ItemPicker({
         </div>
       )}
 
-      <section data-testid="basket" aria-label="السلة" className="space-y-2">
-        <p className="flex items-center gap-2 font-bold">
-          <ShoppingBasket className="size-5" aria-hidden />
-          السلة
-          <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-primary px-2 text-sm text-primary-foreground" aria-label={`عدد الأصناف ${chosen.length}`}>
-            {formatNumber(chosen.length)}
-          </span>
-        </p>
-        {!chosen.length ? (
-          <p className="rounded-md border border-dashed p-3 text-center text-muted-foreground">لم تُختر مواد بعد.</p>
-        ) : (
-          <ul className="divide-y rounded-xl border bg-card">
-            {chosen.map((l) => {
-              const o = optionOf(l);
-              return (
-                <li key={l.key} className="flex items-center justify-between gap-3 p-3">
-                  <span className="min-w-0 font-medium">{o?.name ?? "—"}<span className="block text-sm text-muted-foreground">{CONDITION_UI[l.condition].label}</span></span>
-                  <span className="shrink-0 font-bold tabular-nums">{formatNumber(toNumber(l.qty) || 0)} {o?.unit}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
       {onNext && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t bg-background/95 p-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
+        <StickyBar>
           <Button type="button" size="block" variant="success" className="h-14 text-lg" disabled={!chosen.length} onClick={onNext}>
             {nextLabel} ({formatNumber(chosen.length)})
             <ChevronLeft />
           </Button>
-        </div>
+        </StickyBar>
       )}
     </div>
   );
