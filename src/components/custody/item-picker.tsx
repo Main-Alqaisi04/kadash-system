@@ -1,5 +1,6 @@
 "use client";
 
+import { NewItemButton } from "./new-item-dialog";
 import { useMemo, useState } from "react";
 import { ArrowRight, Boxes, Check, ChevronLeft, Droplets, Hammer, History, Layers, Lightbulb, Package, PaintBucket, Plus, Search, ShoppingBasket, Trash2, TriangleAlert, Wrench, X, Zap, type LucideIcon } from "lucide-react";
 import { QtyStepper } from "@/components/common/qty-stepper";
@@ -44,7 +45,7 @@ const kindOf = (o: PickOption): "tool" | "consumable" => (isTool(o) ? "tool" : "
  * setting decides whether the server refuses).
  */
 export function ItemPicker({
-  options,
+  options: baseOptions,
   lines,
   onChange,
   fromBalance,
@@ -64,6 +65,9 @@ export function ItemPicker({
   nextLabel?: string;
 }) {
   const [q, setQ] = useState("");
+  // items created on the spot with «مادة جديدة» (they join the list at once)
+  const [created, setCreated] = useState<PickOption[]>([]);
+  const options = useMemo(() => [...baseOptions, ...created], [baseOptions, created]);
   const [kind, setKind] = useState<Kind | null>(null);
   const [group, setGroup] = useState<string | null>(null);
   const [onlyAvail, setOnlyAvail] = useState(true);
@@ -132,6 +136,7 @@ export function ItemPicker({
   }, [visible, sorted, q]);
   const recentOptions = useMemo(() => visible.filter((o) => rank(o) < 999).slice(0, 6), [visible, recent]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const newItem = <NewItemButton initialName={q.trim()} onCreated={(o) => { setCreated((c) => [...c, o]); add(o); setQ(""); }} />;
   if (!options.length) return <p className="rounded-md border border-dashed p-4 text-center text-muted-foreground">لا توجد مواد متاحة هنا.</p>;
 
   // a render helper (not a component): a component declared here would remount on every keystroke and steal the focus
@@ -301,6 +306,8 @@ export function ItemPicker({
           {cards(rows)}
         </div>
       )}
+
+      {!fromBalance && newItem}
 
       {onNext && (
         <StickyBar>

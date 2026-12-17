@@ -308,3 +308,12 @@ export async function closeShortageAction(id: string, resolution: "found" | "los
     check(await supabase.rpc("close_shortage", { p_id: id, p_resolution: resolution, p_user: userId || null, p_note: text(note) || null }));
   });
 }
+
+/** The units for the «مادة جديدة» dialog (loaded when it opens). */
+export async function listUnitsAction(): Promise<ActionResult<{ id: string; name: string; decimal: boolean }[]>> {
+  return userAction(everyone, async ({ supabase }) => {
+    const { data, error } = await supabase.from("units").select("id, name, allow_decimal").eq("active", true).order("sort");
+    if (error) throw error;
+    return (data ?? []).map((u) => ({ id: u.id as string, name: u.name as string, decimal: !!u.allow_decimal }));
+  });
+}
