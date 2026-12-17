@@ -22,6 +22,8 @@ const VIEWS: Record<View, { title: string; description: string; empty: string }>
   late: { title: "الشحنات المتأخرة", description: "بالطريق منذ أكثر من المدة المسموحة.", empty: "لا شحنات متأخرة." },
 };
 
+const hoursSince = (iso: string) => (Date.now() - new Date(iso).getTime()) / 3_600_000;
+
 /** The same rule the dashboard card counts with, so the number you tapped equals the rows you see. */
 async function List({ view }: { view: View }) {
   const today = ammanDay();
@@ -31,7 +33,7 @@ async function List({ view }: { view: View }) {
     const supabase = await createClient();
     const { data: sla } = await supabase.from("settings").select("value").eq("key", "sla").maybeSingle();
     const hours = Number((sla?.value as { handover?: { late?: number } } | null)?.handover?.late ?? 24);
-    const rows = (await getRecentTransfers([...MOVES], ["pending"], 100)).filter((r) => r.at && Date.now() - new Date(r.at).getTime() >= hours * 3_600_000);
+    const rows = (await getRecentTransfers([...MOVES], ["pending"], 100)).filter((r) => r.at && hoursSince(r.at) >= hours);
     return <TransferHistory rows={rows} empty={VIEWS.late.empty} />;
   }
   if (view === "received") return <TransferHistory rows={(await getRecentTransfers(["issue"], DONE, 100)).filter((r) => isToday(r.at))} empty={VIEWS.received.empty} />;

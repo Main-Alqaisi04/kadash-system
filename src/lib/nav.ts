@@ -95,7 +95,6 @@ export const SCREENS = [
   { key: "reports.list", group: "reports", label: "قائمة البلاغات", href: "/reports", icon: ClipboardList, phase: 4 },
 
   { key: "projects.list", group: "projects", label: "المشاريع", href: "/projects", icon: Building2, phase: 2 },
-  { key: "projects.apartments", group: "projects", label: "الشقق", href: "/projects/apartments", icon: Home, phase: 2 },
   { key: "projects.items", group: "projects", label: "المواد", href: "/items", icon: PackageOpen, phase: 2 },
   { key: "projects.tools", group: "projects", label: "العدة", href: "/tools", icon: Hammer, phase: 2 },
   { key: "projects.requests", group: "projects", label: "طلب مواد", href: "/requests", icon: ListChecks, phase: 5 },

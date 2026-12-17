@@ -30,7 +30,7 @@ export async function globalSearchAction(raw: string): Promise<SearchHit[]> {
   for (const p of ((people.data ?? []) as { id: string; full_name: string; username: string; role_name: string }[]).filter((p) => p.full_name.toLowerCase().includes(needle) || p.username.toLowerCase().includes(needle)).slice(0, 6))
     hits.push({ group: "الأشخاص", id: p.id, label: p.full_name, sub: p.role_name, href: `/users/${p.id}` });
   for (const a of (apts.data ?? []) as unknown as { id: string; number: string; floors: { buildings: { projects: { name: string } | null } | null } | null }[])
-    hits.push({ group: "الشقق", id: a.id, label: `شقة ${a.number}`, sub: a.floors?.buildings?.projects?.name, href: "/projects/apartments" });
+    hits.push({ group: "الشقق", id: a.id, label: `شقة ${a.number}`, sub: a.floors?.buildings?.projects?.name, href: "/projects" });
   for (const t of transfers.data ?? []) hits.push({ group: "السندات", id: t.id, label: t.doc_no, href: `/api/pdf/custody?transfer=${t.id}` });
   for (const t of incidents.data ?? []) hits.push({ group: "البلاغات", id: t.id, label: t.doc_no, href: `/reports/${t.id}` });
   for (const t of requests.data ?? []) hits.push({ group: "طلبات المواد", id: t.id, label: t.doc_no, href: `/requests/${t.id}` });

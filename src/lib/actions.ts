@@ -53,6 +53,8 @@ export function friendlyError(e: unknown): string {
   if (msg.includes("OPEN_BALANCE")) return "ما زال عندك مواد مستهلكة من هذه العملية. سجّل الاستهلاك أو أرجع الفائض أولاً.";
   if (msg.includes("PENDING_OUT")) return "عندك تسليم لم يؤكده المستلم بعد. انتظر تأكيده أو ألغِه.";
   if (msg.includes("SAME_HOLDER")) return "المُسلِّم والمستلم هما نفس الجهة.";
+  if (msg.includes("IN_USE")) return `لا يمكن حذف ${msg.split("IN_USE:")[1]?.trim() ?? "العنصر"} لأنه مستخدم في عهدة أو طلب أو بلاغ. أبقِه أو انقل ما عليه أولاً.`;
+  if (msg.includes("BAD_STRUCTURE")) return "بيانات الطوابق أو الشقق غير صحيحة: راجع الأرقام.";
   if (msg.includes("NO_LINES")) return "أضف مادة واحدة على الأقل.";
   if (msg.includes("INVALID_QTY")) return "الكمية يجب أن تكون أكبر من صفر.";
   if (msg.includes("NOT_ALLOWED")) return "لا تملك صلاحية لهذه العملية.";

@@ -15,7 +15,7 @@ import { useAction } from "@/lib/use-action";
 
 /** V2 B6: the form speaks in plain numbers (expected N, green up to G, yellow up to M, red above); the database keeps percentages. */
 type Form = { id?: string; itemId: string; scope: "apartment" | "floor"; typeId: string; projectId: string; expected: string; green: string; yellow: string; notes: string };
-const EMPTY: Form = { itemId: "", scope: "apartment", typeId: "", projectId: "", expected: "", green: "", yellow: "", notes: "" };
+const EMPTY: Form = { itemId: "", scope: "floor", typeId: "", projectId: "", expected: "", green: "", yellow: "", notes: "" };
 const pctOf = (qty: string, expected: string) => String(Math.round((Number(qty) / Number(expected)) * 100));
 const qtyOf = (pct: number, expected: number) => String(Math.round(((expected * pct) / 100) * 1000) / 1000);
 
@@ -124,7 +124,7 @@ export function RulesManager({ rules, items: baseItems, types, projects, units, 
           )}
           <Field label="تنطبق على" required>
             <select className={selectClass} value={form.scope} onChange={(e) => patch({ scope: e.target.value as Form["scope"] })} aria-label="تنطبق على" disabled={!!form.id}>
-              <option value="apartment">شقة (حسب النموذج)</option>
+              {form.id && form.scope === "apartment" && <option value="apartment">شقة (حسب النموذج القديم)</option>}
               <option value="floor">طابق كامل</option>
             </select>
           </Field>

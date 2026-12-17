@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PROJECT_STATUS_UI, type ProjectStatus } from "@/lib/ui-labels";
 import { useAction } from "@/lib/use-action";
-import { saveProjectAction } from "./actions";
+import { buildFloors, toPayload } from "@/lib/structure";
+import { saveProjectAction, saveStructureAction } from "./actions";
 
 const NONE = "none";
 
@@ -36,6 +37,9 @@ export function ProjectForm({
   const router = useRouter();
   const [v, setV] = useState<ProjectFormValue>(initial ?? EMPTY);
   const [error, setError] = useState<string | null>(null);
+  // new project only: optional quick start for the floors (edit them later from the project page)
+  const [floorsN, setFloorsN] = useState("");
+  const [perFloor, setPerFloor] = useState("");
   const [pending, run] = useAction();
   const set = <K extends keyof ProjectFormValue>(k: K, val: ProjectFormValue[K]) => setV((p) => ({ ...p, [k]: val }));
 
@@ -46,12 +50,23 @@ export function ProjectForm({
     }
     setError(null);
     run(
-      () => saveProjectAction(v),
+      async () => {
+        const res = await saveProjectAction(v);
+        const nf = Math.min(60, parseInt(floorsN, 10) || 0);
+        const per = Math.min(100, parseInt(perFloor, 10) || 0);
+        if (res.ok && res.data && !initial?.id && nf > 0) {
+          const s = await saveStructureAction(res.data, toPayload(buildFloors(nf, per)));
+          if (!s.ok) return { ok: false as const, error: `تم إنشاء المشروع لكن تعذر حفظ الطوابق: ${s.error}` };
+        }
+        return res;
+      },
       initial?.id ? "تم حفظ المشروع" : `تمت إضافة المشروع "${v.name.trim()}"`,
       (id) => {
         onOpenChange(false);
         if (!initial?.id && id) router.push(`/projects/${id}`);
         else setV(initial ?? EMPTY);
+        setFloorsN("");
+        setPerFloor("");
       },
     );
   }
@@ -93,6 +108,16 @@ export function ProjectForm({
       <Field id="p-loc" label="الموقع">
         <Input id="p-loc" value={v.location} onChange={(e) => set("location", e.target.value)} placeholder="الحي، المدينة" />
       </Field>
+      {!initial?.id && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field id="p-floors" label="عدد الطوابق" hint="اختياري، يمكن ضبطها لاحقاً">
+            <Input id="p-floors" inputMode="numeric" value={floorsN} onChange={(e) => setFloorsN(e.target.value)} placeholder="6" />
+          </Field>
+          <Field id="p-per" label="شقق في كل طابق" hint="تُرقَّم تلقائياً">
+            <Input id="p-per" inputMode="numeric" value={perFloor} onChange={(e) => setPerFloor(e.target.value)} placeholder="3" />
+          </Field>
+        </div>
+      )}
       <Field id="p-mgr" label="مدير المشروع" hint={managers.length ? undefined : "لا يوجد مستخدم بدور مدير مشروع بعد. أنشئه من المستخدمين."}>
         <Select value={v.managerId ?? NONE} onValueChange={(m) => set("managerId", m === NONE ? null : m)}>
           <SelectTrigger id="p-mgr" className="w-full">

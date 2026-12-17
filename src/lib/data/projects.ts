@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { ApartmentStatus, ProjectStatus } from "@/lib/ui-labels";
 export type { ApartmentStatus, ProjectStatus };
 
-export type ApartmentRow = { id: string; number: string; status: ApartmentStatus; typeId: string | null; typeName: string | null };
+export type ApartmentRow = { id: string; number: string; status: ApartmentStatus; area: number | null };
 export type FloorRow = { id: string; number: number; name: string | null; apartments: ApartmentRow[] };
 export type BuildingRow = { id: string; name: string; floors: FloorRow[] };
 
@@ -37,14 +37,14 @@ type Db = {
       id: string;
       number: number;
       name: string | null;
-      apartments: { id: string; number: string; status: ApartmentStatus; apartment_type_id: string | null; apartment_types: { name: string } | null }[];
+      apartments: { id: string; number: string; status: ApartmentStatus; area: number | string | null }[];
     }[];
   }[];
 };
 
 const SELECT =
   "id, code, name, location, status, manager_id, manager:users!projects_manager_id_fkey(full_name), " +
-  "buildings(id, name, floors(id, number, name, apartments(id, number, status, apartment_type_id, apartment_types(name))))";
+  "buildings(id, name, floors(id, number, name, apartments(id, number, status, area)))";
 
 function shape(p: Db): ProjectRow {
   const buildings = [...p.buildings]
@@ -64,8 +64,7 @@ function shape(p: Db): ProjectRow {
               id: a.id,
               number: a.number,
               status: a.status,
-              typeId: a.apartment_type_id,
-              typeName: a.apartment_types?.name ?? null,
+              area: a.area == null ? null : Number(a.area),
             })),
         })),
     }));
