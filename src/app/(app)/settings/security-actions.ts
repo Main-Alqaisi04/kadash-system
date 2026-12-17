@@ -27,6 +27,8 @@ export async function setEmailCodeAction(enabled: boolean): Promise<ActionResult
       if (!sec.tested_at) throw new ActionError("أرسل رسالة تجربة ناجحة أولاً.");
       const { data } = check(await supabase.from("users").select("contact_email").eq("id", user.id).single());
       if (!data?.contact_email) throw new ActionError("احفظ بريدك أولاً حتى لا تُقفل خارج حسابك.");
+      const { data: noMail } = check(await createAdminClient().from("user_roles").select("users!inner(full_name, contact_email, is_active), roles!inner(kind)").eq("roles.kind", "admin").eq("users.is_active", true).is("users.contact_email", null));
+      if (noMail?.length) throw new ActionError("أدمن بلا بريد محفوظ: احفظ بريده أولاً حتى لا يُمنع من الدخول.");
     }
     check(await supabase.from("settings").update({ value: { ...sec, email_code: enabled } }).eq("key", "admin_security"));
   });

@@ -16,15 +16,15 @@ export async function getAdminSecurity(admin: SupabaseClient): Promise<AdminSecu
   return { email_code: v.email_code === true, tested_at: v.tested_at ?? null };
 }
 
-/** The address the code goes to, when this person must prove a new device by email: admin account + switch on + mail set up + address saved. */
-export async function codeTarget(admin: SupabaseClient, userId: string): Promise<string | null> {
+/** Does this person have to prove a new device by email (admin account + switch on + mail set up)? `email` is where the code goes; null = none saved (the login is then refused, never waved through). */
+export async function codeTarget(admin: SupabaseClient, userId: string): Promise<{ email: string | null } | null> {
   if (!mailConfigured()) return null;
   const [{ email_code }, { data: u }, { data: roles }] = await Promise.all([
     getAdminSecurity(admin),
     admin.from("users").select("contact_email").eq("id", userId).single(),
     admin.from("user_roles").select("roles!inner(kind)").eq("user_id", userId).eq("roles.kind", "admin").limit(1),
   ]);
-  return email_code && (roles?.length ?? 0) > 0 ? (u?.contact_email ?? null) : null;
+  return email_code && (roles?.length ?? 0) > 0 ? { email: u?.contact_email ?? null } : null;
 }
 
 export async function deviceIsTrusted(admin: SupabaseClient, userId: string): Promise<boolean> {

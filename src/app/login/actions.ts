@@ -62,8 +62,8 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   const credentials = { email, password: authPassword(password) };
 
   // An admin on a device we do not know: check the password on a throwaway client first (no cookies), then the emailed code.
-  const mailTo = await codeTarget(admin, row.user_id);
-  if (mailTo && !(await deviceIsTrusted(admin, row.user_id))) {
+  const target = await codeTarget(admin, row.user_id);
+  if (target && !(await deviceIsTrusted(admin, row.user_id))) {
     const probe = createPlainClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: ok, error: bad } = await probe.auth.signInWithPassword(credentials);
     if (bad || !ok.session) {
@@ -71,12 +71,19 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
       return { error: lockedUntil ? lockedMessage(lockedUntil as string) : GENERIC, username };
     }
     await probe.auth.signOut({ scope: "local" });
+    const mailTo = target.email;
+    if (!mailTo) return { error: "حسابك يحتاج بريداً إلكترونياً لرمز الدخول من جهاز جديد. ادخل من جهاز موثوق أو اطلب من أدمن آخر حفظ بريدك.", username };
     const code = String(formData.get("code") ?? "").replace(/\s/g, "");
     if (!code) {
       const sent = await sendLoginCode(admin, row.user_id, mailTo);
       return sent.ok ? { needCode: { to: maskEmail(mailTo) }, username } : { error: sent.error, username };
     }
-    if (!(await codeIsRight(admin, row.user_id, code))) return { needCode: { to: maskEmail(mailTo) }, error: "الرمز غير صحيح أو منتهي. اطلب رمزاً جديداً.", username };
+    if (!(await codeIsRight(admin, row.user_id, code))) {
+      // wrong codes count like wrong passwords, so guessing codes locks the account too
+      const { data: lockedUntil } = await admin.rpc("register_failed_login", { p_username: username });
+      if (lockedUntil) return { error: lockedMessage(lockedUntil as string), username };
+      return { needCode: { to: maskEmail(mailTo) }, error: "الرمز غير صحيح أو منتهي. اطلب رمزاً جديداً.", username };
+    }
     const ua = (await headers()).get("user-agent") ?? "";
     await trustThisDevice(admin, row.user_id, ua);
   }
