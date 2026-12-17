@@ -177,3 +177,29 @@ Overrides for testing: `special` has the extra screen الأرصدة; `keeper` h
 - Tiles are a library in `src/lib/dashboard/tiles.ts`; the layout JSON gets a `tiles` list (no new table).
 - "PDF per section" are separate downloads from the dashboard menu, no zip library.
 - Low-stock = warehouse balance (new+used) below `items.min_qty`; items without a minimum never alert.
+### Added after the first checkpoint (migrations 0058-0074)
+- Evaluations (31-33, 83, 84): results from submitted rows, short form name (0058), `/evaluations/tracking` with a form selector, copy-link fallback (`src/lib/clipboard.ts`), admin menu without "تقييمي"/"فريقي".
+- Bugs 34-36, 82, 43, 49: impersonation always ends a stale one first; `/ui-preview` removed; keepers get the warehouse screens (0059/0066, `warehouse_keepers`); maintenance assign list = technicians by default (0060/0061). Item 43/49: the DB has one warehouse only, so nothing was deleted; the balance lookup is per holder and correct.
+- Account (28-30, 73): 4 font sizes + sun mode (0062), http push message.
+- Requests (22/54): `send_to` (0063): main warehouse by default, another keeper or a person; "بانتظار اعتمادي" hidden unless approvals are on or tasks wait.
+- Receive/notifications (53, 64, 88, 89): receive tabs supplier / person / other warehouse, notification deep links (0064), 24h reminder rides the existing `sla_check()` cron, "مادة جديدة" in the picker (pending review row in "بدها إجراء منك").
+- Home/nav (8, 59, 60): quick-action buttons on شاشتي, per-role navigation mode bottom / side / none (0065).
+- 71/74: "وين العدة؟" and item history pages with Excel/PDF.
+- Cleanup (86, 91): `/cleanup` (admin): per category preview, archive/restore (`hidden_at`), delete with typed «احذف» and an automatic Excel backup, nightly retention cron (notifications 90 d, audit log never below 30 d, enforced in SQL), storage indicator, demo wipe with a rolled-back dry run (`cleanup_demo_check`). The real wipe was NEVER executed. Photos are compressed on the phone to ~200 KB.
+- 72: quick supplier add + invoice photos on supplier receipts (0071).
+- 62: technician flow: بدأت / خلصت, photos and note optional, customer signature pad or reason (0072), call and map buttons.
+- 66: `/my-project` (what sits in my project per floor/apartment) + light weekly Excel/PDF "تقرير الأسبوع" through ExportMenu (no scheduling).
+- 65: `/guard` screen (entry/exit log `site_logs`, receive goods, report a problem); an exit notifies the project's managers (0073).
+- 67/68: permanent per-apartment QR (`apartment_tokens`, 0074, admin only), A5 print page per project (`qrcode` library, the only new dependency), the QR opens the usual portal with project+apartment fixed; one-page rating form with stars; maintenance type buttons with icons.
+- 63: mic button (browser speech recognition, ar-JO, hidden when unsupported) in the item and person pickers.
+### Decisions (second part)
+- Archive uses `hidden_at` (the old `archived_at` already means "date closed" on tickets/incidents).
+- Stars are 3 (stored scale 1-3: سيئ / مقبول / ممتاز) so old results stay comparable.
+- The guard has no fixed role: the admin gives the screen «حركة البوابة» to any role. Receiving goods reuses `/warehouse/receive`.
+- Apartment QR links work through whichever general portal link is active (one is created quietly when none exists).
+- Weekly report = last 7 days, from confirmed ledger lines per floor/apartment holder (in, out, missing).
+### Skipped / deferred (reason)
+- 70 offline queue, 75, 76: Round 2 (approved). 65 exit-mismatch warning: needs open-transfer matching; the exit is logged and the managers are notified instead.
+- 66 one-tap approve straight from the notification: approvals already appear as tasks with approve/reject buttons on شاشتي; WhatsApp share of the weekly report not built.
+- 60 red counters on the bottom bar: skipped (would need a counters query on every page).
+- 85 PDF zip: separate downloads. 81: cannot be tested on a real iPhone; detection is tested with an iPhone user agent.
