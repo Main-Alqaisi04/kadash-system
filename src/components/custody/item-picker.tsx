@@ -192,44 +192,6 @@ export function ItemPicker({
         )}
       </div>
 
-      {chosen.length > 0 && (
-        <section data-testid="basket" aria-label="السلة" className="space-y-1.5">
-          <p className="flex items-center gap-2 font-bold">
-            <ShoppingBasket className="size-5" aria-hidden />
-            السلة
-            <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-primary px-2 text-sm text-primary-foreground" aria-label={`عدد الأصناف ${chosen.length}`}>
-              {formatNumber(chosen.length)}
-            </span>
-          </p>
-          <ul className="divide-y rounded-xl border bg-card">
-            {chosen.map((l) => {
-              const o = optionOf(l);
-              const bal = o ? balanceOf(o, l.condition) : undefined;
-              const qty = toNumber(l.qty);
-              return (
-                <li key={l.key} className="flex items-center gap-2 px-3 py-2">
-                  <span className="min-w-0 flex-1 text-[15px] font-medium leading-snug">
-                    {o?.name ?? "—"}
-                    {o?.condition && <span className="block text-xs text-muted-foreground">{CONDITION_UI[o.condition].label}</span>}
-                    {bal !== undefined && bal <= 0 && <span className="block text-xs text-muted-foreground">الرصيد المسجل: {formatNumber(bal)}</span>}
-                  </span>
-                  <QtyStepper compact chips all={bal !== undefined && bal > 0 ? bal : undefined} label={`كمية ${o?.name ?? ""}`} value={Number.isNaN(qty) ? 0 : qty} min={1} decimal={o?.decimal} onChange={(n) => patch(l.key, { qty: String(n) })} />
-                  <button type="button" aria-label={`حذف ${o?.name ?? ""}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-danger hover:bg-danger/10" onClick={() => o && remove(o)}>
-                    <Trash2 className="size-4" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {overCount > 0 && (
-            <p role="status" className="flex items-center gap-1.5 rounded-md bg-warning/15 p-2 text-sm font-medium" style={{ color: "color-mix(in oklch, var(--warning), black 30%)" }}>
-              <TriangleAlert className="size-4 shrink-0" />
-              {formatNumber(overCount)} {overCount === 1 ? "صنف" : "أصناف"} أكثر من الرصيد المسجّل. يمكنك المتابعة وسيظهر الرصيد للأدمن للتصحيح.
-            </p>
-          )}
-        </section>
-      )}
-
       {hasZero && (
         <div className="flex gap-1 rounded-lg bg-muted p-1" role="radiogroup" aria-label="عرض المواد">
           {[[true, "المتوفر"], [false, "الكل"]].map(([v, t]) => (
@@ -310,6 +272,44 @@ export function ItemPicker({
       )}
 
       {!fromBalance && newItem}
+
+      {chosen.length > 0 && (
+        <section data-testid="basket" aria-label="السلة" className="space-y-1.5">
+          <p className="flex items-center gap-2 font-bold">
+            <ShoppingBasket className="size-5" aria-hidden />
+            السلة
+            <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-primary px-2 text-sm text-primary-foreground" aria-label={`عدد الأصناف ${chosen.length}`}>
+              {formatNumber(chosen.length)}
+            </span>
+          </p>
+          <ul className="divide-y rounded-xl border bg-card">
+            {chosen.map((l) => {
+              const o = optionOf(l);
+              const bal = o ? balanceOf(o, l.condition) : undefined;
+              const qty = toNumber(l.qty);
+              return (
+                <li key={l.key} className="flex items-center gap-2 px-3 py-2">
+                  <span className="min-w-0 flex-1 text-[15px] font-medium leading-snug">
+                    {o?.name ?? "—"}
+                    {o?.condition && <span className="block text-xs text-muted-foreground">{CONDITION_UI[o.condition].label}</span>}
+                    {bal !== undefined && bal <= 0 && <span className="block text-xs text-muted-foreground">الرصيد المسجل: {formatNumber(bal)}</span>}
+                  </span>
+                  <QtyStepper compact chips all={bal !== undefined && bal > 0 ? bal : undefined} label={`كمية ${o?.name ?? ""}`} value={Number.isNaN(qty) ? 0 : qty} min={1} decimal={o?.decimal} onChange={(n) => patch(l.key, { qty: String(n) })} />
+                  <button type="button" aria-label={`حذف ${o?.name ?? ""}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-danger hover:bg-danger/10" onClick={() => o && remove(o)}>
+                    <Trash2 className="size-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {overCount > 0 && (
+            <p role="status" className="flex items-center gap-1.5 rounded-md bg-warning/15 p-2 text-sm font-medium" style={{ color: "color-mix(in oklch, var(--warning), black 30%)" }}>
+              <TriangleAlert className="size-4 shrink-0" />
+              {formatNumber(overCount)} {overCount === 1 ? "صنف" : "أصناف"} أكثر من الرصيد المسجّل. يمكنك المتابعة وسيظهر الرصيد للأدمن للتصحيح.
+            </p>
+          )}
+        </section>
+      )}
 
       {onNext && (
         <StickyBar>

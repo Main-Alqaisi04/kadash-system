@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { toNumber } from "@/lib/digits";
 import { cn } from "@/lib/utils";
 
 /**
  * − / + buttons with a typed number (Arabic digits accepted, numeric keypad) and quick chips 1 · 5 · 10 · الكل
- * (chips show only while the number field is focused, so a row never grows by itself).
+ * "+" / "−" always change the value by 1. The chips open as a small popup UNDER the row (after the first "+" or a tap on the
+ * number), so a row never grows or shifts; a chip sets the amount and closes the popup.
  * `max` is never exceeded (a receiver can never confirm more than was sent). `compact` = row size (36px).
  */
 export function QtyStepper({
@@ -35,15 +36,24 @@ export function QtyStepper({
   all?: number;
 }) {
   const [text, setText] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
   const clamp = (n: number) => Math.min(max ?? Infinity, Math.max(min, decimal ? n : Math.round(n)));
   const step = (d: number) => {
     setText(null);
     onChange(clamp(Math.round((value + d) * 1000) / 1000));
+    if (chips && d > 0) setOpen(true);
   };
   const allValue = all ?? max;
   const btn = cn("grid shrink-0 place-items-center rounded-lg border bg-card hover:bg-muted active:scale-95 disabled:opacity-40", compact ? "size-9" : "size-12");
   return (
-    <div className={cn("group/qty", className)} role="group" aria-label={label}>
+    <div ref={box} className={cn("relative", className)} role="group" aria-label={label}>
       <div className="flex items-center gap-1.5">
         <button type="button" aria-label={`إنقاص ${label}`} disabled={value <= min} onClick={() => step(-1)} className={btn}>
           <Minus aria-hidden className={compact ? "size-4" : undefined} />
@@ -52,7 +62,7 @@ export function QtyStepper({
           aria-label={label}
           inputMode={decimal ? "decimal" : "numeric"}
           value={text ?? String(value)}
-          onFocus={(e) => e.currentTarget.select()}
+          onFocus={(e) => { e.currentTarget.select(); if (chips) setOpen(true); }}
           onChange={(e) => {
             setText(e.target.value);
             const n = toNumber(e.target.value);
@@ -65,15 +75,15 @@ export function QtyStepper({
           <Plus aria-hidden className={compact ? "size-4" : undefined} />
         </button>
       </div>
-      {chips && (
-        <div className="mt-1.5 hidden gap-1.5 group-focus-within/qty:flex">
+      {chips && open && (
+        <div className="absolute end-0 top-full z-30 mt-1 flex gap-1.5 rounded-xl border bg-popover p-1.5 shadow-lg">
           {[1, 5, 10].map((n) => (
-            <button key={n} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(clamp(n))} className="h-8 min-w-10 rounded-full border bg-card px-3 text-sm font-medium hover:bg-muted">
+            <button key={n} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(clamp(n)); setText(null); setOpen(false); }} className="h-9 min-w-10 rounded-full border bg-card px-3 text-sm font-medium hover:bg-muted">
               {n}
             </button>
           ))}
           {allValue !== undefined && allValue > 0 && (
-            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(clamp(allValue))} className="h-8 rounded-full border bg-card px-3 text-sm font-medium hover:bg-muted">
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(clamp(allValue)); setText(null); setOpen(false); }} className="h-9 rounded-full border bg-card px-3 text-sm font-medium hover:bg-muted">
               الكل
             </button>
           )}
