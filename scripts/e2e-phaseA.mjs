@@ -80,10 +80,10 @@ try {
   await phone.goto("/home");
   const head = await phone.evaluate(`[...document.querySelectorAll('header')].map((h) => h.innerText).join(' ')`);
   ok(/سائق/.test(head) && /ميداني|متصل/.test(head), "header shows role, name and a status pill", head.replace(/\n/g, " "));
-  ok(!(await phone.text()).includes("رجوع للخطوة السابقة"), "no back button on the home screen");
+  ok(!(await phone.text()).includes("رجوع"), "no back button on the home screen");
   await phone.goto("/custody");
-  ok((await phone.text()).includes("رجوع للخطوة السابقة"), "back button on an inner page");
-  await phone.click("رجوع للخطوة السابقة", "button");
+  ok((await phone.text()).includes("رجوع"), "back button on an inner page");
+  await phone.click("رجوع", "button");
   await sleep(600);
   ok(["/home", "/"].includes(await phone.url()), "back returns to the previous page", await phone.url());
   const bar = await phone.evaluate(`[...document.querySelectorAll('nav[aria-label="التنقل السفلي"] li')].length`);

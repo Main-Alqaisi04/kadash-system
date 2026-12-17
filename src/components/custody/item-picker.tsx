@@ -78,7 +78,12 @@ export function ItemPicker({
   };
   const sorted = useMemo(() => [...options].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "ar")), [options, recent]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const defaultCond = (o: PickOption): Condition => o.condition ?? (isTool(o) ? "used" : "new");
+  // the condition is never asked: use the one the sender holds most of, else used (tools) / new (materials)
+  const defaultCond = (o: PickOption): Condition => {
+    if (o.condition) return o.condition;
+    const best = Object.entries(o.balances ?? {}).filter(([, v]) => (v ?? 0) > 0).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0];
+    return (best?.[0] as Condition | undefined) ?? (isTool(o) ? "used" : "new");
+  };
   const balanceOf = (o: PickOption, cond: Condition) => (o.balances ? (o.balances[cond] ?? 0) : o.max);
   const totalOf = (o: PickOption) => (o.balances ? Object.values(o.balances).reduce((n, v) => n + (v ?? 0), 0) : o.max);
 
@@ -120,8 +125,11 @@ export function ItemPicker({
   const rows = group ? byKind.filter((o) => (o.group ?? NO_GROUP) === group) : [];
   const found = useMemo(() => {
     const t = q.trim();
-    return t ? visible.filter((o) => matchesQuery(o.name, t)).slice(0, 30) : [];
-  }, [visible, q]);
+    if (!t) return [];
+    const hit = visible.filter((o) => matchesQuery(o.name, t));
+    // nothing available matches: search everything (a zero balance is allowed, FIXES_R1 90)
+    return (hit.length ? hit : sorted.filter((o) => matchesQuery(o.name, t))).slice(0, 30);
+  }, [visible, sorted, q]);
   const recentOptions = useMemo(() => visible.filter((o) => rank(o) < 999).slice(0, 6), [visible, recent]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!options.length) return <p className="rounded-md border border-dashed p-4 text-center text-muted-foreground">لا توجد مواد متاحة هنا.</p>;
@@ -137,7 +145,7 @@ export function ItemPicker({
           <p className="truncate font-medium leading-snug">{o.name}</p>
           <p className="text-sm text-muted-foreground">
             {o.condition ? `${CONDITION_UI[o.condition].label} · ` : ""}
-            {bal !== undefined ? (zero ? "لا يوجد رصيد" : `المتاح ${formatNumber(bal)} ${o.unit}`) : o.unit}
+            {bal !== undefined ? (zero ? (bal < 0 ? `الرصيد المسجل: ${formatNumber(bal)}` : "لا يوجد رصيد") : `المتاح ${formatNumber(bal)} ${o.unit}`) : o.unit}
           </p>
         </div>
         {l ? (

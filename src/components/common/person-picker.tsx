@@ -4,12 +4,14 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, Search, UserRound } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { matchesQuery } from "@/lib/search";
 import { rememberChoiceAction } from "@/lib/choice-actions";
 import { cn } from "@/lib/utils";
 
 export type PersonOption = { id: string; name: string; role: string; sub?: string };
 
-const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("");
+/** initials from the name only: "حسن (حارس)" → "ح", never the bracket */
+const initials = (name: string) => name.replace(/[(（\[].*$/, "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("");
 
 function Avatar({ name, className }: { name: string; className?: string }) {
   return (
@@ -30,6 +32,7 @@ export function PersonPicker({
   label = "اختر الشخص",
   remember = false,
   disabled,
+  quick = [],
 }: {
   people: PersonOption[];
   value: string | null;
@@ -37,13 +40,15 @@ export function PersonPicker({
   label?: string;
   remember?: boolean;
   disabled?: boolean;
+  /** ids shown as one-tap shortcuts under the button (the last people I delivered to) */
+  quick?: string[];
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const chosen = people.find((p) => p.id === value) ?? null;
   const groups = useMemo(() => {
     const t = q.trim();
-    const list = t ? people.filter((p) => p.name.includes(t) || p.role.includes(t) || (p.sub ?? "").includes(t)) : people;
+    const list = t ? people.filter((p) => matchesQuery(`${p.name} ${p.role} ${p.sub ?? ""}`, t)) : people;
     const m = new Map<string, PersonOption[]>();
     for (const p of list) m.set(p.role, [...(m.get(p.role) ?? []), p]);
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "ar"));
@@ -60,6 +65,17 @@ export function PersonPicker({
         </span>
         <ChevronLeft className="size-5 shrink-0 text-muted-foreground" aria-hidden />
       </button>
+      {quick.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-2" aria-label="الأخيرون">
+          {quick.map((id) => people.find((p) => p.id === id)).filter((p): p is PersonOption => !!p).slice(0, 3).map((p) => (
+            <button key={p.id} type="button" disabled={disabled} aria-pressed={p.id === value} onClick={() => { onChange(p.id); if (remember) void rememberChoiceAction("person", p.id); }}
+              className={cn("inline-flex h-10 items-center gap-2 rounded-full border bg-card ps-1 pe-3 text-sm font-medium hover:bg-muted", p.id === value && "border-success bg-success/10")}>
+              <Avatar name={p.name} className="size-8 text-sm" />
+              {p.name}
+            </button>
+          ))}
+        </div>
+      )}
       <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQ(""); }}>
         <DialogContent className="flex max-h-[85dvh] flex-col gap-3 sm:max-w-md">
           <DialogHeader>

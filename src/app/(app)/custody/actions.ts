@@ -127,6 +127,17 @@ export async function respondTransferAction(form: FormData): Promise<ActionResul
   });
 }
 
+export type ChainContext = { originKind: string | null; originRef: string | null; originLabel: string | null; requester: string | null };
+
+/** Where an operation's goods came from and who asked for them (return "to the same place", handover "to the requester"). */
+export async function chainContextAction(chain: string): Promise<ActionResult<ChainContext>> {
+  return userAction(everyone, async ({ supabase }) => {
+    const { data } = await supabase.rpc("chain_context", { p_chain: chain });
+    const d = data as { origin_kind: string | null; origin_ref: string | null; origin_label: string | null; requester: string | null } | null;
+    return { originKind: d?.origin_kind ?? null, originRef: d?.origin_ref ?? null, originLabel: d?.origin_label ?? null, requester: d?.requester ?? null };
+  });
+}
+
 export async function cancelTransferAction(id: string): Promise<ActionResult> {
   return userAction(everyone, async ({ supabase }) => {
     check(await supabase.rpc("cancel_transfer", { p_id: id }));

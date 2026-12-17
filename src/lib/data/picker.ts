@@ -3,14 +3,15 @@ import { createClient } from "@/lib/supabase/server";
 import type { Condition } from "@/lib/import/normalize";
 
 export type Kit = { id: string; name: string; lines: { itemId: string; qty: number; condition: Condition }[] };
-export type PickerExtras = { kits: Kit[]; recent: string[] };
+export type PickerExtras = { kits: Kit[]; recent: string[]; recipients: string[] };
 
 /** Ready kits (قوائم جاهزة) and my recent items for the item picker: two small requests, run in parallel. */
 export async function getPickerExtras(): Promise<PickerExtras> {
   const supabase = await createClient();
-  const [{ data: kits }, { data: recent }] = await Promise.all([
+  const [{ data: kits }, { data: recent }, { data: recipients }] = await Promise.all([
     supabase.from("item_kits").select("id, name, item_kit_lines(item_id, qty, condition, sort_order)").eq("active", true).order("name"),
     supabase.rpc("recent_items", { p_limit: 12 }),
+    supabase.rpc("recent_recipients", { p_limit: 3 }),
   ]);
   return {
     kits: ((kits ?? []) as unknown as { id: string; name: string; item_kit_lines: { item_id: string; qty: number; condition: Condition; sort_order: number }[] }[]).map((k) => ({
@@ -19,6 +20,7 @@ export async function getPickerExtras(): Promise<PickerExtras> {
       lines: [...k.item_kit_lines].sort((a, b) => a.sort_order - b.sort_order).map((l) => ({ itemId: l.item_id, qty: Number(l.qty), condition: l.condition })),
     })),
     recent: ((recent ?? []) as unknown as string[]) ?? [],
+    recipients: ((recipients ?? []) as unknown as string[]) ?? [],
   };
 }
 
