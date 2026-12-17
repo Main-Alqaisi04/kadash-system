@@ -19,7 +19,7 @@ const CATS: Cat[] = [
   { key: "maintenance", title: "بلاغات الصيانة المنتهية", hint: "التي حالتها تمت أو مغلقة", unit: "بلاغ", archive: true, project: true },
   { key: "shortages", title: "النواقص المغلقة القديمة", hint: "التي أُغلقت (وُجدت أو سُجّل فقدانها)", unit: "نقص", archive: false },
   { key: "notifications", title: "الإشعارات المقروءة", hint: "غير المقروءة لا تُحذف", unit: "إشعار", archive: false },
-  { key: "audit", title: "سجل النشاط القديم", hint: "سجل التعديلات (التدقيق)", unit: "سجل", archive: false },
+  { key: "audit", title: "سجل النشاط القديم", hint: "سجل التعديلات (التدقيق). يبقى آخر 30 يوماً دائماً", unit: "سجل", archive: false },
 ];
 const AGES = [["0", "الكل"], ["30", "أقدم من 30 يوم"], ["90", "أقدم من 90 يوم"], ["180", "أقدم من 180 يوم"], ["365", "أقدم من سنة"]];
 const mb = (b: number) => (b / 1048576).toFixed(b > 1e8 ? 0 : 1);
@@ -120,7 +120,7 @@ export function CleanupView({ projects, cycles, retention, usage }: { projects: 
             <div className="grid gap-2 sm:grid-cols-2">
               <Field label="الفترة">
                 <select className={selectClass} aria-label="الفترة" value={s.days} onChange={(e) => set(c.key, { days: e.target.value, count: undefined })}>
-                  {AGES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                  {AGES.filter(([v]) => c.key !== "audit" || Number(v) >= 30).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
                 </select>
               </Field>
               {c.project && (
