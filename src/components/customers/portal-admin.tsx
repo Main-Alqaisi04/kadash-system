@@ -1,5 +1,6 @@
 "use client";
 
+import { appBaseUrl } from "@/lib/app-url";
 import { copyText } from "@/lib/clipboard";
 import { useState } from "react";
 import Link from "next/link";
@@ -29,7 +30,7 @@ export function PortalAdmin({ active, since, forms: initialForms, criteria, proj
   function generate() {
     run(() => generatePortalLinkAction(forms), "تم توليد رابط جديد، وتوقف القديم.", (d) => {
       setConfirm(false);
-      if (d) setUrl(`${window.location.origin}/c/${d.token}`);
+      if (d) setUrl(`${appBaseUrl(window.location.origin)}/c/${d.token}`);
     });
   }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { appBaseUrl } from "@/lib/app-url";
 import { copyText } from "@/lib/clipboard";
 import { useEffect, useState } from "react";
 import { CheckCheck, Copy, Link2, MessageCircle, UserCheck } from "lucide-react";
@@ -46,7 +47,7 @@ export function TicketActions({ id, ticketNo, status, unmatched, customerName, p
     };
   }, [assign, all]);
 
-  const ratingUrl = () => `${window.location.origin}/f/${feedbackToken}`;
+  const ratingUrl = () => `${appBaseUrl(window.location.origin)}/f/${feedbackToken}`;
   const message = () => `مرحباً ${customerName ?? ""}، تمت صيانة طلبك رقم ${ticketNo}. نرجو تقييم الخدمة عبر الرابط: ${ratingUrl()}`;
   const finished = status === "done" || status === "closed";
 

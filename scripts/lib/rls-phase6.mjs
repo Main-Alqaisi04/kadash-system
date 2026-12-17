@@ -71,7 +71,7 @@ export async function phase6Checks({ service, as, ok, ids }) {
 
     ok(!!(await mgr.from("portal_links").update({ active: false }).eq("id", link.id)).error || ((await service.from("portal_links").select("active").eq("id", link.id).single()).data.active === true), "only the admin can change portal links");
     // ---- requests, matching, limit
-    const submit = (extra = {}) => service.rpc("portal_submit_ticket", { p_link: link.id, p_name: "زبون تجريبي", p_phone: "٠٥٠١٢٣٤٥٦٧", p_project: proj, p_apt_no: uniq?.number ?? "ZZ9", p_address: "قرب المسجد", p_problem: "كهرباء", p_desc: "فحص6 لا يوجد تيار", p_ip: IP, p_device: null, ...extra });
+    const submit = (extra = {}) => service.rpc("portal_submit_ticket", { p_link: link.id, p_name: "زبون تجريبي", p_phone: "٠٥٠١٢٣٤٥٦٧", p_project: proj, p_apt_no: uniq?.number ?? "ZZ9", p_address: "قرب المسجد", p_problem: "كهرباء", p_desc: "فحص6 لا يوجد تيار", p_ip: IP, p_device: "test6-device", ...extra });
     const t1 = await submit();
     ok(!t1.error && t1.data.ticket_no.startsWith("TKT-"), "portal request creates a ticket number", t1.error?.message);
     ok(!uniq || t1.data.matched === true, "apartment matched by project + number");
@@ -81,7 +81,7 @@ export async function phase6Checks({ service, as, ok, ids }) {
     ok(err(await submit({ p_phone: "12" })).includes("PHONE_REQUIRED"), "phone is required");
     ok(err(await submit({ p_link: "00000000-0000-0000-0000-000000000000", p_ip: "test6-ip-x" })).includes("LINK_INVALID"), "an unknown link is refused");
     for (let i = 0; i < 3; i++) await submit();
-    ok(err(await submit()).includes("DAILY_LIMIT"), "the 6th request from one address in a day is refused");
+    ok(err(await submit()).includes("DAILY_LIMIT"), "the 6th request from one device in a day is refused");
 
     // ---- visibility and assignment
     const id1 = t1.data.id;

@@ -170,6 +170,21 @@ export async function r2SecurityChecks({ service, as, ok, ids }) {
   ok(!!(await anon.rpc("device_trusted", { p_user: ids.admin, p_hash: "x" })).error, "anonymous cannot call device_trusted");
   ok(!!(await admin.rpc("login_code_check", { p_user: ids.admin, p_hash: hash })).error, "even an admin session cannot call login_code_check");
   ok(((await admin.from("login_codes").select("user_id")).data ?? []).length === 0 && ((await admin.from("trusted_devices").select("id")).data ?? []).length === 0, "codes and devices are invisible to every session");
+  // shared network: the login lock counts per USERNAME only, so a failing user does not touch a colleague on the same address
+  await service.from("users").update({ failed_login_count: 0, locked_until: null }).in("username", ["driver", "driver2"]);
+  for (let i = 0; i < 10; i++) await fail("driver");
+  ok(!!(await lockOf("driver")).locked_until && !(await lockOf("driver2")).locked_until && (await lockOf("driver2")).failed_login_count === 0, "locking one account never touches another");
+  await service.from("users").update({ failed_login_count: 0, locked_until: null }).in("username", ["driver", "driver2"]);
+  // portal daily limit: per device, the shared address only trips at 10x
+  await service.from("portal_submissions").delete().eq("ip_hash", "shared-ip-test");
+  const link = (await service.from("portal_links").insert({ token_hash: "rls-shared-" + Date.now(), active: false }).select("id").single()).data;
+  let blockedDevice = false, passedOthers = 0;
+  for (let i = 0; i < 3; i++) await service.rpc("_portal_check_limit", { p_link: link.id, p_kind: "track", p_ip: "shared-ip-test", p_device: "dev-A", p_limit: 3 });
+  blockedDevice = !!(await service.rpc("_portal_check_limit", { p_link: link.id, p_kind: "track", p_ip: "shared-ip-test", p_device: "dev-A", p_limit: 3 })).error;
+  for (const d of ["dev-B", "dev-C", "dev-D"]) if (!(await service.rpc("_portal_check_limit", { p_link: link.id, p_kind: "track", p_ip: "shared-ip-test", p_device: d, p_limit: 3 })).error) passedOthers++;
+  ok(blockedDevice && passedOthers === 3, "the portal limit stops one device, not the other customers on the same address");
+  await service.from("portal_submissions").delete().eq("ip_hash", "shared-ip-test");
+  await service.from("portal_links").delete().eq("id", link.id);
   const sec = (await service.from("settings").select("value").eq("key", "admin_security").single()).data.value;
   ok(sec.email_code === false, "the email code is switched off by default");
 }

@@ -9,8 +9,10 @@
     "lint": "eslint",
     "db:push": "node scripts/db-push.mjs",
     "db:dry": "node scripts/db-push.mjs --dry-run",
+    "db:apply": "node scripts/db-apply.mjs",
     "typecheck": "tsc --noEmit",
     "seed": "node scripts/seed.mjs",
+    "create-admin": "node scripts/create-admin.mjs",
     "rls:check": "node scripts/rls-check.mjs"
   },
   "dependencies": {

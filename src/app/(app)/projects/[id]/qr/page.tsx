@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getProject } from "@/lib/data/projects";
 import { companyName } from "@/lib/portal";
 import { createClient } from "@/lib/supabase/server";
+import { appBaseUrl } from "@/lib/app-url";
 import { cleanForms, formsSentence } from "@/lib/portal-forms";
 import { PrintBar, SheetTools } from "./print-bar";
 
@@ -26,7 +27,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const formsOf = new Map((tf ?? []).map((t) => [t.apartment_id as string, cleanForms(t.forms)]));
   const rows = only ? all.filter((r) => r.apartment_id === only) : all;
   const h = await headers();
-  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const origin = appBaseUrl(`${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`);
   const company = await companyName();
   const sheets = await Promise.all(rows.map(async (r) => ({ ...r, svg: await QRCode.toString(`${origin}/c/${r.token}`, { type: "svg", margin: 1, width: 260, errorCorrectionLevel: "M" }) })));
   return (

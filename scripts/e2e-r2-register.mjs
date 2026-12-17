@@ -106,8 +106,8 @@ try {
   console.log("5. Rate limit and admin password rule");
   await service.from("signup_attempts").delete().neq("key", "");
   const results = [];
-  for (let i = 0; i < 6; i++) results.push((await service.rpc("signup_allowed", { p_key: "test-key" })).data);
-  ok(results.slice(0, 5).every(Boolean) && results[5] === false, "the 6th attempt in an hour from one address is refused");
+  for (let i = 0; i < 31; i++) results.push((await service.rpc("signup_allowed", { p_key: "test-key" })).data);
+  ok(results.slice(0, 30).every(Boolean) && results[30] === false, "30 registrations an hour from one shared office address pass, the 31st is refused");
   const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
   ok(!!(await anon.rpc("create_registration", { p_id: a1.id, p_username: "x", p_full_name: "xx", p_phone: "", p_auth_email: "a@b.c", p_secret: "x" })).error, "the public key cannot create registrations directly");
   ok(!!(await anon.rpc("registration_secret", { p_user: a1.id })).error && ((await anon.from("registration_secrets").select("user_id")).data ?? []).length === 0, "the password verifier is unreachable with the public key");

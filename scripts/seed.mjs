@@ -1,9 +1,11 @@
 // Demo data for local testing (npm run seed). Safe to run again: it creates what is missing
 // and puts demo accounts back to their demo state (password, role, manager, active).
-// Uses SUPABASE_SECRET_KEY from .env.local. Never run against production (Phase 12 removes demo data).
+// Uses NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SECRET_KEY from the shell or .env.local. Creates DEMO accounts with a known password: use scripts/create-admin.mjs (npm run create-admin) for a real first admin instead.
+import { existsSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
-process.loadEnvFile(".env.local");
+// .env.local is optional: on a new project set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY in the shell (shell values win).
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const secret = process.env.SUPABASE_SECRET_KEY;
 if (!url || !secret) {

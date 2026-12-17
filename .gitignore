@@ -1,6 +1,7 @@
 # secrets
 .env
-.env*.local
+.env*
+!.env.example
 
 # deps / build
 node_modules/
@@ -23,10 +24,12 @@ npm-debug.log*
 
 # real company files (test templates only, never commit)
 /data/
+*.xlsx
+!scripts/seed-data/*.xlsx
 .tmp/
 
 # screenshots of real data stay local (R1)
-/scripts/shots/FIX-R1/
+/scripts/shots/
 
 # owner screenshots (never commit)
 bugs/
