@@ -1,3 +1,4 @@
+import { ExportMenu } from "@/components/common/export-menu";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -65,7 +66,7 @@ export default async function Page({ searchParams }: PageProps<"/requests">) {
   ];
   return (
     <>
-      <PageHeader title="طلبات المواد" description="اختر المشروع ثم الطابق (اختياري) ثم المواد. اللون يقارن الكمية بالمعدل المتوقع." actions={canNew && targets.length > 0 ? <NewRequest targets={targets} items={items} /> : undefined} />
+      <PageHeader title="طلبات المواد" description="اختر المشروع ثم الطابق (اختياري) ثم المواد. اللون يقارن الكمية بالمعدل المتوقع." actions={<div className="flex flex-wrap gap-2"><ExportMenu section="requests" />{canNew && targets.length > 0 ? <NewRequest targets={targets} items={items} /> : null}</div>} />
       <div className="mb-3 space-y-3">
         <LiveRefresh tables={["material_requests", "tasks"]} />
         <div className="flex flex-wrap gap-2" role="tablist">

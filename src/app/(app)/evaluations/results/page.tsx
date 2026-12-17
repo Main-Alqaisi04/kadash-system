@@ -1,3 +1,4 @@
+import { ExportMenu } from "@/components/common/export-menu";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -51,7 +52,7 @@ export default async function Page() {
   await requireScreen("evaluations.results");
   return (
     <>
-      <PageHeader title="نتائج التقييم" description="كل الدورات ونسبة الإنجاز. افتح دورة لترى كل المراحل والنتيجة النهائية بالألوان." />
+      <PageHeader title="نتائج التقييم" description="كل الدورات ونسبة الإنجاز. افتح دورة لترى كل المراحل والنتيجة النهائية بالألوان." actions={<ExportMenu section="evaluations" />} />
       <div className="mb-3">
       </div>
       <Suspense fallback={<CardListSkeleton count={3} />}>

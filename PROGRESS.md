@@ -162,3 +162,18 @@ Overrides for testing: `special` has the extra screen الأرصدة; `keeper` h
 - Tests made deterministic: rls phase 3 turns the over-balance block on for its run, phase 4 turns off incident/correction approvals, phase 8 incident approval off, phase 6 deactivates a real portal link after its cleanup (all restored after); e2e phase A creates its own fixture stock; phase 3/45 use the new ItemPicker and new button labels; phase 45 waits for the live preview.
 - Results: rls:check all pass; e2e 1, 2, 3, 45, 6, 7, 89, A, B, C all pass; build/lint (0 errors, 1 warning)/tsc clean. Database left clean: 0 transfers, 0 items, 0 tasks/notifications/requests, approvals at defaults, 10 units.
 - Design gaps closed: keeper delivery form has receiver + target project side by side and the basket renders as a table grid on desktop; engineer board shows project chips; the driver banner counts pending receives too.
+
+## FIXES_R1 run (branch v3-round-1-custody-rebuild)
+### Done so far (commits per step)
+- Layout (1-5, 37): view-mode switch removed, static viewport, overflow killed (global `.grid` minmax, scrollable tabs), full-width sheets, iOS "Desktop site" detection. `scripts/sweep.mjs` checks 360px + 980px.
+- Shared pieces: Arabic-tolerant search, StickyBar, UndoBar, PhotoField, QtyStepper (chips), useRecipient, RTL Excel writer.
+- Delivery on one page with 5s undo (45, 51, 52), handover full/part and return same-place (47, 48, 55, 56), receive "استلمت الكل" (53 partly), picker without condition buttons (38-40, 46, 61).
+- Items: two types عدة/مواد (14), one import with type+group chosen first (17, 19, 20), bulk group, admin unit fix, compact balances with in-place correction (12, 13, 58), tools page (21).
+- Dashboard (11, 69, 77-80, 57, 25, 26): tiles 3/row chosen by the admin, "بدها إجراء منك" with shortage buttons, today / late maintenance / low-stock blocks (items.min_qty), every card clickable with filters, one `dash_counts()` call, WhatsApp + export from the same numbers.
+- Exports (23, 24, 85): `/api/export` (one function per section, PDF or Excel), ExportMenu on the list pages, "تنزيل الكل" = Excel sheet per section, PDF per section (no zip).
+- Migrations 0048-0057 applied (0054/0056: correct_balance guard + advisory lock after the security review; 0057 resets saved dashboard layouts once).
+### Decisions
+- Dashboard layouts saved before the rebuild were cleared once (0057) so everyone starts from the new default.
+- Tiles are a library in `src/lib/dashboard/tiles.ts`; the layout JSON gets a `tiles` list (no new table).
+- "PDF per section" are separate downloads from the dashboard menu, no zip library.
+- Low-stock = warehouse balance (new+used) below `items.min_qty`; items without a minimum never alert.

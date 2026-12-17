@@ -1,3 +1,4 @@
+import { ExportMenu } from "@/components/common/export-menu";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CardListSkeleton, PageHeader } from "@/components/common/states";
@@ -44,7 +45,7 @@ export default async function CustodyPage() {
   const user = await requireScreen("custody.mine");
   return (
     <>
-      <PageHeader title="عهدتي" description="كل ما هو مسجل على اسمك، محسوب من حركات التسليم المؤكدة. سلّم أو أرجع الفائض أو سجّل الاستهلاك من الأزرار." />
+      <PageHeader title="عهدتي" description="كل ما هو مسجل على اسمك، محسوب من حركات التسليم المؤكدة. سلّم أو أرجع الفائض أو سجّل الاستهلاك من الأزرار." actions={<ExportMenu section="custody" />} />
       <div className="mb-3">
         <LiveRefresh tables={["transfers"]} />
       </div>

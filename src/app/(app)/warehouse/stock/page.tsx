@@ -1,3 +1,4 @@
+import { ExportMenu } from "@/components/common/export-menu";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Boxes } from "lucide-react";
@@ -46,7 +47,7 @@ export default async function StockPage({ searchParams }: PageProps<"/warehouse/
   const { all, current } = await resolveWarehouse((await searchParams).w);
   return (
     <>
-      <PageHeader title="الأرصدة" description="محسوبة من الحركات المؤكدة. اضغط على الكمية لتصحيحها." />
+      <PageHeader title="الأرصدة" description="محسوبة من الحركات المؤكدة. اضغط على الكمية لتصحيحها." actions={<ExportMenu section="balances" />} />
       {current && <WarehouseSwitch all={all} currentId={current.id} />}
       <Suspense fallback={<CardListSkeleton count={2} />}>
         <Body holderId={current?.holderId ?? null} low={(await searchParams).low === "1"} />

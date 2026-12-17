@@ -9,6 +9,7 @@ import { CustomizableDashboard, type Block } from "@/components/dashboard/custom
 import { LateMaintenance, LowStock, NeedsAction, QuickLinks, TodayMovement } from "@/components/dashboard/v3-blocks";
 import { getDashNumbers } from "@/lib/data/dashboard-v3";
 import { ProjectsByWaste } from "@/components/dashboard/top-strip";
+import { DashboardExport } from "@/components/dashboard/dashboard-export";
 import { WaSummary } from "@/components/dashboard/wa-summary";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { ComingSoonCard, SectionCard, SectionCardSkeleton } from "@/components/dashboard/section-card";
@@ -90,14 +91,7 @@ export default async function DashboardPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <LiveRefresh tables={tables} />
-          <a href="/api/dashboard/export?format=xlsx" className={buttonVariants({ variant: "success" })}>
-            <Download className="size-5" />
-            تصدير Excel
-          </a>
-          <a href="/api/dashboard/export?format=pdf" target="_blank" rel="noopener" className={buttonVariants({ variant: "default" })}>
-            <FileText className="size-5" />
-            تصدير PDF
-          </a>
+          <DashboardExport admin={user.isAdmin} />
           <Suspense fallback={null}>
             <WaSummary />
           </Suspense>

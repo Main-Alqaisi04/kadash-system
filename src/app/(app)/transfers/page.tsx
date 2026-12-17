@@ -1,3 +1,4 @@
+import { ExportMenu } from "@/components/common/export-menu";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CardListSkeleton, PageHeader } from "@/components/common/states";
@@ -22,7 +23,7 @@ export default async function TransfersPage({ searchParams }: PageProps<"/transf
   const today = (await searchParams).today === "1";
   return (
     <>
-      <PageHeader title={today ? "حركة اليوم" : "الشحنات بالطريق"} description={today ? "كل التسليمات والإرجاعات اليوم." : "تسليمات لم يؤكد مستلمها بعد."} />
+      <PageHeader title={today ? "حركة اليوم" : "الشحنات بالطريق"} description={today ? "كل التسليمات والإرجاعات اليوم." : "تسليمات لم يؤكد مستلمها بعد."} actions={<ExportMenu section="transfers" />} />
       <div className="mx-auto max-w-2xl space-y-3">
         <LiveRefresh tables={["transfers"]} />
         <Suspense fallback={<CardListSkeleton count={3} />}>

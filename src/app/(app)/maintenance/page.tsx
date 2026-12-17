@@ -1,3 +1,4 @@
+import { ExportMenu } from "@/components/common/export-menu";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -50,7 +51,7 @@ export default async function Page({ searchParams }: PageProps<"/maintenance">) 
       <PageHeader
         title="وارد التذاكر"
         description="طلبات الزبائن من البوابة والطلبات الداخلية في مكان واحد."
-        actions={<InternalTicket projects={projects.filter((p) => p.status === "active").map((p) => ({ id: p.id, name: p.name }))} problemTypes={types.length ? types : ["كهرباء", "سباكة", "أخرى"]} />}
+        actions={<div className="flex flex-wrap gap-2"><ExportMenu section="maintenance" /><InternalTicket projects={projects.filter((p) => p.status === "active").map((p) => ({ id: p.id, name: p.name }))} problemTypes={types.length ? types : ["كهرباء", "سباكة", "أخرى"]} /></div>}
       />
       <div className="mb-3 space-y-3">
         <LiveRefresh tables={["maintenance_tickets"]} />

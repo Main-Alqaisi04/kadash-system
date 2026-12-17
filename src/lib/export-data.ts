@@ -1,0 +1,91 @@
+import "server-only";
+import { listCycles, listEvaluations } from "@/lib/data/evaluations";
+import { listFeedback } from "@/lib/data/customers";
+import { listTickets } from "@/lib/data/maintenance";
+import { listShortages } from "@/lib/data/shortages";
+import { getHolders, getStock } from "@/lib/data/stock";
+import { getRecentTransfers } from "@/lib/data/transfers";
+import { listIncidents, listRequests } from "@/lib/data/waste";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { CONDITION_UI, REQUEST_STATUS_UI } from "@/lib/ui-labels";
+
+export type ExportTable = { title: string; head: string[]; rows: (string | number)[][] };
+type Params = URLSearchParams;
+const d = (v: string | null | undefined) => (v ? formatDateTime(v) : "");
+
+/** Every exportable list, one function each. They run as the signed-in user, so RLS decides what is in the file. */
+export const SECTIONS: Record<string, { title: string; load: (p: Params) => Promise<ExportTable> }> = {
+  evaluations: {
+    title: "دورات التقييم",
+    load: async () => {
+      const rows = await listCycles();
+      return { title: "دورات التقييم", head: ["الدورة", "الفورم", "من", "إلى", "الحالة", "المطلوب", "المكتمل", "المتأخر"], rows: rows.map((c) => [c.name, c.templateName, formatDate(c.startsOn), formatDate(c.endsOn), c.status === "open" ? "مفتوحة" : "مغلقة", c.total, c.done, c.late]) };
+    },
+  },
+  "employee-evaluations": {
+    title: "تقييمات الموظفين",
+    load: async (p) => {
+      const rows = await listEvaluations(p.get("cycle") ? { cycleId: p.get("cycle")! } : {});
+      return { title: "تقييمات الموظفين", head: ["الدورة", "الموظف", "المقيّم", "الحالة", "الدرجة النهائية"], rows: rows.map((e) => [e.cycleName, e.employeeName, e.evaluatorName ?? "", e.status, e.finalScore ?? ""]) };
+    },
+  },
+  ratings: {
+    title: "تقييمات الزبائن",
+    load: async (p) => {
+      const rows = [...(await listFeedback("apartment", { project: p.get("project") ?? "", satisfied: p.get("satisfied") ?? "", unread: p.get("unread") ?? "" })), ...(await listFeedback("maintenance", { project: p.get("project") ?? "", satisfied: p.get("satisfied") ?? "" }))];
+      return { title: "تقييمات الزبائن", head: ["التاريخ", "النوع", "الزبون", "المشروع", "الشقة", "التقييم", "ملاحظات"], rows: rows.map((r) => [d(r.createdAt), r.kind === "apartment" ? "شقة" : "صيانة", r.name ?? "", r.projectName ?? "", r.apartmentNo ?? "", r.satisfied ? "راضٍ" : "غير راضٍ", r.notes ?? ""]) };
+    },
+  },
+  custody: {
+    title: "العهدة",
+    load: async () => {
+      const [stock, holders] = await Promise.all([getStock(), getHolders()]);
+      const rows = stock.filter((s) => holders.get(s.holderId)?.kind !== "warehouse" && s.qty !== 0);
+      return { title: "العهدة", head: ["صاحب العهدة", "المادة", "الحالة", "الكمية", "الوحدة"], rows: rows.map((s) => [holders.get(s.holderId)?.name ?? "—", s.itemName, CONDITION_UI[s.condition].label, s.qty, s.unitName]) };
+    },
+  },
+  balances: {
+    title: "أرصدة المستودع",
+    load: async () => {
+      const [stock, holders] = await Promise.all([getStock(), getHolders()]);
+      const rows = stock.filter((s) => holders.get(s.holderId)?.kind === "warehouse");
+      return { title: "أرصدة المستودع", head: ["المستودع", "المادة", "الحالة", "الكمية", "الوحدة"], rows: rows.map((s) => [holders.get(s.holderId)?.name ?? "—", s.itemName, CONDITION_UI[s.condition].label, s.qty, s.unitName]) };
+    },
+  },
+  maintenance: {
+    title: "بلاغات الصيانة",
+    load: async (p) => {
+      const rows = await listTickets({ status: p.get("status") && p.get("status") !== "all" ? p.get("status")! : undefined, urgent: p.get("priority") === "urgent", late: p.get("late") === "1" });
+      return { title: "بلاغات الصيانة", head: ["الرقم", "التاريخ", "المشروع", "الشقة", "النوع", "الحالة", "الفني", "متأخر"], rows: rows.map((t) => [t.ticketNo, d(t.createdAt), t.projectName ?? "", t.apartmentNo ?? "", t.problemType, t.status, t.assigneeName ?? "", t.late ? "نعم" : ""]) };
+    },
+  },
+  shortages: {
+    title: "المواد الناقصة",
+    load: async () => {
+      const rows = await listShortages();
+      return { title: "المواد الناقصة", head: ["المادة", "الكمية", "الوحدة", "المُسلِّم", "المستلم", "العهدة", "الحالة / الملاحظة"], rows: rows.map((r) => [r.itemName, r.qty, r.unit, r.sender, r.receiver, r.lossUser ?? r.sender, [r.status === "closed" ? (r.resolution === "found" ? "انوجدت" : "فقدان") : "مفتوحة", r.note].filter(Boolean).join(" — ")]) };
+    },
+  },
+  reports: {
+    title: "البلاغات",
+    load: async () => {
+      const rows = await listIncidents();
+      return { title: "البلاغات", head: ["الرقم", "النوع", "المادة", "الكمية", "الحالة", "المُبلِّغ", "التاريخ"], rows: rows.map((r) => [r.docNo, r.kind, r.itemName ?? "", r.qty ?? "", r.status, r.reporterName ?? "", d(r.createdAt)]) };
+    },
+  },
+  requests: {
+    title: "طلبات المواد",
+    load: async (p) => {
+      const rows = (await listRequests()).filter((r) => !p.get("status") || r.status === p.get("status"));
+      return { title: "طلبات المواد", head: ["الرقم", "الموقع", "الطالب", "الحالة", "المواد", "التاريخ"], rows: rows.map((r) => [r.docNo, r.label, r.requesterName ?? "", REQUEST_STATUS_UI[r.status].label, r.lines.map((l) => `${l.itemName} ${l.qty}`).join("، "), d(r.createdAt)]) };
+    },
+  },
+  transfers: {
+    title: "التحويلات",
+    load: async () => {
+      const rows = await getRecentTransfers(["issue", "handover", "return", "receive_in"], ["pending", "confirmed", "partial", "rejected", "cancelled"], 500);
+      return { title: "التحويلات", head: ["الرقم", "من", "إلى", "المواد", "الحالة", "التاريخ"], rows: rows.map((r) => [r.docNo, r.from ?? r.source ?? "", r.to ?? "", r.lines.map((l) => `${l.name} ${l.qty}`).join("، "), r.status, d(r.at)]) };
+    },
+  },
+};
+export const SECTION_KEYS = Object.keys(SECTIONS);

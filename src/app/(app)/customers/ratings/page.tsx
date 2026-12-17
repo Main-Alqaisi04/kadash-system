@@ -1,3 +1,4 @@
+import { ExportMenu } from "@/components/common/export-menu";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/common/states";
@@ -22,7 +23,7 @@ export default async function Page({ searchParams }: PageProps<"/customers/ratin
   const canEdit = user.isAdmin || user.permissions.has("customers.edit");
   return (
     <>
-      <PageHeader title="تقييمات الشقق" description="تقييمات الزبائن القادمة من البوابة." />
+      <PageHeader title="تقييمات الشقق" description="تقييمات الزبائن القادمة من البوابة." actions={<ExportMenu section="ratings" />} />
       <form className="my-3 flex flex-wrap items-end gap-2" action="/customers/ratings">
         <select name="project" defaultValue={one("project")} aria-label="المشروع" className="h-12 rounded-md border bg-transparent px-3 md:h-10">
           <option value="">كل المشاريع</option>
