@@ -61,12 +61,15 @@ type MeRow = {
   prefs: { dashboard: DashboardLayout; sound_muted: boolean } | null;
   labels: Record<string, string> | null;
   dash_default: DashboardLayout | null;
+  is_keeper?: boolean;
 };
 
 /**
  * The signed-in user, or null. One RPC (get_me) per request, deduplicated with React cache.
  * Returns null when signed out, deactivated, or the session was ended by an admin ("sign out everywhere").
  */
+const KEEPER_SCREENS: Record<string, boolean> = Object.fromEntries(["warehouse.board", "warehouse.receive", "warehouse.issue", "warehouse.returns", "warehouse.stock"].map((k) => [k, true]));
+
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // supabase-js reads the clock to check token expiry; wait for a real request first (Cache Components prerender).
   await connection();
@@ -79,9 +82,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const me = data as MeRow;
   if (!me.is_active || !me.session_ok) return null;
 
+  // the keeper of a warehouse gets the warehouse screens automatically, whatever his role says (R1 36)
+  const roleScreens = me.is_keeper ? { ...(me.role_screens ?? {}), ...KEEPER_SCREENS } : (me.role_screens ?? {});
   const { access, menu, main, more } = resolveScreens(
     me.kind,
-    me.role_screens ?? {},
+    roleScreens,
     me.user_screens ?? [],
     me.role_placement ?? {},
     me.role_order ?? {},

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ExportMenu } from "@/components/common/export-menu";
 import { PageHeader } from "@/components/common/states";
 import { FeedbackBoard } from "@/components/customers/feedback-board";
 import { buttonVariants } from "@/components/ui/button";
@@ -16,7 +17,7 @@ export default async function Page({ searchParams }: PageProps<"/customers/maint
   const [rows, projects] = await Promise.all([listFeedback("maintenance", { project: one("project"), satisfied: one("satisfied"), from: one("from"), to: one("to"), unread: one("unread"), id: one("id") }), listProjects()]);
   return (
     <>
-      <PageHeader title="تقييمات الصيانة" description="تقييم الزبون لكل تذكرة بعد الإنجاز." />
+      <PageHeader title="تقييمات الصيانة" description="تقييم الزبون لكل تذكرة بعد الإنجاز." actions={<ExportMenu section="ratings" />} />
       <form className="my-3 flex flex-wrap items-end gap-2" action="/customers/maintenance-ratings">
         <select name="project" defaultValue={one("project")} aria-label="المشروع" className="h-12 rounded-md border bg-transparent px-3 md:h-10">
           <option value="">كل المشاريع</option>
@@ -40,7 +41,7 @@ export default async function Page({ searchParams }: PageProps<"/customers/maint
           مسح
         </Link>
       </form>
-      <FeedbackBoard rows={rows} apartments={[]} canEdit={false} kind="maintenance" exportHref={`/api/customers/export?${new URLSearchParams({ kind: "maintenance", project: one("project"), from: one("from"), to: one("to") })}`} />
+      <FeedbackBoard rows={rows} apartments={[]} canEdit={false} kind="maintenance" />
     </>
   );
 }

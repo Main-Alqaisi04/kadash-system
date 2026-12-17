@@ -48,7 +48,7 @@ export default async function Page({ searchParams }: PageProps<"/customers/ratin
           مسح
         </Link>
       </form>
-      <FeedbackBoard rows={rows} apartments={targets.filter((t) => t.scope === "apartment").map((t) => ({ id: t.id, label: t.label }))} canEdit={canEdit} kind="apartment" exportHref={`/api/customers/export?${new URLSearchParams({ kind: "apartment", project: one("project"), from: one("from"), to: one("to") })}`} />
+      <FeedbackBoard rows={rows} apartments={targets.filter((t) => t.scope === "apartment").map((t) => ({ id: t.id, label: t.label }))} canEdit={canEdit} kind="apartment" />
     </>
   );
 }

@@ -134,7 +134,7 @@ try {
   const mm = mr.filter((r) => String(r[1] ?? "") === "TKT-فحصC");
   ok(mm.length === 1 && String(mm[0].join("|")).includes("عمر"), "maintenance row has the technician", JSON.stringify(mm));
   await desk.goto("/customers/ratings");
-  ok(await desk.evaluate(`!!document.querySelector('[data-testid=export-ratings]')`), "export button on تقييمات الشقق");
+  ok(await desk.evaluate(`!!document.querySelector('button[aria-label="تنزيل"]')`), "export button on تقييمات الشقق");
   const a2 = await desk.evaluate(`fetch('/api/customers/export?kind=apartment&from=2099-01-01').then((r) => r.status)`);
   ok(a2 === 200, "date filter accepted");
 } catch (e) {
