@@ -42,6 +42,7 @@ export function friendlyError(e: unknown): string {
   if (msg.includes("APPROVAL_PENDING")) return "بانتظار اعتماد الإغلاق من المسؤول.";
   if (msg.includes("NOTE_REQUIRED")) return "اكتب ملاحظة (سبب النقص أو الرفض أو القرار).";
   if (msg.includes("PHOTO_REQUIRED")) return "أرفق صورة للبلاغ.";
+  if (msg.includes("SIGNATURE_REQUIRED")) return "خذ توقيع الزبون، أو اكتب سبب عدم التوقيع.";
   if (msg.includes("PHOTOS_REQUIRED")) return "أضف صورة قبل وصورة بعد الصيانة أولاً.";
   if (msg.includes("FIELDS_REQUIRED")) return "أكمل الحقول المطلوبة.";
   if (msg.includes("HOLDER_REQUIRED")) return "اختر صاحب العهدة الذي تُخصم منه المادة.";
