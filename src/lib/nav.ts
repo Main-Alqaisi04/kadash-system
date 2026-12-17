@@ -189,6 +189,7 @@ export function bottomBarFor(items: NavItem[]): { bar: NavItem[]; rest: NavItem[
 const EXTRA_TITLES: { href: string; label: string }[] = [
   { href: "/account", label: "حسابي" },
   { href: "/evaluations/tracking", label: "متابعة التقييم" },
+  { href: "/my-project", label: "مشروعي" },
   { href: "/users/new", label: "إضافة مستخدم" },
   { href: "/users", label: "المستخدمون" },
   { href: "/no-access", label: "لا تملك صلاحية" },

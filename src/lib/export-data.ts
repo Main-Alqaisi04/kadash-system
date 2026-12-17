@@ -4,6 +4,7 @@ import { listFeedback } from "@/lib/data/customers";
 import { listTickets } from "@/lib/data/maintenance";
 import { listShortages } from "@/lib/data/shortages";
 import { getItemHistory } from "@/lib/data/item-history";
+import { getProjectWeek } from "@/lib/data/project-week";
 import { getHolders, getStock, holdersOfUser } from "@/lib/data/stock";
 import type { CurrentUser } from "@/lib/auth";
 import { getRecentTransfers } from "@/lib/data/transfers";
@@ -107,5 +108,15 @@ SECTIONS["item-history"] = {
   },
 };
 SECTION_SCREEN["item-history"] = "projects.items";
+SECTION_SCREEN["project-week"] = "projects.requests";
+SECTIONS["project-week"] = {
+  title: "تقرير الأسبوع",
+  load: async (p) => {
+    const id = p.get("project") ?? "";
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return { title: "تقرير الأسبوع", head: [], rows: [] };
+    const rows = await getProjectWeek(id);
+    return { title: "تقرير الأسبوع", head: ["الطابق / الشقة", "المادة", "الوحدة", "داخل", "خارج", "ناقص"], rows: rows.map((r) => [r.place, r.item, r.unit, r.inQty, r.outQty, r.missing]) };
+  },
+};
 /** the sections «تنزيل الكل» exports (item history needs an item, so it is not part of it) */
-export const SECTION_KEYS = Object.keys(SECTIONS).filter((k) => k !== "item-history");
+export const SECTION_KEYS = Object.keys(SECTIONS).filter((k) => k !== "item-history" && k !== "project-week");

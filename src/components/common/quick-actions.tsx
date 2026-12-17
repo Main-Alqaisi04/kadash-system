@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDownToLine, ArrowUpFromLine, Hammer, PackageCheck, PackagePlus, TriangleAlert, Truck, Wrench, type LucideIcon } from "lucide-react";
+import { Building2, ArrowDownToLine, ArrowUpFromLine, Hammer, PackageCheck, PackagePlus, TriangleAlert, Truck, Wrench, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Action = { key: string; label: string; href: string; icon: LucideIcon; tone: string; count?: number };
@@ -17,6 +17,7 @@ export function QuickActions({ access, isAdmin, pendingReceive }: { access: Set<
     ...(has("warehouse.receive") ? [{ key: "in", label: "استلام بضاعة", href: "/warehouse/receive", icon: PackageCheck, tone: "bg-success text-white" }] : []),
     ...(has("projects.requests") ? [{ key: "req", label: "طلب مواد", href: "/requests", icon: PackagePlus, tone: "bg-info text-white" }] : []),
     ...(has("maintenance.jobs") ? [{ key: "job", label: "مهام الصيانة", href: "/maintenance/jobs", icon: Wrench, tone: "bg-info text-white" }] : []),
+    ...(has("projects.requests") && !isAdmin ? [{ key: "proj", label: "مشروعي", href: "/my-project", icon: Building2, tone: "bg-info text-white" }] : []),
     ...(has("projects.tools") ? [{ key: "tools", label: "العدة", href: "/tools", icon: Hammer, tone: "bg-info text-white" }] : []),
     ...(has("reports.new") ? [{ key: "report", label: "بلاغ", href: "/report", icon: TriangleAlert, tone: "bg-danger text-white" }] : []),
   ];
