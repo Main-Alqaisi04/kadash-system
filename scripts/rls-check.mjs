@@ -1,5 +1,6 @@
 // RLS + guard checks for Phases 1-2 (npm run rls:check). Signs in as demo users and asserts
 // what each can read and write. Run `npm run seed` first. Leaves the data as it found it.
+import { fixesR1Checks } from "./lib/rls-fixes-r1.mjs";
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { phase2Checks } from "./lib/rls-phase2.mjs";
@@ -192,6 +193,7 @@ await phase6Checks({ service, as, ok, ids });
 await phase7Checks({ service, as, ok, ids });
 await phase8Checks({ service, as, ok, ids });
 await v3r1Checks({ service, as, ok, ids });
+await fixesR1Checks({ service, as, ok, ids });
 
 console.log(failed ? `\n${failed} check(s) FAILED` : "\nAll RLS checks passed ✓");
 process.exit(failed ? 1 : 0);

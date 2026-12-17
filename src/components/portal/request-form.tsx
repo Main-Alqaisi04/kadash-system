@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Camera, CheckCircle2 } from "lucide-react";
+import { Camera, CheckCircle2, DoorClosed, Droplets, Fan, PaintRoller, Wrench, Zap } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { submitRequestAction } from "@/app/c/actions";
-import { selectClass } from "@/components/custody/line-picker";
 import { BotFields } from "./bot-fields";
 import { DetailsFields, detailsError, emptyDetails, type Details } from "./details-fields";
 import { prepareImage } from "@/lib/image";
 
-export function RequestForm({ token, projects, problemTypes, siteKey }: { token: string; projects: { id: string; name: string }[]; problemTypes: string[]; siteKey: string | null }) {
-  const [d, setD] = useState<Details>(emptyDetails);
+const typeIcon = (t: string) => (/ماء|سباك|تسريب/.test(t) ? Droplets : /كهرب/.test(t) ? Zap : /باب|نافذ|شباك|قفل/.test(t) ? DoorClosed : /تكييف|تبريد|مكيف/.test(t) ? Fan : /دهان|طلاء|بلاط|جبس/.test(t) ? PaintRoller : Wrench);
+
+export function RequestForm({ token, projects, problemTypes, siteKey, fixed }: { token: string; projects: { id: string; name: string }[]; problemTypes: string[]; siteKey: string | null; fixed?: { projectId: string; projectName: string; number: string } | null }) {
+  const [d, setD] = useState<Details>(fixed ? { ...emptyDetails, project: fixed.projectId, apartment: fixed.number } : emptyDetails);
   const [problem, setProblem] = useState("");
   const [desc, setDesc] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -71,18 +72,21 @@ export function RequestForm({ token, projects, problemTypes, siteKey }: { token:
       }}
     >
       <h1 className="text-xl font-bold">طلب صيانة</h1>
-      <DetailsFields value={d} onChange={setD} projects={projects} />
-      <label className="block space-y-1.5">
+      <DetailsFields value={d} onChange={setD} projects={projects} fixed={fixed} />
+      <div className="space-y-1.5">
         <span className="text-base font-medium">نوع العطل</span>
-        <select className={selectClass} aria-label="نوع العطل" value={problem} onChange={(e) => setProblem(e.target.value)}>
-          <option value="">اختر…</option>
-          {problemTypes.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
-      </label>
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="نوع العطل">
+          {problemTypes.map((t) => {
+            const Icon = typeIcon(t);
+            return (
+              <button key={t} type="button" role="radio" aria-checked={problem === t} onClick={() => setProblem(t)} className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border-2 p-2 text-center text-base font-medium ${problem === t ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted"}`}>
+                <Icon className="size-7" aria-hidden />
+                {t}
+              </button>
+            );
+          })}
+        </div>
+      </div>
       <label className="block space-y-1.5">
         <span className="text-base font-medium">وصف العطل</span>
         <Textarea rows={4} aria-label="وصف العطل" value={desc} onChange={(e) => setDesc(e.target.value)} />

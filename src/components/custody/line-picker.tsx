@@ -12,7 +12,7 @@ export type PickOption = {
   max?: number;
   decimal?: boolean;
   group?: string;
-  itemClass?: "consumable" | "asset" | "tool";
+  itemClass?: "consumable" | "tool";
   /** V3: available balance per condition (delivery screens show ALL items; zero = greyed with a warning) */
   balances?: Partial<Record<Condition, number>>;
 };

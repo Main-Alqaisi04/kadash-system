@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MapPin, Plus, Trash2, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -43,6 +44,7 @@ export function ItemSheet({
     shape: item?.shape ?? "",
     size: item?.size ?? "",
     estPrice: item?.estPrice != null ? String(item.estPrice) : "",
+    minQty: item?.minQty != null ? String(item.minQty) : "",
     notes: item?.notes ?? "",
     active: item?.active ?? true,
     conversions: item?.conversions.map((c) => ({ unitId: c.unitId, factor: String(c.factor) })) ?? [],
@@ -84,12 +86,18 @@ export function ItemSheet({
           ) : null
         }
       >
+        {item && (
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            <Link href={`/items/${item.id}/history`} className="flex h-11 items-center justify-center rounded-lg border font-medium hover:bg-muted">سجل المادة</Link>
+            <Link href={`/tools/where?item=${item.id}`} className="flex h-11 items-center justify-center rounded-lg border font-medium hover:bg-muted">وين هي؟</Link>
+          </div>
+        )}
         <fieldset disabled={ro} className="space-y-4">
           <Field id="i-name" label="الاسم" required error={error}>
             <Input id="i-name" value={v.name} onChange={(e) => set("name", e.target.value)} aria-invalid={!!error} />
           </Field>
-          <Field id="i-class" label="النوع" required hint="الأصول والعدة تُسلَّم وتُرجَع ولا تُستهلك. ضوابط الاستهلاك على المستهلكة فقط.">
-            <div role="radiogroup" aria-label="النوع" className="grid grid-cols-3 gap-2">
+          <Field id="i-class" label="النوع" required hint="العدة تُسلَّم وتُرجَع ولا تُستهلك. ضوابط الاستهلاك على المواد فقط.">
+            <div role="radiogroup" aria-label="النوع" className="grid grid-cols-2 gap-2">
               {CLASSES.map((c) => (
                 <button
                   key={c}
@@ -124,13 +132,18 @@ export function ItemSheet({
                 </SelectContent>
               </Select>
             </Field>
-            <Field id="i-cat" label="الفئة">
-              <Input id="i-cat" list="item-categories" value={v.category} onChange={(e) => set("category", e.target.value)} placeholder="كهرباء، سباكة…" />
-              <datalist id="item-categories">
-                {categories.map((c) => (
-                  <option key={c} value={c} />
+            <Field id="i-cat" label="المجموعة">
+              <Input id="i-cat" value={v.category} onChange={(e) => set("category", e.target.value)} placeholder="كهرباء، سباكة…" />
+              <div className="mt-2 flex flex-wrap gap-1.5" aria-label="المجموعات">
+                {categories.slice(0, 12).map((c) => (
+                  <button key={c} type="button" onClick={() => set("category", c)} className={"h-9 rounded-full border px-3 text-sm " + (v.category === c ? "border-primary bg-primary-soft text-primary" : "bg-card")}>
+                    {c}
+                  </button>
                 ))}
-              </datalist>
+              </div>
+            </Field>
+            <Field id="i-min" label="الحد الأدنى في المستودع" hint="ينبّهك على اللوحة إذا نزل الرصيد تحته">
+              <Input id="i-min" inputMode="decimal" value={v.minQty} onChange={(e) => set("minQty", e.target.value)} />
             </Field>
             <Field id="i-shape" label="الشكل">
               <Input id="i-shape" value={v.shape} onChange={(e) => set("shape", e.target.value)} />

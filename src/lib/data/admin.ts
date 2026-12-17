@@ -4,7 +4,7 @@ import type { Placement, Kind, UserScreenRow } from "@/lib/permissions";
 
 /** Read helpers for the admin pages. They run as the signed-in user, so RLS applies. */
 
-export type RoleRow = { id: string; key: string; name_ar: string; kind: Kind; is_system: boolean; sort: number };
+export type RoleRow = { id: string; key: string; name_ar: string; kind: Kind; is_system: boolean; sort: number; nav_mode: "bottom" | "side" | "none" };
 export type DepartmentRow = { id: string; name: string };
 
 export type UserRow = {
@@ -15,6 +15,7 @@ export type UserRow = {
   isActive: boolean;
   lockedUntil: string | null;
   lastLoginAt: string | null;
+  createdAt: string;
   failedLoginCount: number;
   roleId: string;
   roleKey: string;
@@ -35,7 +36,7 @@ export function statusOf(u: Pick<UserRow, "isActive" | "lockedUntil">): UserStat
 
 export async function getRoles(): Promise<RoleRow[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("roles").select("id, key, name_ar, kind, is_system, sort").order("sort");
+  const { data, error } = await supabase.from("roles").select("id, key, name_ar, kind, is_system, sort, nav_mode").order("sort");
   if (error) throw error;
   return (data ?? []) as RoleRow[];
 }
@@ -58,6 +59,7 @@ type RawUser = {
   failed_login_count: number;
   role_id: string;
   department_id: string | null;
+  created_at: string;
 };
 
 export async function listUsers(): Promise<UserRow[]> {
@@ -65,7 +67,7 @@ export async function listUsers(): Promise<UserRow[]> {
   const [users, lines, roles, depts] = await Promise.all([
     supabase
       .from("users")
-      .select("id, username, full_name, phone, is_active, locked_until, last_login_at, failed_login_count, role_id, department_id")
+      .select("id, username, full_name, phone, is_active, locked_until, last_login_at, created_at, failed_login_count, role_id, department_id")
       .order("full_name"),
     supabase.from("reporting_lines").select("user_id, manager_id"),
     getRoles(),
@@ -91,6 +93,7 @@ export async function listUsers(): Promise<UserRow[]> {
       isActive: u.is_active,
       lockedUntil: u.locked_until && new Date(u.locked_until) > new Date() ? u.locked_until : null,
       lastLoginAt: u.last_login_at,
+      createdAt: u.created_at,
       failedLoginCount: u.failed_login_count,
       roleId: u.role_id,
       roleKey: role?.key ?? "",

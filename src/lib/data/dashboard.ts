@@ -1,6 +1,7 @@
 import "server-only";
 import type { CurrentUser } from "@/lib/auth";
 import { describe } from "@/lib/audit-format";
+import { ammanDay } from "@/lib/format";
 import type { Tone } from "@/lib/dashboard/cards";
 import { createClient } from "@/lib/supabase/server";
 import { ITEM_CLASS_UI, ITEM_SOURCE_UI } from "@/lib/ui-labels";
@@ -36,13 +37,12 @@ async function recentTransfers(): Promise<TransferLite[]> {
   return (data ?? []) as TransferLite[];
 }
 
-const startOfToday = () => new Date(new Date().setHours(0, 0, 0, 0)).getTime();
-const isToday = (iso: string | null) => !!iso && new Date(iso).getTime() >= startOfToday();
+const isToday = (iso: string | null) => !!iso && ammanDay(iso) === ammanDay();
 const DONE = ["confirmed", "partial", "closed"];
 
 export type CardData = {
-  metrics: { label: string; value: number | string; tone?: Tone }[];
-  items: { id: string; text: string; at?: string; tone?: Tone }[];
+  metrics: { label: string; value: number | string; tone?: Tone; href?: string }[];
+  items: { id: string; text: string; at?: string; tone?: Tone; href?: string }[];
 };
 
 type Loader = (user: CurrentUser) => Promise<CardData>;
@@ -109,8 +109,7 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
     return {
       metrics: [
         { label: "عدد المواد", value: (all ?? []).length },
-        { label: "مستهلكة", value: count("consumable"), tone: "info" },
-        { label: "أصول", value: count("asset") },
+        { label: "مواد", value: count("consumable"), tone: "info" },
         { label: "عدة", value: count("tool"), tone: "warning" },
         { label: "طلبات بانتظار الاعتماد", value: waiting ?? 0, tone: (waiting ?? 0) > 0 ? ("warning" as const) : ("neutral" as const) },
       ],
@@ -164,7 +163,7 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
     const lateHours = Number((sla?.value as { incident?: { late?: number } } | null)?.incident?.late ?? 72);
     const open = (rows ?? []) as unknown as { id: string; doc_no: string; kind: string; created_at: string; items: { name: string } | null }[];
     const isLate = (iso: string) => Date.now() - new Date(iso).getTime() >= lateHours * 3_600_000;
-    const { count: today } = await supabase.from("incidents").select("id", { count: "exact", head: true }).gte("created_at", new Date(startOfToday()).toISOString());
+    const { count: today } = await supabase.from("incidents").select("id", { count: "exact", head: true }).gte("created_at", new Date(`${ammanDay()}T00:00:00+03:00`).toISOString());
     const KIND: Record<string, string> = { damaged: "تلف", lost: "فقد", shortage: "نقص", rejected: "رفض" };
     return {
       metrics: [
@@ -212,6 +211,7 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
       .from("evaluation_cycles")
       .select("id, name, ends_on, status, created_at, evaluations(status, final_color)")
       .eq("status", "open")
+      .is("hidden_at", null)
       .order("created_at", { ascending: false })
       .limit(5);
     const cycles = (data ?? []) as unknown as { id: string; name: string; ends_on: string; evaluations: { status: string; final_color: string | null }[] }[];
@@ -222,7 +222,7 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
     const late = cycles.filter((c) => c.ends_on < today).reduce((a, c) => a + c.evaluations.filter((e) => e.status !== "done").length, 0);
     return {
       metrics: [
-        { label: "الدورة الحالية", value: cur ? cur.name : "لا توجد", tone: "info" },
+        { label: "دورات مفتوحة", value: cycles.length, tone: "info", href: "/evaluations/tracking" },
         { label: "نسبة الإنجاز", value: total ? `${Math.round((done / total) * 100)}٪` : "—", tone: "success" },
         { label: "متأخرون", value: late, tone: late ? "danger" : undefined },
       ],
@@ -237,23 +237,23 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
   async customers() {
     const supabase = await createClient();
     const [{ data: fb }, { data: tk }] = await Promise.all([
-      supabase.from("customer_feedback").select("id, kind, name, satisfied, is_read, match_status, created_at, projects(name)").order("created_at", { ascending: false }).limit(300),
-      supabase.from("maintenance_tickets").select("id, match_status, status").eq("source", "portal").not("status", "in", "(closed)"),
+      supabase.from("customer_feedback").select("id, kind, name, satisfied, is_read, match_status, created_at, projects(name)").is("hidden_at", null).order("created_at", { ascending: false }).limit(300),
+      supabase.from("maintenance_tickets").select("id, match_status, status").eq("source", "portal").is("hidden_at", null).not("status", "in", "(closed)"),
     ]);
     const f = (fb ?? []) as unknown as { id: string; kind: string; name: string | null; satisfied: boolean; is_read: boolean; match_status: string; created_at: string; projects: { name: string } | null }[];
     const t = (tk ?? []) as { match_status: string; status: string }[];
     const unread = f.filter((r) => !r.is_read);
     return {
       metrics: [
-        { label: "تقييمات جديدة", value: unread.length, tone: "info" },
-        { label: "غير راضٍ", value: unread.filter((r) => !r.satisfied).length, tone: "danger" },
-        { label: "طلبات صيانة", value: t.filter((r) => r.status !== "done").length, tone: "warning" },
-        { label: "شقة غير مطابقة", value: t.filter((r) => r.match_status === "unmatched").length + f.filter((r) => r.match_status === "unmatched" && !r.is_read).length, tone: "warning" },
+        { label: "تقييمات جديدة", value: unread.length, tone: "info", href: "/customers/ratings?unread=1" },
+        { label: "غير راضٍ", value: unread.filter((r) => !r.satisfied).length, tone: "danger", href: "/customers/ratings?unread=1&satisfied=no" },
+        { label: "طلبات صيانة", value: t.filter((r) => r.status !== "done").length, tone: "warning", href: "/customers/requests" },
       ],
       items: f.slice(0, 5).map((r) => ({
         id: r.id,
         text: `${r.kind === "apartment" ? "تقييم شقة" : "تقييم صيانة"} · ${r.satisfied ? "راضٍ" : "غير راضٍ"} · ${r.name ?? ""}${r.projects ? ` · ${r.projects.name}` : ""}`,
         at: r.created_at,
+        href: r.kind === "apartment" ? `/customers/ratings?id=${r.id}` : `/customers/maintenance-ratings?id=${r.id}`,
         tone: r.satisfied ? ("success" as const) : ("danger" as const),
       })),
     };
@@ -272,14 +272,15 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
     const late = pending.filter((r) => r.sent_at && Date.now() - new Date(r.sent_at).getTime() >= lateHours * 3_600_000);
     return {
       metrics: [
-        { label: "استُلم", value: moves.filter((r) => r.type === "issue" && DONE.includes(r.status) && isToday(r.confirmed_at)).length, tone: "info" as const },
-        { label: "بالطريق", value: pending.length, tone: "warning" as const },
-        { label: "سُلّم اليوم", value: moves.filter((r) => r.type === "handover" && DONE.includes(r.status) && isToday(r.confirmed_at)).length, tone: "success" as const },
-        { label: "متأخر", value: late.length, tone: "danger" as const },
+        { label: "استُلم", value: moves.filter((r) => r.type === "issue" && DONE.includes(r.status) && isToday(r.confirmed_at)).length, tone: "info" as const, href: "/transfers?view=received" },
+        { label: "بالطريق", value: pending.length, tone: "warning" as const, href: "/transfers" },
+        { label: "سُلّم اليوم", value: moves.filter((r) => r.type === "handover" && DONE.includes(r.status) && isToday(r.confirmed_at)).length, tone: "success" as const, href: "/transfers?view=handed" },
+        { label: "متأخر", value: late.length, tone: "danger" as const, href: "/transfers?view=late" },
       ],
       items: latest.map((t) => ({
         id: t.id,
         text: `${t.docNo} · ${t.from ?? "—"} ← ${t.to ?? "—"} · بانتظار التأكيد`,
+        href: `/transfers/${t.id}`,
         at: t.at ?? undefined,
         tone: "warning" as const,
       })),

@@ -19,6 +19,8 @@ function toDate(d: Date | string | number): Date {
 }
 
 export const APP_TZ = "Asia/Amman";
+/** the calendar day (YYYY-MM-DD) in Amman: "today" means the same day here, in the database and on any server clock */
+export const ammanDay = (d: Date | string | number = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Amman" }).format(new Date(d));
 
 const partsFmt = new Intl.DateTimeFormat("en-GB", {
   timeZone: APP_TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit", hour12: false,

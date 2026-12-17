@@ -28,7 +28,7 @@ type Db = {
   is_read: boolean; created_at: string; projects: { name: string } | null; maintenance_tickets: { ticket_no: string } | null;
 };
 
-export async function listFeedback(kind: "apartment" | "maintenance", filter: { project?: string; satisfied?: string; apartment?: string; from?: string; to?: string } = {}): Promise<FeedbackRow[]> {
+export async function listFeedback(kind: "apartment" | "maintenance", filter: { project?: string; satisfied?: string; apartment?: string; from?: string; to?: string; unread?: string; id?: string; archived?: boolean } = {}): Promise<FeedbackRow[]> {
   const supabase = await createClient();
   let q = supabase
     .from("customer_feedback")
@@ -37,6 +37,9 @@ export async function listFeedback(kind: "apartment" | "maintenance", filter: { 
     .order("created_at", { ascending: false })
     .limit(500);
   if (filter.project) q = q.eq("project_id", filter.project);
+  q = filter.archived ? q.not("hidden_at", "is", null) : q.is("hidden_at", null);
+  if (filter.unread === "1") q = q.eq("is_read", false);
+  if (/^[0-9a-f-]{36}$/i.test(filter.id ?? "")) q = q.eq("id", filter.id!);
   if (filter.satisfied === "yes") q = q.eq("satisfied", true);
   if (filter.satisfied === "no") q = q.eq("satisfied", false);
   if (/^\d{4}-\d{2}-\d{2}$/.test(filter.from ?? "")) q = q.gte("created_at", `${filter.from}T00:00:00+03:00`);

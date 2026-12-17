@@ -69,7 +69,13 @@ export function PushCard() {
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-muted-foreground">تصلك فقط الأمور العاجلة: تلف، فقدان، نقص، رفض، تأخير. الحركات العادية تظهر في التطبيق بدون إشعار.</p>
-        {state === "unsupported" && <p className="text-warning">هذا الجهاز أو المتصفح لا يدعم التنبيهات. على الآيفون ثبّت التطبيق على الشاشة الرئيسية أولاً.</p>}
+        {state === "unsupported" && (
+          <p className="text-warning">
+            {typeof window !== "undefined" && !window.isSecureContext
+              ? "التنبيهات تحتاج الموقع بصيغة https أو التطبيق المثبّت على الشاشة الرئيسية. جوالك سليم، افتح الرابط الآمن أو ثبّت التطبيق."
+              : "على الآيفون ثبّت التطبيق على الشاشة الرئيسية أولاً لتصلك التنبيهات."}
+          </p>
+        )}
         {state === "blocked" && <p className="text-danger">التنبيهات محظورة من إعدادات المتصفح لهذا الموقع.</p>}
         {state === "off" && <Button variant="success" disabled={busy} onClick={turnOn}>تفعيل التنبيهات</Button>}
         {state === "on" && <Button variant="outline" disabled={busy} onClick={turnOff}>إيقاف التنبيهات على هذا الجهاز</Button>}

@@ -1,3 +1,4 @@
+import { ExportMenu } from "@/components/common/export-menu";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -61,7 +62,7 @@ export default async function Page({ searchParams }: PageProps<"/reports">) {
   const href = (s: string, k: string) => `/reports?status=${s || "all"}${k ? `&kind=${k}` : ""}`;
   return (
     <>
-      <PageHeader title="قائمة البلاغات" description="التلف والفقد والنقص عند الاستلام، من الفتح حتى الإغلاق." actions={<div className="flex flex-wrap gap-2"><Link href="/shortages" className={buttonVariants({ variant: "outline" })}>المواد الناقصة</Link><Link href="/report" className={buttonVariants({ variant: "danger" })}>بلاغ جديد</Link></div>} />
+      <PageHeader title="قائمة البلاغات" description="التلف والفقد والنقص عند الاستلام، من الفتح حتى الإغلاق." actions={<div className="flex flex-wrap gap-2"><ExportMenu section="reports" /><Link href="/shortages" className={buttonVariants({ variant: "outline" })}>المواد الناقصة</Link><Link href="/report" className={buttonVariants({ variant: "danger" })}>بلاغ جديد</Link></div>} />
       <div className="mb-3 space-y-3">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="الحالة">
           {TABS.map((t) => (

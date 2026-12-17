@@ -1,5 +1,6 @@
 "use client";
 
+import { matchesQuery } from "@/lib/search";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -67,10 +68,7 @@ export function UsersList({
     const s = q.trim().toLowerCase();
     return users.filter(
       (u) =>
-        (!s ||
-          u.fullName.toLowerCase().includes(s) ||
-          u.username.includes(s) ||
-          (u.phone ?? "").includes(s)) &&
+        (!s || matchesQuery(`${u.fullName} ${u.username} ${u.phone ?? ""}`, s)) &&
         (role === ALL || u.roleId === role) &&
         (dept === ALL || u.departmentId === dept) &&
         (status === ALL || u.status === status),

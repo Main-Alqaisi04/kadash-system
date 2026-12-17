@@ -11,9 +11,13 @@ import { createClient } from "@/lib/supabase/server";
 /** Admin only: swap this browser to a real session of the target. The database logs it, and every action while it lasts. */
 export async function startImpersonationAction(targetId: string): Promise<ActionResult> {
   try {
+    // an older impersonation (maybe started in another tab) is ended first, then the new one starts directly
+    if (await readImpersonation()) {
+      const ended = await stopImpersonationAction();
+      if (!ended.ok) return ended;
+    }
     const me = await getCurrentUser();
     if (!me || !me.isAdmin) return { ok: false, error: "لا تملك صلاحية لهذه العملية." };
-    if (await readImpersonation()) return { ok: false, error: "أنت داخل كمستخدم الآن. ارجع لحسابك أولاً." };
     if (!/^[0-9a-f-]{36}$/i.test(targetId)) return { ok: false, error: "مستخدم غير صالح." };
 
     const supabase = await createClient();
@@ -54,6 +58,10 @@ export async function stopImpersonationAction(): Promise<ActionResult> {
   try {
     const imp = await readImpersonation();
     if (!imp) return { ok: false, error: "لست داخلاً كمستخدم." };
+    if (!/^[0-9a-f-]{36}$/i.test(imp.targetId)) {
+      (await cookies()).delete(IMP_COOKIE);
+      return { ok: false, error: "انتهت الجلسة. سجّل الدخول من جديد." };
+    }
     const supabase = await createClient();
     await supabase.auth.signOut({ scope: "local" });
     const back = await supabase.auth.refreshSession({ refresh_token: imp.rt });

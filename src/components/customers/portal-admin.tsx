@@ -1,11 +1,14 @@
 "use client";
 
+import { copyText } from "@/lib/clipboard";
 import { useState } from "react";
-import { Copy, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Copy, Pencil, Plus, QrCode, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Field, FormSheet } from "@/components/common/form-sheet";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { GeneralQr } from "@/components/customers/general-qr";
 import { Input } from "@/components/ui/input";
 import { deleteCriterionAction, generatePortalLinkAction, saveCriterionAction } from "@/app/(app)/customers/actions";
 import { selectClass } from "@/components/custody/line-picker";
@@ -13,7 +16,8 @@ import type { CriteriaRow } from "@/lib/data/customers";
 import { useAction } from "@/lib/use-action";
 
 /** Generate the one public link (the old one stops) and edit the rating points. */
-export function PortalAdmin({ active, since, criteria }: { active: boolean; since: string | null; criteria: CriteriaRow[] }) {
+export function PortalAdmin({ active, since, criteria, projects, company }: { active: boolean; since: string | null; criteria: CriteriaRow[]; projects: { id: string; name: string; apartments: number }[]; company?: string }) {
+  const [projectId, setProjectId] = useState("");
   const [pending, run] = useAction();
   const [url, setUrl] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -39,10 +43,12 @@ export function PortalAdmin({ active, since, criteria }: { active: boolean; sinc
             <p dir="ltr" className="break-all text-start font-mono text-sm" data-portal-url>
               {url}
             </p>
-            <Button variant="outline" onClick={() => navigator.clipboard.writeText(url).then(() => toast.success("تم النسخ ✓"))}>
+            <Button variant="outline" onClick={() => copyText(url)}>
+              
               <Copy className="size-5" />
               نسخ الرابط
             </Button>
+            <GeneralQr url={url} company={company} />
           </div>
         )}
         <div className="mt-3">
@@ -52,6 +58,27 @@ export function PortalAdmin({ active, since, criteria }: { active: boolean; sinc
           </Button>
         </div>
         <p className="mt-3 text-sm text-muted-foreground">أنواع العطل والحد اليومي للإرسال من الإعدادات → الصيانة. التحقق الآلي (Turnstile) يعمل عند إضافة مفاتيحه في بيئة التشغيل.</p>
+      </section>
+
+      <section className="rounded-lg border bg-card p-4">
+        <h2 className="flex items-center gap-2 text-lg font-bold"><QrCode className="size-5" aria-hidden />رموز QR للطباعة</h2>
+        <div className="mt-3 space-y-4">
+          <div>
+            <p className="font-medium">QR عام</p>
+            <p className="text-sm text-muted-foreground">نفس الرابط العام (الزبون يختار المشروع والشقة). يظهر هنا مع الرابط عند توليده، لأن الرابط لا يُحفظ بصيغة تُقرأ لاحقاً.</p>
+          </div>
+          <div>
+            <p className="font-medium">حسب المشروع</p>
+            <p className="text-sm text-muted-foreground">رمز دائم لكل شقة في المشروع، ملصق A5 لكل شقة، مع «طباعة الكل».</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <select className={selectClass} aria-label="المشروع" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+                <option value="">اختر المشروع…</option>
+                {projects.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.apartments} شقة)</option>)}
+              </select>
+              {projectId ? <Link href={`/projects/${projectId}/qr`} className={buttonVariants({ variant: "success" })}><QrCode />ملصقات الشقق</Link> : null}
+            </div>
+          </div>
+        </div>
       </section>
 
       {(["apartment", "maintenance"] as const).map((kind) => (

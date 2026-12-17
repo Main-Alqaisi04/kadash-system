@@ -1,4 +1,6 @@
 import {
+  DoorOpen,
+  Eraser,
   ArrowDownToLine,
   ArrowLeftRight,
   ArrowUpFromLine,
@@ -82,6 +84,7 @@ export const SCREENS = [
   { key: "warehouse.receive", group: "warehouse", label: "استلام بضاعة", href: "/warehouse/receive", icon: ArrowDownToLine, phase: 3 },
   { key: "warehouse.issue", group: "warehouse", label: "تسليم بضاعة", href: "/warehouse/issue", icon: ArrowUpFromLine, phase: 3 },
   { key: "warehouse.returns", group: "warehouse", label: "استلام من شخص", href: "/warehouse/returns", icon: Undo2, phase: 3 },
+  { key: "warehouse.gate", group: "warehouse", label: "حركة البوابة", href: "/guard", icon: DoorOpen, phase: 13 },
   { key: "warehouse.stock", group: "warehouse", label: "الأرصدة", href: "/warehouse/stock", icon: Boxes, phase: 3 },
 
   { key: "custody.mine", group: "custody", label: "عهدتي", href: "/custody", icon: Package, phase: 2, mobile: true },
@@ -92,7 +95,6 @@ export const SCREENS = [
   { key: "reports.list", group: "reports", label: "قائمة البلاغات", href: "/reports", icon: ClipboardList, phase: 4 },
 
   { key: "projects.list", group: "projects", label: "المشاريع", href: "/projects", icon: Building2, phase: 2 },
-  { key: "projects.apartments", group: "projects", label: "الشقق", href: "/projects/apartments", icon: Home, phase: 2 },
   { key: "projects.items", group: "projects", label: "المواد", href: "/items", icon: PackageOpen, phase: 2 },
   { key: "projects.tools", group: "projects", label: "العدة", href: "/tools", icon: Hammer, phase: 2 },
   { key: "projects.requests", group: "projects", label: "طلب مواد", href: "/requests", icon: ListChecks, phase: 5 },
@@ -119,6 +121,7 @@ export const SCREENS = [
   { key: "admin.opening", group: "admin", label: "الرصيد الافتتاحي", href: "/opening", icon: FileSpreadsheet, phase: 2, adminOnly: true },
   { key: "admin.messages", group: "admin", label: "الرسائل", href: "/messages", icon: MessageSquare, phase: 13, adminOnly: true },
   { key: "admin.audit", group: "admin", label: "سجل التعديلات", href: "/audit", icon: FileClock, phase: 1, adminOnly: true },
+  { key: "admin.cleanup", group: "admin", label: "تنظيف البيانات", href: "/cleanup", icon: Eraser, phase: 13, adminOnly: true },
   { key: "admin.history", group: "admin", label: "السجل (History)", href: "/history", icon: History, phase: 8 },
 ] as const satisfies readonly Screen[];
 
@@ -186,6 +189,8 @@ export function bottomBarFor(items: NavItem[]): { bar: NavItem[]; rest: NavItem[
 /** Pages that are not menu screens but still need a title in the mobile top bar. */
 const EXTRA_TITLES: { href: string; label: string }[] = [
   { href: "/account", label: "حسابي" },
+  { href: "/evaluations/tracking", label: "متابعة التقييم" },
+  { href: "/my-project", label: "مشروعي" },
   { href: "/users/new", label: "إضافة مستخدم" },
   { href: "/users", label: "المستخدمون" },
   { href: "/no-access", label: "لا تملك صلاحية" },

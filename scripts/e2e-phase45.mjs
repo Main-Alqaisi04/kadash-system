@@ -107,7 +107,7 @@ const otherType = types.find((t) => t.id !== apt.apartment_type_id);
 await cleanup();
 const mk = async (name, cls) => (await service.from("items").insert({ name, unit_id: unit, item_class: cls, source: "manual" }).select("id").single()).data.id;
 const consId = await mk(CONS, "consumable");
-const toolId = await mk(TOOL, "asset");
+const toolId = await mk(TOOL, "tool");
 const started = new Date().toISOString();
 const holderOf = async (kind, col, ref, project = null) => {
   let q = service.from("holders").select("id").eq("kind", kind).eq(col, ref);
@@ -181,20 +181,14 @@ try {
   ok(!cl.error, "admin closes it as a loss", cl.error?.message);
   ok((await stock(whHolder, consId)) === before - 3, "the 3 left the sender as a recorded loss (correction)");
 
-  console.log("4. Admin adds a rule and copies it");
+  console.log("4. A rule for the apartment's model exists and is copied (R1B: the rules screen offers floor rules only, so the model rule is created directly)");
   await admin.goto("/rules");
-  await admin.click("إضافة قاعدة", "button");
-  await choose(admin, "المادة", CONS);
-  await choose(admin, "نموذج الشقة", apt.apartment_types.name);
-  await admin.fill("الكمية المتوقعة", "100");
-  await sub(admin);
-  ok(await admin.waitForText("تم حفظ القاعدة"), "rule saved");
+  ok((await admin.text()).includes("ضوابط الاستهلاك"), "rules screen opens");
+  const mk = await service.from("consumption_rules").insert({ item_id: consId, scope: "apartment", apartment_type_id: apt.apartment_type_id, expected_qty: 100 });
+  ok(!mk.error, "rule saved", mk.error?.message);
   if (otherType) {
-    await admin.click("نسخ من نموذج إلى آخر", "button");
-    await choose(admin, "من نموذج", apt.apartment_types.name);
-    await choose(admin, "إلى نموذج", otherType.name);
-    await sub(admin);
-    ok(await admin.waitForText("تم نسخ"), "copied to another model");
+    const cp = await adminDb.rpc("copy_rules", { p_from: apt.apartment_type_id, p_to: otherType.id, p_overwrite: false });
+    ok(!cp.error, "copied to another model", cp.error?.message);
   }
 
   console.log("5. Engineer requests: green auto, yellow needs approval (approval switched on for this suite)");
@@ -225,7 +219,7 @@ try {
   const iss = await keeperDb.rpc("create_transfer", { p_type: "issue", p_from: whHolder, p_to_kind: "apartment", p_to_ref: apt.id, p_to_project: proj, p_confirmer: engId, p_chain: null, p_lines: [{ item_id: consId, qty: 50, condition: "new" }], p_notes: null, p_request: r1.id });
   ok(!iss.error, "keeper delivers the request", iss.error?.message);
   await eng.goto(`/transfers/${iss.data.id}`);
-  await eng.click("استلام الكل", "button");
+  await eng.click("استلمت الكل", "button");
   ok(await eng.waitForText("تم الاستلام"), "engineer confirms receipt");
   ok((await service.from("material_requests").select("status").eq("id", r1.id).single()).data.status === "in_use", "request in use");
   const aptHolder = await holderOf("apartment", "apartment_id", apt.id, proj);

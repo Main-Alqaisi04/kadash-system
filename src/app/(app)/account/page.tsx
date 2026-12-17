@@ -10,7 +10,7 @@ import { DisplayPrefs } from "./display-prefs";
 import { InstallCard } from "./install-card";
 import { PasswordCard } from "./password-card";
 import { PushCard } from "./push-card";
-import { SoundCard, ViewModeCard } from "./view-mode-card";
+import { SoundCard } from "./sound-card";
 
 export const metadata: Metadata = { title: "حسابي" };
 
@@ -49,8 +49,6 @@ export default async function AccountPage() {
           </Card>
           <PasswordCard />
         </div>
-
-        <ViewModeCard initial={me.prefs.viewMode} />
 
         <SoundCard />
 

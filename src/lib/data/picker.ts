@@ -3,14 +3,15 @@ import { createClient } from "@/lib/supabase/server";
 import type { Condition } from "@/lib/import/normalize";
 
 export type Kit = { id: string; name: string; lines: { itemId: string; qty: number; condition: Condition }[] };
-export type PickerExtras = { kits: Kit[]; recent: string[] };
+export type PickerExtras = { kits: Kit[]; recent: string[]; recipients: string[] };
 
 /** Ready kits (قوائم جاهزة) and my recent items for the item picker: two small requests, run in parallel. */
 export async function getPickerExtras(): Promise<PickerExtras> {
   const supabase = await createClient();
-  const [{ data: kits }, { data: recent }] = await Promise.all([
+  const [{ data: kits }, { data: recent }, { data: recipients }] = await Promise.all([
     supabase.from("item_kits").select("id, name, item_kit_lines(item_id, qty, condition, sort_order)").eq("active", true).order("name"),
     supabase.rpc("recent_items", { p_limit: 12 }),
+    supabase.rpc("recent_recipients", { p_limit: 3 }),
   ]);
   return {
     kits: ((kits ?? []) as unknown as { id: string; name: string; item_kit_lines: { item_id: string; qty: number; condition: Condition; sort_order: number }[] }[]).map((k) => ({
@@ -19,6 +20,7 @@ export async function getPickerExtras(): Promise<PickerExtras> {
       lines: [...k.item_kit_lines].sort((a, b) => a.sort_order - b.sort_order).map((l) => ({ itemId: l.item_id, qty: Number(l.qty), condition: l.condition })),
     })),
     recent: ((recent ?? []) as unknown as string[]) ?? [],
+    recipients: ((recipients ?? []) as unknown as string[]) ?? [],
   };
 }
 
@@ -70,7 +72,7 @@ export async function getIssueCatalog(holderId: string | null): Promise<import("
     m[s.condition] = (m[s.condition] ?? 0) + Number(s.qty);
     bal.set(s.item_id, m);
   }
-  type Row = { id: string; name: string; item_class: "consumable" | "asset" | "tool"; units: { name: string; allow_decimal: boolean } | null; item_groups: { name: string } | null };
+  type Row = { id: string; name: string; item_class: "consumable" | "tool"; units: { name: string; allow_decimal: boolean } | null; item_groups: { name: string } | null };
   return ((items ?? []) as unknown as Row[]).map((i) => ({
     itemId: i.id,
     name: i.name,
@@ -82,7 +84,7 @@ export async function getIssueCatalog(holderId: string | null): Promise<import("
   }));
 }
 
-/** Everyone who holds something right now (keepers and admin only): the list for "استلام بضاعة" from a person. */
+/** Every active employee, recent first (keepers and admin only); `items` = how many items they hold now (0 allowed): the list for "استلام بضاعة" from a person. */
 export async function getPeopleWithCustody(): Promise<{ id: string; name: string; role: string; items: number }[]> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("people_with_custody");

@@ -7,6 +7,7 @@ import { categoryOf, NOTIF_CATEGORIES, TONE_CLASS } from "@/lib/notif-categories
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ResendNotification } from "../team/resend";
+import { InlineActions, type InlineAct } from "./inline-actions";
 
 export type NotifRow = { id: string; severity: string; category: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string };
 
@@ -14,7 +15,7 @@ export type NotifRow = { id: string; severity: string; category: string; title: 
  * V3 R1-G: each notification is ONE card: what happened (title), about what / from whom (body), when. The category sets
  * the colour AND the icon AND the word. The whole card opens the exact thing. Filter: الكل / غير المقروء, then category.
  */
-export function NotificationList({ rows, canResend, options }: { rows: NotifRow[]; canResend: boolean; options: { id: string; label: string }[] }) {
+export function NotificationList({ rows, acts = {}, canResend, options }: { rows: NotifRow[]; acts?: Record<string, InlineAct>; canResend: boolean; options: { id: string; label: string }[] }) {
   const [cat, setCat] = useState<string>("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const base = unreadOnly ? rows.filter((r) => !r.read_at) : rows;
@@ -70,6 +71,7 @@ export function NotificationList({ rows, canResend, options }: { rows: NotifRow[
               ) : (
                 <div className="flex min-h-16 items-start gap-3 p-3">{inner}</div>
               )}
+              {acts[n.id] && <div className="px-3 pb-3"><InlineActions act={acts[n.id]} /></div>}
               {canResend && <div className="px-3 pb-3"><ResendNotification id={n.id} options={options} /></div>}
             </li>
           );

@@ -18,7 +18,7 @@ export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
     <>
       <PageHeader
         title="المواد"
-        description={`${items.length} مادة. المستهلكة تُصرف وتُستهلك، والأصول والعدة تُسلَّم وتُرجَع.`}
+        description={`${items.length} مادة. «مواد» تُصرف وتُستهلك، و«عدة» تُسلَّم وتُرجَع.`}
       />
       <ItemsView
         items={items}
@@ -30,6 +30,7 @@ export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
         canEdit={user.isAdmin || user.permissions.has("projects.edit") || user.permissions.has("warehouse.edit")}
         canExport={user.isAdmin || user.permissions.has("projects.export") || user.permissions.has("warehouse.export")}
         prices={prices}
+        initialEdit={typeof sp.edit === "string" ? sp.edit : null}
         initialTab={sp.review ? "review" : ["units", "groups", "review", "kits"].includes(String(sp.tab)) ? String(sp.tab) : "items"}
       />
     </>

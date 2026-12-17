@@ -40,10 +40,10 @@ export async function createRequestAction(target: Target, input: ReqLineInput[],
 }
 
 /** V3 R1-D: project → floor (optional) → items. */
-export async function createRequestV3Action(projectId: string, floorId: string | null, input: ReqLineInput[], note: string): Promise<ActionResult<{ id: string; docNo: string; status: string; color: RequestColor }>> {
+export async function createRequestV3Action(projectId: string, floorId: string | null, input: ReqLineInput[], note: string, sendTo: string | null = null): Promise<ActionResult<{ id: string; docNo: string; status: string; color: RequestColor }>> {
   return userAction(() => true, async ({ supabase }) => {
     if (!projectId) throw new ActionError("اختر المشروع.");
-    const res = check(await supabase.rpc("create_request_v3", { p_project: projectId, p_floor: floorId || null, p_lines: lines(input), p_note: text(note) || null }));
+    const res = check(await supabase.rpc("create_request_to", { p_project: projectId, p_floor: floorId || null, p_lines: lines(input), p_note: text(note) || null, p_send_to: sendTo || null }));
     const d = res.data as { id: string; doc_no: string; status: string; color: RequestColor };
     return { id: d.id, docNo: d.doc_no, status: d.status, color: d.color };
   });

@@ -156,6 +156,10 @@
     font-size: 16px;
     -webkit-text-size-adjust: 100%;
   }
+  /* "صغير" (R1 28): the smallest option, for people who want more on the screen */
+  html.font-small {
+    font-size: 14.4px;
+  }
   /* "خط كبير" option in حسابي: everything +15% */
   html.font-large {
     font-size: 18.4px;
@@ -163,6 +167,15 @@
   /* "كبير جداً": +30% */
   html.font-xlarge {
     font-size: 20.8px;
+  }
+  /* a grid without explicit columns is ONE shrinkable column (an `auto` track grows to its widest child and widens the page) */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
   }
   body {
     @apply bg-background text-foreground;
@@ -185,4 +198,23 @@
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom);
   }
+}
+
+/* High-contrast "sun mode" (R1 73): stronger contrast, bolder text, bigger buttons, for outdoor use */
+html.sun {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0 0 0);
+  --muted-foreground: oklch(0.25 0 0);
+  --border: oklch(0.35 0 0);
+}
+html.sun body {
+  font-weight: 600;
+}
+html.sun button,
+html.sun a[class*="h-1"],
+html.sun [role="button"] {
+  min-height: 3.25rem;
+}
+html.sun .text-muted-foreground {
+  color: oklch(0.25 0 0);
 }

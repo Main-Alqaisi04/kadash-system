@@ -24,7 +24,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /** Name, phone, project, apartment number and approximate address: the same on both forms. */
-export function DetailsFields({ value, onChange, projects }: { value: Details; onChange: (d: Details) => void; projects: { id: string; name: string }[] }) {
+export function DetailsFields({ value, onChange, projects, fixed }: { value: Details; onChange: (d: Details) => void; projects: { id: string; name: string }[]; fixed?: { projectName: string; number: string } | null }) {
   const set = (p: Partial<Details>) => onChange({ ...value, ...p });
   return (
     <div className="space-y-4">
@@ -34,6 +34,10 @@ export function DetailsFields({ value, onChange, projects }: { value: Details; o
       <Row label="رقم الهاتف">
         <Input type="tel" inputMode="tel" autoComplete="tel" dir="ltr" className="text-start" aria-label="رقم الهاتف" value={value.phone} onChange={(e) => set({ phone: e.target.value })} />
       </Row>
+      {fixed ? (
+        <p className="rounded-lg bg-muted p-3 font-medium">{fixed.projectName} · شقة {fixed.number}</p>
+      ) : (
+        <>
       <Row label="المشروع">
         <select className={selectClass} aria-label="المشروع" value={value.project} onChange={(e) => set({ project: e.target.value })}>
           <option value="">اختر المشروع…</option>
@@ -47,6 +51,8 @@ export function DetailsFields({ value, onChange, projects }: { value: Details; o
       <Row label="رقم الشقة">
         <Input inputMode="text" aria-label="رقم الشقة" value={value.apartment} onChange={(e) => set({ apartment: e.target.value })} />
       </Row>
+        </>
+      )}
       <Row label="العنوان التقريبي (اختياري)">
         <Input aria-label="العنوان التقريبي" value={value.address} onChange={(e) => set({ address: e.target.value })} placeholder="مثال: بجانب المسجد، الطابق الثالث" />
       </Row>

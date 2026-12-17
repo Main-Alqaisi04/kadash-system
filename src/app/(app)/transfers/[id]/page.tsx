@@ -7,6 +7,8 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { WhatsAppButton } from "@/components/common/whatsapp-button";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { buttonVariants } from "@/components/ui/button";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { getTransferDetail } from "@/lib/data/transfers";
 import { formatDateTime, formatNumber } from "@/lib/format";
@@ -16,6 +18,29 @@ import { ReceiveFlow } from "./receive-flow";
 import { SenderActions } from "./sender-actions";
 
 export const metadata: Metadata = { title: "تفاصيل التسليم" };
+
+async function InvoicePhotos({ id }: { id: string }) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("transfers").select("invoice_paths").eq("id", id).maybeSingle();
+  const paths = ((data?.invoice_paths ?? []) as string[]).slice(0, 10);
+  if (!paths.length) return null;
+  const { data: signed } = await createAdminClient().storage.from("transfer-photos").createSignedUrls(paths, 3600);
+  return (
+    <section className="space-y-2">
+      <h2 className="text-lg font-bold">صور الفاتورة</h2>
+      <ul className="flex flex-wrap gap-2">
+        {(signed ?? []).map((s, i) => s.signedUrl && (
+          <li key={i}>
+            <a href={s.signedUrl} target="_blank" rel="noopener" className="block size-24 overflow-hidden rounded-lg border">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={s.signedUrl} alt={`فاتورة ${i + 1}`} className="size-full object-cover" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 async function Body({ id }: { id: string }) {
   await requireUser();
@@ -69,6 +94,8 @@ async function Body({ id }: { id: string }) {
           </ul>
         </>
       )}
+
+      <InvoicePhotos id={t.id} />
 
       {t.shortages.length > 0 && (
         <section className="space-y-2">

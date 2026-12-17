@@ -59,7 +59,9 @@ try {
   ok((await service.from("items").select("category").eq("id", it.id).single()).data.category === `${NAME} كهرباء 2`, "renaming a group renames it on its items");
 
   console.log("2. Over-balance setting");
-  const wh = (await service.from("holders").select("id").eq("kind", "warehouse").limit(1).single()).data;
+  // the keeper's own warehouse (more than one warehouse may exist)
+  const keeperWh = (await service.from("warehouses").select("id").eq("keeper_id", await uid("keeper")).limit(1).single()).data;
+  const wh = (await service.from("holders").select("id").eq("kind", "warehouse").eq("warehouse_id", keeperWh.id).limit(1).single()).data;
   const keeper = await asUser("keeper");
   const driverId = await uid("driver");
   await service.from("settings").update({ value: { block_over_balance: false } }).eq("key", "custody");
@@ -94,7 +96,9 @@ try {
   console.log("4. Balance correction");
   const cor = await admin.rpc("correct_balance", { p_holder: dh, p_item: it.id, p_cond: "new", p_new_qty: 4, p_reason: "جرد فحصB" });
   ok(!cor.error && (await bal(dh, it.id)) === 4, "balance set to 4 by a correction movement", err(cor));
-  ok(!!(await admin.rpc("correct_balance", { p_holder: dh, p_item: it.id, p_cond: "new", p_new_qty: 3, p_reason: "" })).error, "a reason is required");
+  const noReason = await admin.rpc("correct_balance", { p_holder: dh, p_item: it.id, p_cond: "new", p_new_qty: 3, p_reason: "" });
+  ok(!noReason.error && (await bal(dh, it.id)) === 3, "a reason is optional (R1 13)", err(noReason));
+  await admin.rpc("correct_balance", { p_holder: dh, p_item: it.id, p_cond: "new", p_new_qty: 4, p_reason: "رجوع فحصB" });
   ok(!!(await driver.rpc("correct_balance", { p_holder: dh, p_item: it.id, p_cond: "new", p_new_qty: 3, p_reason: "x" })).error, "an employee cannot correct");
   const crd = (await service.from("transfers").select("type").eq("reason", "جرد فحصB")).data ?? [];
   ok(crd.length === 1 && crd[0].type === "correction", "the correction is a new movement with its reason");

@@ -22,6 +22,7 @@ export function ShortagesView({ rows, canClose, people }: { rows: ShortageRow[];
   const [tab, setTab] = useState<"open" | "closed">("open");
   const [loss, setLoss] = useState<ShortageRow | null>(null);
   const [who, setWho] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
   const [note, setNote] = useState("");
   const [pending, run] = useAction();
   const shown = useMemo(() => rows.filter((r) => (tab === "open") === (r.status !== "closed")), [rows, tab]);
@@ -29,7 +30,7 @@ export function ShortagesView({ rows, canClose, people }: { rows: ShortageRow[];
 
   const exportXlsx = () =>
     downloadXlsx(`المواد-الناقصة-${new Date().toISOString().slice(0, 10)}.xlsx`, [
-      { name: "المواد الناقصة", rows: [["الرقم", "المادة", "الكمية", "الوحدة", "المُسلِّم", "المستلم", "الحالة", "على من", "التاريخ"], ...rows.map((r) => [r.docNo, r.itemName, r.qty, r.unit, r.sender, r.receiver, SHORTAGE_STATE_UI[shortageState(r.status, r.resolution)].label, r.lossUser ?? "", formatDateTime(r.createdAt)])] },
+      { name: "المواد الناقصة", rows: [["المادة", "الكمية", "الوحدة", "المُسلِّم", "المستلم", "العهدة", "الحالة / الملاحظة"], ...rows.map((r) => [r.itemName, r.qty, r.unit, r.sender, r.receiver, r.lossUser ?? r.sender, [SHORTAGE_STATE_UI[shortageState(r.status, r.resolution)].label, r.note].filter(Boolean).join(" — ")])] },
     ]);
 
   return (
@@ -75,7 +76,7 @@ export function ShortagesView({ rows, canClose, people }: { rows: ShortageRow[];
                       <CheckCheck />
                       انوجدت
                     </Button>
-                    <Button variant="danger" size="block" disabled={pending} onClick={() => { setLoss(r); setWho(r.senderUser); setNote(""); }}>
+                    <Button variant="danger" size="block" disabled={pending} onClick={() => { setLoss(r); setWho(r.senderUser); setChanging(false); setNote(""); }}>
                       <PackageMinus />
                       فقدان على…
                     </Button>
@@ -90,9 +91,20 @@ export function ShortagesView({ rows, canClose, people }: { rows: ShortageRow[];
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>فقدان على من؟</DialogTitle>
-            <DialogDescription>{loss ? `${loss.itemName} · ${formatNumber(loss.qty)} ${loss.unit}. الافتراضي هو المُسلِّم.` : ""}</DialogDescription>
+            <DialogDescription>{loss ? `${loss.itemName} · ${formatNumber(loss.qty)} ${loss.unit}` : ""}</DialogDescription>
           </DialogHeader>
-          <PersonPicker people={people} value={who} onChange={setWho} label="اختر الشخص" />
+          {loss && (
+            <div className="space-y-3">
+              <p className="rounded-xl border-2 border-danger/40 bg-danger/5 p-3 text-lg font-bold">
+                {who === loss.senderUser ? "المُسلِّم" : "الفقدان على"}: {people.find((p) => p.id === who)?.name ?? loss.sender}
+              </p>
+              {changing ? (
+                <PersonPicker people={people} value={who} onChange={(id) => { setWho(id); setChanging(false); }} label="اختر شخصاً آخر" />
+              ) : (
+                <Button type="button" variant="outline" size="block" onClick={() => setChanging(true)}>اختيار شخص آخر</Button>
+              )}
+            </div>
+          )}
           <Textarea rows={2} aria-label="ملاحظة" placeholder="ملاحظة (اختياري)" value={note} onChange={(e) => setNote(e.target.value)} />
           <Button variant="danger" size="block" disabled={pending || !who} onClick={() => loss && run(() => closeShortageAction(loss.id, "loss", who, note), "سُجّل الفقدان ✓", () => setLoss(null))}>
             تأكيد الفقدان

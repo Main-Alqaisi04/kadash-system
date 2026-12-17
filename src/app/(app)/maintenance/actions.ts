@@ -84,14 +84,30 @@ export async function uploadJobPhotosAction(form: FormData): Promise<ActionResul
   });
 }
 
-export async function completeTicketAction(id: string, summary: string, materials: { itemId: string; condition: string; qty: string }[]): Promise<ActionResult> {
+/** The customer's signature (a PNG drawn on the phone) for the technician's own job. */
+export async function uploadSignatureAction(form: FormData): Promise<ActionResult> {
+  return userAction(everyone, async ({ supabase, user }) => {
+    const id = text(form.get("id"));
+    const sig = form.get("signature");
+    if (!(sig instanceof File) || sig.size === 0 || sig.type !== "image/png") throw new ActionError("لا يوجد توقيع.");
+    if (sig.size > 500 * 1024) throw new ActionError("التوقيع كبير جداً.");
+    const { data } = check(await supabase.from("maintenance_tickets").select("id, assigned_to, status").eq("id", id).maybeSingle());
+    if (!data || (data.assigned_to !== user.id && !user.isAdmin) || data.status !== "in_progress") throw new ActionError("لا يمكنك توقيع هذه المهمة الآن.");
+    const admin = createAdminClient();
+    const path = `${id}/signature-${Date.now()}.png`;
+    const up = await admin.storage.from("ticket-photos").upload(path, Buffer.from(await sig.arrayBuffer()), { contentType: "image/png" });
+    if (up.error) throw new ActionError("تعذّر حفظ التوقيع.");
+    await admin.from("maintenance_tickets").update({ signature_path: path }).eq("id", id);
+  });
+}
+
+export async function completeTicketAction(id: string, summary: string, materials: { itemId: string; condition: string; qty: string }[], skipReason = ""): Promise<ActionResult> {
   return userAction(everyone, async ({ supabase }) => {
-    if (!text(summary)) throw new ActionError("اكتب وصف ما أُنجز.");
     const lines = materials.filter((m) => m.itemId && text(m.qty) !== "").map((m) => {
       if (!(Number(m.qty) > 0)) throw new ActionError("الكمية يجب أن تكون أكبر من صفر.");
       return { item_id: m.itemId, qty: Number(m.qty), condition: m.condition };
     });
-    check(await supabase.rpc("complete_ticket", { p_id: id, p_summary: text(summary), p_materials: lines }));
+    check(await supabase.rpc("complete_ticket", { p_id: id, p_summary: text(summary), p_materials: lines, p_skip_reason: text(skipReason) || null }));
   });
 }
 

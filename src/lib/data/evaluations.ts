@@ -102,21 +102,21 @@ export async function getEvaluation(id: string): Promise<{ ev: EvaluationRow; te
   return { ev, template: toTemplate(t as unknown as TplDb) };
 }
 
-export type CycleRow = { id: string; name: string; startsOn: string; endsOn: string; status: "open" | "closed"; total: number; done: number; late: number; templateName: string; audience: string };
+export type CycleRow = { id: string; name: string; startsOn: string; endsOn: string; status: "open" | "closed"; total: number; done: number; /** people who already submitted their part (any stage) */ started: number; late: number; templateName: string; audience: string; shortName: string | null };
 
-export async function listCycles(): Promise<CycleRow[]> {
+export async function listCycles(archived = false): Promise<CycleRow[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const base = supabase
     .from("evaluation_cycles")
-    .select("id, name, starts_on, ends_on, status, audience, created_at, evaluation_templates(name), evaluations(status)")
-    .order("created_at", { ascending: false })
-    .limit(100);
+    .select("id, name, starts_on, ends_on, status, audience, created_at, evaluation_templates(name), evaluations(status), short_name");
+  const { data, error } = await (archived ? base.not("hidden_at", "is", null) : base.is("hidden_at", null)).order("created_at", { ascending: false }).limit(100);
   if (error) throw error;
-  type Db = { id: string; name: string; starts_on: string; ends_on: string; status: "open" | "closed"; audience: { mode?: string }; evaluation_templates: { name: string } | null; evaluations: { status: EvalStatus }[] };
+  type Db = { id: string; name: string; starts_on: string; ends_on: string; status: "open" | "closed"; audience: { mode?: string }; evaluation_templates: { name: string } | null; evaluations: { status: EvalStatus }[]; short_name?: string | null };
   return ((data ?? []) as unknown as Db[]).map((c) => {
     const done = c.evaluations.filter((e) => e.status === "done").length;
+    const started = c.evaluations.filter((e) => e.status !== "self_1").length;
     return {
-      id: c.id, name: c.name, startsOn: c.starts_on, endsOn: c.ends_on, status: c.status, total: c.evaluations.length, done,
+      id: c.id, name: c.name, startsOn: c.starts_on, endsOn: c.ends_on, status: c.status, total: c.evaluations.length, done, started, shortName: c.short_name ?? null,
       late: c.status === "open" && c.ends_on < today() ? c.evaluations.length - done : 0,
       templateName: c.evaluation_templates?.name ?? "—", audience: c.audience?.mode ?? "",
     };

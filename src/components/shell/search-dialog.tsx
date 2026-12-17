@@ -12,6 +12,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { MicButton } from "@/components/common/mic-button";
 import type { NavItem } from "@/lib/nav";
 
 /**
@@ -59,7 +60,10 @@ export function SearchDialog({ items }: { items: NavItem[] }) {
         </kbd>
       </button>
       <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder="شاشة، مادة، شخص، شقة، رقم سند أو تذكرة…" value={query} onValueChange={setQuery} />
+        <div className="relative">
+          <CommandInput placeholder="شاشة، مادة، شخص، شقة، رقم سند أو تذكرة…" value={query} onValueChange={setQuery} />
+          <MicButton onText={setQuery} className="absolute end-10 top-1/2 -translate-y-1/2" />
+        </div>
         <CommandList>
           <CommandEmpty>لا توجد نتائج</CommandEmpty>
           {[...new Set(hits.map((h) => h.group))].map((g) => (

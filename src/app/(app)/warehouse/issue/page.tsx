@@ -32,7 +32,7 @@ async function Form({ holderId, requestId }: { holderId: string | null; requestI
           <span className="block text-sm font-normal text-muted-foreground">عدّل المواد إن لزم، ثم اختر من يستلمها (سائق، صاحب الطلب، أو أي شخص).</span>
         </p>
       )}
-      <DeliveryFlow fromHolder={wh.id} options={options} receivers={receivers} recent={extras.recent} kits={extras.kits} last={last} request={open?.id ?? null}
+      <DeliveryFlow fromHolder={wh.id} options={options} receivers={receivers} recent={extras.recent} recipients={extras.recipients} kits={extras.kits} last={last} request={open?.id ?? null}
         initialLines={open?.lines.map((l) => ({ itemId: l.itemId, qty: l.qty, condition: "new" as const }))} />
     </>
   );

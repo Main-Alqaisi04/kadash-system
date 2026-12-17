@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CheckCircle2, Frown, Meh, Smile, ThumbsDown, ThumbsUp } from "lucide-react";
+import { CheckCircle2, Star, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { submitRatingAction, submitTicketRatingAction } from "@/app/c/actions";
@@ -11,30 +11,38 @@ import { DetailsFields, detailsError, emptyDetails, type Details } from "./detai
 
 type Props = {
   /** apartment rating (portal link token) or the maintenance rating of one ticket */
-  mode: { kind: "apartment"; token: string; projects: { id: string; name: string }[] } | { kind: "maintenance"; ticketToken: string };
+  mode: { kind: "apartment"; token: string; projects: { id: string; name: string }[]; fixed?: { projectId: string; projectName: string; number: string } | null } | { kind: "maintenance"; ticketToken: string };
   criteria: { id: string; label: string }[];
   siteKey: string | null;
 };
 
-const FACES = [
-  { score: 1, label: "سيئ", Icon: Frown, cls: "text-danger border-danger bg-danger/10" },
-  { score: 2, label: "مقبول", Icon: Meh, cls: "text-warning border-warning bg-warning/15" },
-  { score: 3, label: "ممتاز", Icon: Smile, cls: "text-success border-success bg-success/10" },
-] as const;
+/** Stars are 1-3 (the stored scale: سيئ / مقبول / ممتاز). */
+function Stars({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl border p-3">
+      <span className="min-w-0 flex-1 text-base font-medium" data-question>{label}</span>
+      <span className="flex shrink-0 gap-1" role="radiogroup" aria-label={label}>
+        {[1, 2, 3].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n} من 3`} onClick={() => onChange(n)} className="grid size-12 place-items-center">
+            <Star className={cn("size-9", n <= value ? "fill-warning text-warning" : "text-muted-foreground/50")} />
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+}
 
-/** One question per screen: details → راضٍ / غير راضٍ → each point with three faces → notes. */
+/** One page (R1 68): details → راضٍ / غير راضٍ → stars for each point → one optional note → one «إرسال». */
 export function RatingWizard({ mode, criteria, siteKey }: Props) {
   const apartment = mode.kind === "apartment";
-  const [step, setStep] = useState(apartment ? 0 : 1);
-  const [d, setD] = useState<Details>(emptyDetails);
+  const fixed = apartment ? mode.fixed : null;
+  const [d, setD] = useState<Details>(fixed ? { ...emptyDetails, project: fixed.projectId, apartment: fixed.number } : emptyDetails);
   const [satisfied, setSatisfied] = useState<boolean | null>(null);
   const [scores, setScores] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [pending, start] = useTransition();
-  const qStart = 2;
-  const notesStep = qStart + criteria.length;
 
   if (done) {
     return (
@@ -46,18 +54,11 @@ export function RatingWizard({ mode, criteria, siteKey }: Props) {
     );
   }
 
-  function next() {
-    setError(null);
-    if (step === 0) {
-      const e = detailsError(d);
-      if (e) return setError(e);
-    }
-    if (step === 1 && satisfied === null) return setError("اختر راضٍ أو غير راضٍ.");
-    if (step >= qStart && step < notesStep && !scores[criteria[step - qStart].id]) return setError("اختر وجهاً.");
-    setStep(step + 1);
-  }
-
   function send(form: HTMLFormElement) {
+    setError(null);
+    const e = apartment ? detailsError(d) : null;
+    if (e) return setError(e);
+    if (satisfied === null) return setError("اختر راضٍ أو غير راضٍ.");
     const fd = new FormData(form);
     fd.set("satisfied", satisfied ? "yes" : "no");
     fd.set("notes", notes);
@@ -76,81 +77,32 @@ export function RatingWizard({ mode, criteria, siteKey }: Props) {
     });
   }
 
-  const total = notesStep + 1 - (apartment ? 0 : 1);
-  const shown = step + 1 - (apartment ? 0 : 1);
   return (
-    <form
-      className="relative space-y-5 rounded-xl border bg-card p-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (step === notesStep) send(e.currentTarget);
-        else next();
-      }}
-    >
-      <p className="text-sm text-muted-foreground">
-        {shown} من {total}
-      </p>
-      {step === 0 && apartment && (
-        <>
-          <h1 className="text-xl font-bold">تقييم الشقة</h1>
-          <DetailsFields value={d} onChange={setD} projects={mode.projects} />
-        </>
-      )}
-      {step === 1 && (
-        <>
-          <h1 className="text-xl font-bold">{apartment ? "هل أنت راضٍ عن شقتك؟" : "هل أنت راضٍ عن الصيانة؟"}</h1>
-          <div className="grid grid-cols-2 gap-3">
-            <button type="button" aria-pressed={satisfied === true} onClick={() => setSatisfied(true)} className={cn("flex h-28 flex-col items-center justify-center gap-2 rounded-xl border-2 text-lg font-bold", satisfied === true ? "border-success bg-success/10 text-success" : "hover:bg-muted")}>
-              <ThumbsUp className="size-8" aria-hidden />
-              راضٍ
-            </button>
-            <button type="button" aria-pressed={satisfied === false} onClick={() => setSatisfied(false)} className={cn("flex h-28 flex-col items-center justify-center gap-2 rounded-xl border-2 text-lg font-bold", satisfied === false ? "border-danger bg-danger/10 text-danger" : "hover:bg-muted")}>
-              <ThumbsDown className="size-8" aria-hidden />
-              غير راضٍ
-            </button>
-          </div>
-        </>
-      )}
-      {step >= qStart && step < notesStep && (
-        <>
-          <h1 className="text-xl font-bold" data-question>
-            {criteria[step - qStart].label}
-          </h1>
-          <div className="grid grid-cols-3 gap-3">
-            {FACES.map(({ score, label, Icon, cls }) => {
-              const on = scores[criteria[step - qStart].id] === score;
-              return (
-                <button key={score} type="button" aria-pressed={on} onClick={() => setScores({ ...scores, [criteria[step - qStart].id]: score })} className={cn("flex h-28 flex-col items-center justify-center gap-2 rounded-xl border-2 text-base font-bold", on ? cls : "hover:bg-muted")}>
-                  <Icon className="size-9" aria-hidden />
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
-      {step === notesStep && (
-        <>
-          <h1 className="text-xl font-bold">ملاحظات (اختياري)</h1>
-          <Textarea rows={4} aria-label="ملاحظات" value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </>
-      )}
-      <BotFields siteKey={siteKey} widget={step === notesStep} />
-      {error && (
-        <p role="alert" className="rounded-md bg-danger/10 p-3 text-danger">
-          {error}
-        </p>
-      )}
-      <div className="grid grid-cols-[1fr_auto] gap-2">
-        <Button type="submit" variant={step === notesStep ? "success" : "default"} disabled={pending}>
-          {step === notesStep ? (pending ? "جارٍ الإرسال…" : "إرسال التقييم") : "التالي"}
-        </Button>
-        {step > (apartment ? 0 : 1) && (
-          <Button type="button" variant="secondary" onClick={() => setStep(step - 1)}>
-            رجوع
-          </Button>
-        )}
+    <form className="relative space-y-5 rounded-xl border bg-card p-5" onSubmit={(e) => { e.preventDefault(); send(e.currentTarget); }}>
+      <h1 className="text-xl font-bold">{apartment ? "تقييم الشقة" : "تقييم الصيانة"}</h1>
+      {apartment && <DetailsFields value={d} onChange={setD} projects={mode.projects} fixed={fixed} />}
+      <div className="grid grid-cols-2 gap-3">
+        <button type="button" aria-pressed={satisfied === true} onClick={() => setSatisfied(true)} className={cn("flex h-20 flex-col items-center justify-center gap-1 rounded-xl border-2 text-lg font-bold", satisfied === true ? "border-success bg-success/10 text-success" : "hover:bg-muted")}>
+          <ThumbsUp className="size-7" aria-hidden />
+          راضٍ
+        </button>
+        <button type="button" aria-pressed={satisfied === false} onClick={() => setSatisfied(false)} className={cn("flex h-20 flex-col items-center justify-center gap-1 rounded-xl border-2 text-lg font-bold", satisfied === false ? "border-danger bg-danger/10 text-danger" : "hover:bg-muted")}>
+          <ThumbsDown className="size-7" aria-hidden />
+          غير راضٍ
+        </button>
       </div>
+      {criteria.length > 0 && (
+        <div className="space-y-2">
+          {criteria.map((c) => <Stars key={c.id} label={c.label} value={scores[c.id] ?? 0} onChange={(n) => setScores({ ...scores, [c.id]: n })} />)}
+        </div>
+      )}
+      <label className="block space-y-1.5">
+        <span className="text-base font-medium">ملاحظة (اختياري)</span>
+        <Textarea rows={3} aria-label="ملاحظات" value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </label>
+      <BotFields siteKey={siteKey} widget />
+      {error && <p role="alert" className="rounded-md bg-danger/10 p-3 text-danger">{error}</p>}
+      <Button type="submit" variant="success" className="w-full" disabled={pending}>{pending ? "جارٍ الإرسال…" : "إرسال التقييم"}</Button>
     </form>
   );
 }

@@ -11,13 +11,15 @@ export const metadata: Metadata = { title: "المستخدمون" };
 
 export default async function UsersPage({ searchParams }: PageProps<"/users">) {
   await requireAdmin();
-  const { view } = await searchParams;
-  const [users, roles, departments] = await Promise.all([listUsers(), getRoles(), getDepartments()]);
+  const { view, new: onlyNew } = await searchParams;
+  const [all, roles, departments] = await Promise.all([listUsers(), getRoles(), getDepartments()]);
+  const since = new Date(new Date().setDate(new Date().getDate() - 7)).toISOString();
+  const users = onlyNew === "1" ? all.filter((u) => u.createdAt > since) : all;
   return (
     <>
       <PageHeader
         title="المستخدمون"
-        description={`${users.length} مستخدم. الأدمن فقط ينشئ الحسابات.`}
+        description={onlyNew === "1" ? `${users.length} مستخدم جديد خلال ٧ أيام.` : `${users.length} مستخدم. الأدمن فقط ينشئ الحسابات.`}
         actions={
           <Link href="/users/new" className={buttonVariants()}>
             <UserPlus className="size-5" />

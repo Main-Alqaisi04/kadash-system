@@ -2,32 +2,21 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Building2, FileDown, HardHat, Layers, Pencil, Plus, Printer, Trash2, Users, X } from "lucide-react";
+import { ArrowRight, FileDown, HardHat, Pencil, Plus, Printer, QrCode, Users, X } from "lucide-react";
+import { FormSheet } from "@/components/common/form-sheet";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
-import { Field, FormSheet } from "@/components/common/form-sheet";
 import { EmptyState } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { ApartmentRow, FloorRow, MemberRow, PartyRow, ProjectRow } from "@/lib/data/projects";
+import type { MemberRow, PartyRow, ProjectRow } from "@/lib/data/projects";
 import { formatNumber } from "@/lib/format";
-import { APARTMENT_STATUS_UI, PROJECT_STATUS_UI, type ApartmentStatus } from "@/lib/ui-labels";
+import { PROJECT_STATUS_UI } from "@/lib/ui-labels";
 import { useAction } from "@/lib/use-action";
-import { cn } from "@/lib/utils";
-import {
-  addApartmentsAction,
-  addBuildingAction,
-  addFloorAction,
-  addMembersAction,
-  deleteApartmentAction,
-  deleteBuildingAction,
-  deleteFloorAction,
-  removeMemberAction,
-  updateApartmentAction,
-} from "../actions";
+import { addMembersAction, removeMemberAction } from "../actions";
+import { StructureEditor } from "./structure-editor";
 import { ProjectForm } from "../project-form";
 
 export type HolderSummary = { id: string; name: string; roleName: string; kind: string; items: number; lines: number; pieces: number };
@@ -38,19 +27,11 @@ const TABS: [string, string][] = [
   ["contractors", "المقاولون"],
   ["custody", "العهدة"],
 ];
-const NONE = "none";
 
-type Dialog =
-  | { kind: "building" }
-  | { kind: "floor"; buildingId: string; next: number }
-  | { kind: "apartments"; floorId: string; floorNo: number; next: number }
-  | { kind: "apartment"; apt: ApartmentRow }
-  | { kind: "members" }
-  | null;
+type Dialog = { kind: "members" } | null;
 
 export function ProjectDetail({
   project,
-  types,
   members,
   contractors,
   custody,
@@ -61,7 +42,6 @@ export function ProjectDetail({
   initialTab,
 }: {
   project: ProjectRow;
-  types: { id: string; name: string }[];
   members: MemberRow[];
   contractors: PartyRow[];
   custody: HolderSummary[];
@@ -101,12 +81,26 @@ export function ProjectDetail({
             {project.location ? ` · ${project.location}` : ""} · مدير المشروع: {project.managerName ?? "غير محدد"}
           </p>
         </div>
-        {canEdit && (
-          <Button variant="outline" onClick={() => setEditOpen(true)}>
-            <Pencil />
-            تعديل المشروع
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {isAdmin && (
+            <>
+              <Link href={`/projects/${project.id}/qr`} className={buttonVariants({ variant: "outline" })}>
+                <QrCode />
+                QR حسب المشروع (ملصقات الشقق)
+              </Link>
+              <Link href="/customers/portal" className={buttonVariants({ variant: "outline" })}>
+                <QrCode />
+                QR عام
+              </Link>
+            </>
+          )}
+          {canEdit && (
+            <Button variant="outline" onClick={() => setEditOpen(true)}>
+              <Pencil />
+              تعديل المشروع
+            </Button>
+          )}
+        </div>
       </div>
 
       <Tabs value={tab} onValueChange={changeTab} className="gap-4">
@@ -122,73 +116,13 @@ export function ProjectDetail({
 
         {/* الهيكل ------------------------------------------------------------ */}
         <TabsContent value="structure" className="space-y-3">
-          {canEdit && (
-            <Button onClick={() => setDialog({ kind: "building" })}>
-              <Plus />
-              إضافة مبنى
-            </Button>
-          )}
-          {project.buildings.length === 0 && (
-            <EmptyState icon={Building2} title="لا توجد مبانٍ بعد" description={canEdit ? "أضف مبنى ثم طوابقه ثم شققه." : undefined} />
-          )}
-          {project.buildings.map((b) => {
-            const nextFloor = b.floors.length ? Math.max(...b.floors.map((f) => f.number)) + 1 : 1;
-            return (
-              <section key={b.id} className="rounded-lg border bg-card">
-                <header className="flex flex-wrap items-center justify-between gap-2 border-b p-3">
-                  <h2 className="flex items-center gap-2 text-lg font-bold">
-                    <Building2 className="size-5 text-muted-foreground" />
-                    {b.name}
-                    <span className="text-sm font-normal text-muted-foreground">
-                      {b.floors.length} طوابق · {b.floors.reduce((n, f) => n + f.apartments.length, 0)} شقة
-                    </span>
-                  </h2>
-                  {canEdit && (
-                    <div className="flex gap-2">
-                      <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "floor", buildingId: b.id, next: nextFloor })}>
-                        <Layers />
-                        إضافة طابق
-                      </Button>
-                      {b.floors.length === 0 && (
-                        <Button
-                          size="icon-sm"
-                          variant="ghost"
-                          aria-label={`حذف ${b.name}`}
-                          onClick={() => setDel({ title: `حذف ${b.name}؟`, run: () => run(() => deleteBuildingAction(b.id), "تم حذف المبنى") })}
-                        >
-                          <Trash2 className="text-danger" />
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </header>
-                <div className="divide-y">
-                  {b.floors.length === 0 && <p className="p-3 text-muted-foreground">لا توجد طوابق.</p>}
-                  {b.floors.map((f) => (
-                    <FloorBlock
-                      key={f.id}
-                      floor={f}
-                      canEdit={canEdit}
-                      onAdd={() =>
-                        setDialog({
-                          kind: "apartments",
-                          floorId: f.id,
-                          floorNo: f.number,
-                          next: f.apartments.length
-                            ? Math.max(...f.apartments.map((a) => Number(a.number) || 0)) + 1
-                            : f.number * 100 + 1,
-                        })
-                      }
-                      onEdit={(apt) => setDialog({ kind: "apartment", apt })}
-                      onDeleteFloor={() =>
-                        setDel({ title: `حذف الطابق ${f.number}؟`, run: () => run(() => deleteFloorAction(f.id), "تم حذف الطابق") })
-                      }
-                    />
-                  ))}
-                </div>
-              </section>
-            );
-          })}
+          {project.buildings.length > 1 && <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">للمشروع {project.buildings.length} مبانٍ؛ هذه الشاشة تعدّل الأول ({project.buildings[0].name}) فقط.</p>}
+          <StructureEditor
+            key={project.buildings[0]?.floors.map((f) => `${f.id}:${f.apartments.map((a) => `${a.id}${a.number}${a.area ?? ""}`).join(",")}`).join("|") ?? "empty"}
+            projectId={project.id}
+            floors={project.buildings[0]?.floors ?? []}
+            canEdit={canEdit}
+          />
         </TabsContent>
 
         {/* الفريق ------------------------------------------------------------- */}
@@ -313,24 +247,6 @@ export function ProjectDetail({
           }}
         />
       )}
-      <BuildingSheet open={dialog?.kind === "building"} onClose={() => setDialog(null)} projectId={project.id} />
-      {dialog?.kind === "floor" && <FloorSheet buildingId={dialog.buildingId} next={dialog.next} onClose={() => setDialog(null)} />}
-      {dialog?.kind === "apartments" && (
-        <ApartmentsSheet floorId={dialog.floorId} floorNo={dialog.floorNo} next={dialog.next} types={types} onClose={() => setDialog(null)} />
-      )}
-      {dialog?.kind === "apartment" && (
-        <ApartmentSheet
-          apt={dialog.apt}
-          types={types}
-          onClose={() => setDialog(null)}
-          onDelete={() =>
-            setDel({
-              title: `حذف الشقة ${dialog.apt.number}؟`,
-              run: () => run(() => deleteApartmentAction(dialog.apt.id), "تم حذف الشقة", () => setDialog(null)),
-            })
-          }
-        />
-      )}
       {dialog?.kind === "members" && <MembersSheet projectId={project.id} candidates={candidates} onClose={() => setDialog(null)} />}
       <ConfirmDialog
         open={!!del}
@@ -354,233 +270,6 @@ function PdfLink({ holder, label }: { holder: string; label: string }) {
       <FileDown />
       {label}
     </a>
-  );
-}
-
-function FloorBlock({
-  floor,
-  canEdit,
-  onAdd,
-  onEdit,
-  onDeleteFloor,
-}: {
-  floor: FloorRow;
-  canEdit: boolean;
-  onAdd: () => void;
-  onEdit: (a: ApartmentRow) => void;
-  onDeleteFloor: () => void;
-}) {
-  return (
-    <div className="space-y-2 p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-medium">
-          الطابق {floor.number}
-          {floor.name ? ` · ${floor.name}` : ""}
-          <span className="ms-2 text-sm text-muted-foreground">{floor.apartments.length} شقة</span>
-        </p>
-        {canEdit && (
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={onAdd}>
-              <Plus />
-              إضافة شقق
-            </Button>
-            {floor.apartments.length === 0 && (
-              <Button size="icon-sm" variant="ghost" aria-label={`حذف الطابق ${floor.number}`} onClick={onDeleteFloor}>
-                <Trash2 className="text-danger" />
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
-      {floor.apartments.length > 0 && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-          {floor.apartments.map((a) => {
-            const st = APARTMENT_STATUS_UI[a.status];
-            const Comp = canEdit ? "button" : "div";
-            return (
-              <Comp
-                key={a.id}
-                {...(canEdit ? { type: "button" as const, onClick: () => onEdit(a) } : {})}
-                className={cn(
-                  "min-h-16 rounded-md border p-2 text-start",
-                  canEdit && "transition-colors hover:border-primary/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                )}
-              >
-                <p className="font-bold tabular-nums">شقة {a.number}</p>
-                <p className="truncate text-xs text-muted-foreground">{a.typeName ?? "بدون نموذج"}</p>
-                <StatusBadge tone={st.tone} className="mt-1 h-6 text-xs">
-                  {st.label}
-                </StatusBadge>
-              </Comp>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function BuildingSheet({ open, onClose, projectId }: { open: boolean; onClose: () => void; projectId: string }) {
-  const [name, setName] = useState("");
-  const [pending, run] = useAction();
-  return (
-    <FormSheet
-      open={open}
-      onOpenChange={(o) => !o && onClose()}
-      title="إضافة مبنى"
-      pending={pending}
-      onSubmit={() =>
-        run(() => addBuildingAction(projectId, name), `تمت إضافة "${name.trim()}"`, () => {
-          setName("");
-          onClose();
-        })
-      }
-    >
-      <Field id="b-name" label="اسم المبنى" required>
-        <Input id="b-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="مبنى A" />
-      </Field>
-    </FormSheet>
-  );
-}
-
-function FloorSheet({ buildingId, next, onClose }: { buildingId: string; next: number; onClose: () => void }) {
-  const [num, setNum] = useState(String(next));
-  const [name, setName] = useState("");
-  const [pending, run] = useAction();
-  return (
-    <FormSheet
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title="إضافة طابق"
-      pending={pending}
-      onSubmit={() => run(() => addFloorAction(buildingId, Number(num), name), `تمت إضافة الطابق ${num}`, onClose)}
-    >
-      <Field id="f-num" label="رقم الطابق" required>
-        <Input id="f-num" inputMode="numeric" value={num} onChange={(e) => setNum(e.target.value)} />
-      </Field>
-      <Field id="f-name" label="اسم الطابق" hint="اختياري، مثل: الأرضي">
-        <Input id="f-name" value={name} onChange={(e) => setName(e.target.value)} />
-      </Field>
-    </FormSheet>
-  );
-}
-
-function ApartmentsSheet({
-  floorId,
-  floorNo,
-  next,
-  types,
-  onClose,
-}: {
-  floorId: string;
-  floorNo: number;
-  next: number;
-  types: { id: string; name: string }[];
-  onClose: () => void;
-}) {
-  const [count, setCount] = useState("4");
-  const [start, setStart] = useState(String(next));
-  const [type, setType] = useState(NONE);
-  const [pending, run] = useAction();
-  const c = Number(count);
-  const s = Number(start);
-  const preview = Number.isInteger(c) && c > 0 && Number.isInteger(s) && c <= 50 ? `${s} إلى ${s + c - 1}` : "—";
-  return (
-    <FormSheet
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title={`إضافة شقق في الطابق ${floorNo}`}
-      description={`ستُرقَّم الشقق تلقائياً: ${preview}`}
-      pending={pending}
-      onSubmit={() =>
-        run(() => addApartmentsAction(floorId, c, s, type === NONE ? null : type), (n) => `تمت إضافة ${n} شقق`, onClose)
-      }
-    >
-      <div className="grid grid-cols-2 gap-3">
-        <Field id="a-count" label="عدد الشقق" required>
-          <Input id="a-count" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} />
-        </Field>
-        <Field id="a-start" label="رقم أول شقة" required>
-          <Input id="a-start" inputMode="numeric" value={start} onChange={(e) => setStart(e.target.value)} />
-        </Field>
-      </div>
-      <Field id="a-type" label="النموذج">
-        <TypeSelect id="a-type" value={type} onChange={setType} types={types} />
-      </Field>
-    </FormSheet>
-  );
-}
-
-function ApartmentSheet({
-  apt,
-  types,
-  onClose,
-  onDelete,
-}: {
-  apt: ApartmentRow;
-  types: { id: string; name: string }[];
-  onClose: () => void;
-  onDelete: () => void;
-}) {
-  const [num, setNum] = useState(apt.number);
-  const [type, setType] = useState(apt.typeId ?? NONE);
-  const [status, setStatus] = useState<ApartmentStatus>(apt.status);
-  const [pending, run] = useAction();
-  return (
-    <FormSheet
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title={`الشقة ${apt.number}`}
-      pending={pending}
-      onSubmit={() =>
-        run(() => updateApartmentAction(apt.id, { number: num, typeId: type === NONE ? null : type, status }), "تم حفظ الشقة", onClose)
-      }
-      footer={
-        <Button type="button" variant="destructive" className="w-full" onClick={onDelete}>
-          <Trash2 />
-          حذف الشقة
-        </Button>
-      }
-    >
-      <Field id="ap-num" label="رقم الشقة" required>
-        <Input id="ap-num" value={num} onChange={(e) => setNum(e.target.value)} />
-      </Field>
-      <Field id="ap-type" label="النموذج">
-        <TypeSelect id="ap-type" value={type} onChange={setType} types={types} />
-      </Field>
-      <Field id="ap-status" label="الحالة">
-        <Select value={status} onValueChange={(s) => setStatus(s as ApartmentStatus)}>
-          <SelectTrigger id="ap-status" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(Object.keys(APARTMENT_STATUS_UI) as ApartmentStatus[]).map((k) => (
-              <SelectItem key={k} value={k}>
-                {APARTMENT_STATUS_UI[k].label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-    </FormSheet>
-  );
-}
-
-function TypeSelect({ id, value, onChange, types }: { id: string; value: string; onChange: (v: string) => void; types: { id: string; name: string }[] }) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger id={id} className="w-full">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={NONE}>بدون نموذج</SelectItem>
-        {types.map((t) => (
-          <SelectItem key={t.id} value={t.id}>
-            {t.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   );
 }
 

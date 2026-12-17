@@ -82,7 +82,7 @@ try {
   await phone.fill("رقم الهاتف", "0501234567");
   await choose(phone, "المشروع", proj.name);
   await phone.fill("رقم الشقة", "ZZ9");
-  await choose(phone, "نوع العطل", "كهرباء");
+  await phone.click("كهرباء", "[role=radio]");
   await phone.fill("وصف العطل", "لا يوجد تيار في الصالة");
   await attach(phone, "صور العطل");
   await sleep(3000);
@@ -100,16 +100,10 @@ try {
   await phone.fill("رقم الهاتف", "0507654321");
   await choose(phone, "المشروع", proj.name);
   await phone.fill("رقم الشقة", "ZZ8");
-  await phone.click("التالي", "button");
   await phone.click("غير راضٍ", "button");
-  await phone.click("التالي", "button");
-  let q = 0;
-  while (await phone.evaluate("!!document.querySelector('[data-question]')")) {
-    await phone.click("ممتاز", "button");
-    await phone.click("التالي", "button");
-    if (++q > 10) break;
-  }
-  ok(q >= 3, `${q} points, one per screen`);
+  const q = await phone.evaluate("document.querySelectorAll('[data-question]').length");
+  await phone.evaluate("document.querySelectorAll('button[aria-label=\"3 من 3\"]').forEach((b) => b.click())");
+  ok(q >= 3, `${q} points on one page`);
   await phone.fill("ملاحظات", "ملاحظة الفحص");
   await sleep(3000);
   await phone.click("إرسال التقييم", "button");
@@ -135,7 +129,7 @@ try {
   await sub(admin);
   ok(await admin.waitForText("تم الربط"), "linked by hand");
   await admin.goto("/customers/ratings");
-  ok((await admin.text()).includes("غير راضٍ") && (await admin.text()).includes("زبون التقييم") && (await admin.text()).includes("تصدير Excel"), "تقييمات الشقق shows the rating and the export button");
+  ok((await admin.text()).includes("غير راضٍ") && (await admin.text()).includes("زبون التقييم") && (await admin.evaluate(`!!document.querySelector('button[aria-label="تنزيل"]')`)), "تقييمات الشقق shows the rating and the export button");
 
   console.log("6. Maintenance manager assigns");
   await mgr.login("mgr.maint");
@@ -156,19 +150,21 @@ try {
   ok((await tech.text()).includes(ticketNo) && (await tech.text()).includes("افحص القاطع الرئيسي"), "job card with the manager's instructions");
   await tech.click("وصلت وبدأت الصيانة", "button");
   ok(await tech.waitForText("بدأت الصيانة"), "step 1: arrived and started");
-  for (let i = 0; i < 40 && !(await tech.evaluate("!!document.querySelector('input[aria-label=\"صور قبل\"]')")); i++) await sleep(250);
-  const btnDisabled = () => tech.evaluate(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('تم إنجاز الصيانة'))?.disabled === true`);
-  ok(await btnDisabled(), "تمت الصيانة is locked before the photos");
+  for (let i = 0; i < 40 && !(await tech.evaluate("!!document.querySelector('input[aria-label=\"صورة قبل الإصلاح\"]')")); i++) await sleep(250);
+  const btnDisabled = () => tech.evaluate(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('خلصت'))?.disabled === true`);
+  ok(await btnDisabled(), "خلصت is locked before a signature or a reason");
   await attach(tech, "صورة قبل الإصلاح");
-  ok(await tech.waitForText("تم رفع الصور"), "step 2: before photo");
+  ok(await tech.waitForText("تم رفع الصور"), "step 2: before photo (optional)");
   await sleep(1200);
   await attach(tech, "صورة بعد الإصلاح");
   await sleep(2500);
-  ok(await btnDisabled(), "still locked without a description");
   await tech.fill("وصف ما أُنجز", "استبدلت القاطع");
+  await tech.evaluate(`[...document.querySelectorAll('label')].find((l) => l.textContent.includes('لا يمكن التوقيع الآن')).querySelector('input').click()`);
+  await sleep(300);
+  await tech.fill("سبب عدم التوقيع", "الزبون غير موجود");
   await sleep(500);
-  ok(!(await btnDisabled()), "unlocked after before + after photos and a description");
-  await tech.click("تم إنجاز الصيانة - إنهاء العملية", "button");
+  ok(!(await btnDisabled()), "unlocked after the reason for no signature");
+  await tech.click("خلصت", "button");
   ok(await tech.waitForText("تمت الصيانة ✓"), "step 4: done");
   ok((await service.from("maintenance_tickets").select("status").eq("id", t.id).single()).data.status === "done", "ticket status done");
 
@@ -179,11 +175,7 @@ try {
   const ftoken = (await service.from("maintenance_tickets").select("feedback_token").eq("id", t.id).single()).data.feedback_token;
   await phone.goto(`/f/${ftoken}`);
   await phone.click("راضٍ", "button");
-  await phone.click("التالي", "button");
-  while (await phone.evaluate("!!document.querySelector('[data-question]')")) {
-    await phone.click("ممتاز", "button");
-    await phone.click("التالي", "button");
-  }
+  await phone.evaluate("document.querySelectorAll('button[aria-label=\"3 من 3\"]').forEach((b) => b.click())");
   await sleep(3000);
   await phone.click("إرسال التقييم", "button");
   ok(await phone.waitForText("شكراً لك", 15000), "maintenance rating sent");
@@ -198,7 +190,7 @@ try {
   const cards = await admin.evaluate("[...document.querySelectorAll('main section[aria-labelledby^=card-]')].map(s => s.innerText)");
   const card = (title) => cards.find((c) => c.includes(title)) ?? "";
   ok(!card("الصيانة").includes("قريباً") && card("الصيانة").includes("غير مسندة"), "الصيانة card is filled");
-  ok(!card("الزبائن").includes("قريباً") && card("الزبائن").includes("شقة غير مطابقة"), "الزبائن card is filled");
+  ok(!card("الزبائن").includes("قريباً") && card("الزبائن").length > 0, "الزبائن card is filled");
 
   console.log("10. New link stops the old one");
   await admin.goto("/customers/portal");

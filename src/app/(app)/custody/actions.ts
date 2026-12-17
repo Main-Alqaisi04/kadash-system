@@ -127,6 +127,17 @@ export async function respondTransferAction(form: FormData): Promise<ActionResul
   });
 }
 
+export type ChainContext = { originKind: string | null; originRef: string | null; originLabel: string | null; requester: string | null };
+
+/** Where an operation's goods came from and who asked for them (return "to the same place", handover "to the requester"). */
+export async function chainContextAction(chain: string): Promise<ActionResult<ChainContext>> {
+  return userAction(everyone, async ({ supabase }) => {
+    const { data } = await supabase.rpc("chain_context", { p_chain: chain });
+    const d = data as { origin_kind: string | null; origin_ref: string | null; origin_label: string | null; requester: string | null } | null;
+    return { originKind: d?.origin_kind ?? null, originRef: d?.origin_ref ?? null, originLabel: d?.origin_label ?? null, requester: d?.requester ?? null };
+  });
+}
+
 export async function cancelTransferAction(id: string): Promise<ActionResult> {
   return userAction(everyone, async ({ supabase }) => {
     check(await supabase.rpc("cancel_transfer", { p_id: id }));
@@ -236,7 +247,7 @@ export async function receiveExternalAction(input: { partyId: string; lines: Lin
   });
 }
 
-export async function createPendingItemAction(input: { name: string; unitId: string; itemClass: "consumable" | "asset" | "tool" }): Promise<ActionResult<string>> {
+export async function createPendingItemAction(input: { name: string; unitId: string; itemClass: "consumable" | "tool" }): Promise<ActionResult<string>> {
   return userAction(everyone, async ({ supabase }) => {
     if (!text(input.name)) throw new ActionError("اكتب اسم المادة.");
     if (!input.unitId) throw new ActionError("اختر الوحدة.");
@@ -261,6 +272,38 @@ export async function attachProofAction(form: FormData): Promise<ActionResult> {
     if (up.error) throw new ActionError("تعذر رفع الصورة.");
     await storeThumb(admin, "transfer-photos", path, form.get("thumb"));
     await admin.from("transfers").update({ proof_path: path }).eq("id", id);
+  });
+}
+
+/** Supplier receipt (R1 72): one invoice photo added to the receipt the caller created (call once per photo). */
+export async function attachInvoiceAction(form: FormData): Promise<ActionResult> {
+  return userAction(everyone, async ({ supabase, user }) => {
+    const id = text(form.get("id"));
+    const photo = form.get("photo");
+    if (!(photo instanceof File) || photo.size === 0 || !photo.type.startsWith("image/")) throw new ActionError("لا توجد صورة.");
+    if (photo.size > 5 * 1024 * 1024) throw new ActionError("الصورة أكبر من 5 ميغابايت.");
+    const { data } = check(await supabase.from("transfers").select("id, created_by, invoice_paths").eq("id", id).maybeSingle());
+    if (!data || data.created_by !== user.id) throw new ActionError("لا يمكنك إرفاق صورة بهذه الحركة.");
+    const admin = createAdminClient();
+    const path = `${id}/invoice-${Date.now()}-${Math.floor(Math.random() * 1e4)}.${(photo.type.split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "")}`;
+    const up = await admin.storage.from("transfer-photos").upload(path, Buffer.from(await photo.arrayBuffer()), { contentType: photo.type });
+    if (up.error) throw new ActionError("تعذر رفع الصورة.");
+    await admin.from("transfers").update({ invoice_paths: [...((data.invoice_paths as string[]) ?? []), path].slice(0, 10) }).eq("id", id);
+  });
+}
+
+/** Quick add of a supplier from the receipt form. */
+export async function addSupplierAction(name: string): Promise<ActionResult<{ id: string; name: string }>> {
+  // a keeper who may receive goods may add a supplier even without catalog-edit rights (the catalog policy would refuse him)
+  return userAction((u) => u.isAdmin || u.access.has("warehouse.receive"), async () => {
+    const n = text(name);
+    if (n.length < 2) throw new ActionError("اكتب اسم المورّد.");
+    const admin = createAdminClient();
+    const { data: ex } = await admin.from("external_parties").select("id, name").eq("kind", "supplier").ilike("name", n.replace(/[%_]/g, "\\$&")).maybeSingle();
+    if (ex) return { id: ex.id as string, name: ex.name as string };
+    const { data, error } = await admin.from("external_parties").insert({ name: n, kind: "supplier" }).select("id, name").single();
+    if (error) throw error;
+    return { id: data.id as string, name: data.name as string };
   });
 }
 
@@ -295,5 +338,14 @@ export async function closeShortageAction(id: string, resolution: "found" | "los
     if (resolution !== "found" && resolution !== "loss") throw new ActionError("اختر طريقة الإغلاق.");
     if (userId && !/^[0-9a-f-]{36}$/i.test(userId)) throw new ActionError("اختر الشخص.");
     check(await supabase.rpc("close_shortage", { p_id: id, p_resolution: resolution, p_user: userId || null, p_note: text(note) || null }));
+  });
+}
+
+/** The units for the «مادة جديدة» dialog (loaded when it opens). */
+export async function listUnitsAction(): Promise<ActionResult<{ id: string; name: string; decimal: boolean }[]>> {
+  return userAction(everyone, async ({ supabase }) => {
+    const { data, error } = await supabase.from("units").select("id, name, allow_decimal").eq("active", true).order("sort");
+    if (error) throw error;
+    return (data ?? []).map((u) => ({ id: u.id as string, name: u.name as string, decimal: !!u.allow_decimal }));
   });
 }

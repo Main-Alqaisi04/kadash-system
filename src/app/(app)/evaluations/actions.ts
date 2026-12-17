@@ -55,7 +55,7 @@ export async function copyTemplateAction(id: string): Promise<ActionResult<{ id:
   });
 }
 
-export async function sendCycleAction(input: { templateId: string; name: string; startsOn: string; endsOn: string; mode: string; include: string[]; exclude: string[] }): Promise<ActionResult<{ count: number }>> {
+export async function sendCycleAction(input: { templateId: string; name: string; startsOn: string; endsOn: string; mode: string; include: string[]; exclude: string[]; shortName?: string }): Promise<ActionResult<{ count: number }>> {
   return adminAction(async ({ supabase }) => {
     if (!input.name.trim()) throw new ActionError("اكتب اسم الدورة.");
     if (!input.startsOn || !input.endsOn || input.endsOn < input.startsOn) throw new ActionError("تاريخ النهاية يجب أن يكون بعد البداية.");
@@ -66,6 +66,12 @@ export async function sendCycleAction(input: { templateId: string; name: string;
         p_mode: input.mode, p_include: input.include, p_exclude: input.exclude,
       }),
     );
+    const short = input.shortName?.trim().slice(0, 12);
+    const id = (res.data as { id?: string; cycle_id?: string })?.id ?? (res.data as { cycle_id?: string })?.cycle_id;
+    if (short) {
+      const q = supabase.from("evaluation_cycles").update({ short_name: short });
+      await (id ? q.eq("id", id) : q.eq("name", input.name.trim()).eq("template_id", input.templateId));
+    }
     return { count: (res.data as { count: number }).count };
   });
 }

@@ -31,14 +31,15 @@ export type CurrentUser = {
   permissions: Set<string>;
   /** set while an admin is inside this account (الدخول كهذا المستخدم) */
   impersonatedBy: { id: string; name: string } | null;
+  navMode: "bottom" | "side" | "none";
   /** V2: label overrides, own prefs (phone/desktop view, dashboard layout, sound) and the role default dashboard layout */
   labels: Record<string, string>;
   prefs: UserPrefs;
   dashDefault: DashboardLayout;
 };
 
-export type DashboardLayout = { order?: string[]; hidden?: string[]; collapsed?: string[]; bottom?: string[] };
-export type UserPrefs = { viewMode: "mobile" | "desktop"; dashboard: DashboardLayout; soundMuted: boolean };
+export type DashboardLayout = { order?: string[]; hidden?: string[]; collapsed?: string[]; bottom?: string[]; /** the number tiles shown, in order (keys of TILES) */ tiles?: string[] };
+export type UserPrefs = { dashboard: DashboardLayout; soundMuted: boolean };
 
 type MeRow = {
   id: string;
@@ -58,15 +59,19 @@ type MeRow = {
   role_perms: string[];
   user_perms: Record<string, boolean>;
   role_order: Record<string, number> | null;
-  prefs: { view_mode: "mobile" | "desktop"; dashboard: DashboardLayout; sound_muted: boolean } | null;
+  prefs: { dashboard: DashboardLayout; sound_muted: boolean } | null;
   labels: Record<string, string> | null;
   dash_default: DashboardLayout | null;
+  is_keeper?: boolean;
+  nav_mode?: "bottom" | "side" | "none";
 };
 
 /**
  * The signed-in user, or null. One RPC (get_me) per request, deduplicated with React cache.
  * Returns null when signed out, deactivated, or the session was ended by an admin ("sign out everywhere").
  */
+const KEEPER_SCREENS: Record<string, boolean> = Object.fromEntries(["warehouse.board", "warehouse.receive", "warehouse.issue", "warehouse.returns", "warehouse.stock"].map((k) => [k, true]));
+
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // supabase-js reads the clock to check token expiry; wait for a real request first (Cache Components prerender).
   await connection();
@@ -79,9 +84,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const me = data as MeRow;
   if (!me.is_active || !me.session_ok) return null;
 
+  // the keeper of a warehouse gets the warehouse screens automatically, whatever his role says (R1 36)
+  const roleScreens = me.is_keeper ? { ...(me.role_screens ?? {}), ...KEEPER_SCREENS } : (me.role_screens ?? {});
   const { access, menu, main, more } = resolveScreens(
     me.kind,
-    me.role_screens ?? {},
+    roleScreens,
     me.user_screens ?? [],
     me.role_placement ?? {},
     me.role_order ?? {},
@@ -103,9 +110,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     main,
     more,
     permissions: resolvePermissions(me.kind, me.role_perms ?? [], me.user_perms ?? {}),
+    navMode: me.nav_mode ?? "bottom",
     impersonatedBy: imp && imp.targetId === me.id ? { id: imp.adminId, name: imp.adminName } : null,
     labels: me.labels ?? {},
-    prefs: { viewMode: me.prefs?.view_mode ?? "mobile", dashboard: me.prefs?.dashboard ?? {}, soundMuted: me.prefs?.sound_muted ?? false },
+    prefs: { dashboard: me.prefs?.dashboard ?? {}, soundMuted: me.prefs?.sound_muted ?? false },
     dashDefault: me.dash_default ?? {},
   };
 });

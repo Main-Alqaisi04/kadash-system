@@ -65,7 +65,7 @@ try {
   ok((await admin.url()) === "/dashboard", "admin lands on اللوحة", await admin.url());
   const am = await menu(admin);
   ok(
-    JSON.stringify(am) === JSON.stringify(["تقييمات الشقق", "تقييمات الصيانة", "طلبات صيانة الزبائن", "رابط البوابة", "اللوحة", "المستخدمون", "الأدوار", "الإعدادات", "الرصيد الافتتاحي", "سجل التعديلات", "السجل (History)"]),
+    JSON.stringify(am) === JSON.stringify(["تقييمات الشقق", "تقييمات الصيانة", "طلبات صيانة الزبائن", "رابط البوابة", "اللوحة", "المستخدمون", "الإعدادات", "السجل (History)", "الأدوار", "سجل التعديلات"]),
     "admin main menu = الزبائن + management screens",
     am.join("،"),
   );

@@ -118,7 +118,7 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
     sections: ["projects", "warehouse"],
     screen: "projects.items",
     phase: 2,
-    metrics: [{ label: "عدد المواد" }, { label: "مستهلكة", tone: "info" }, { label: "أصول" }, { label: "عدة" }],
+    metrics: [{ label: "عدد المواد" }, { label: "مواد", tone: "info" }, { label: "عدة" }],
     tables: ["items", "transfers", "material_requests"],
   },
   {
@@ -158,7 +158,7 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
     sections: ["evaluations"],
     screen: "evaluations.results",
     phase: 7,
-    metrics: [{ label: "الدورة الحالية" }, { label: "نسبة الإنجاز", tone: "success" }, { label: "متأخرون", tone: "danger" }],
+    metrics: [{ label: "دورات مفتوحة" }, { label: "نسبة الإنجاز", tone: "success" }, { label: "متأخرون", tone: "danger" }],
     tables: ["evaluations", "evaluation_cycles"],
   },
   {

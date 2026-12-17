@@ -11,9 +11,10 @@ async function Content({ params }: { params: PageProps<"/c/[token]/rate">["param
   const [link, company] = await Promise.all([findLink(token), companyName()]);
   if (!link) return <PortalNotice company={company} title="الرابط غير صالح" text="هذا الرابط غير صالح أو انتهت صلاحيته." />;
   const cfg = await portalConfig();
+  const fixed = link.apartment ?? null;
   return (
     <PortalShell company={company}>
-      <RatingWizard mode={{ kind: "apartment", token, projects: cfg.projects }} criteria={cfg.criteria.filter((c) => c.kind === "apartment")} siteKey={cfg.turnstileSiteKey} />
+      <RatingWizard mode={{ kind: "apartment", token, projects: cfg.projects, fixed }} criteria={cfg.criteria.filter((c) => c.kind === "apartment")} siteKey={cfg.turnstileSiteKey} />
     </PortalShell>
   );
 }

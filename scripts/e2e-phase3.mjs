@@ -114,23 +114,21 @@ try {
 
   console.log("2. Keeper issues 6 to the driver (UI: delivery screen)");
   await keeper.goto("/warehouse/issue");
-  await pickItem(keeper, NAME);
-  await setQty(keeper, "6");
-  await keeper.click("التالي", "button");
   await keeper.click("اختر الشخص", "button");
   await keeper.fill("بحث عن شخص", "أحمد");
   await sleep(300);
   await keeper.click("أحمد", "[role=dialog] button");
   await sleep(300);
-  await keeper.click("التالي", "button");
-  await keeper.click("تأكيد التسليم", "button");
-  ok(await keeper.waitForText("تم التسليم"), "issue success screen (pending)");
+  await pickItem(keeper, NAME);
+  await setQty(keeper, "6");
+  await keeper.click("تسليم لـ", "button");
+  ok(await keeper.waitForText("تم ✓ التسليم"), "issue done bar with undo (pending)");
   ok((await stock(whHolder)) === 10, "balance unchanged until the driver confirms");
 
   console.log("3. Driver edits the receipt: 4 of 6 (V3: the shortage stays on the sender)");
   await driver.login("driver");
   await driver.goto("/home");
-  ok((await driver.text()).includes(NAME) && (await driver.text()).includes("استلام الكل"), "driver sees the receipt card with استلام الكل");
+  ok((await driver.text()).includes(NAME) && (await driver.text()).includes("استلمت الكل"), "driver sees the receipt card with استلمت الكل");
   const t1 = (await service.from("transfers").select("id").eq("type", "issue").eq("status", "pending").order("created_at", { ascending: false }).limit(1).single()).data.id;
   await driver.goto(`/transfers/${t1}`);
   await driver.click("تعديل", "button");
@@ -165,7 +163,7 @@ try {
   console.log("6. Engineer confirms in one tap, receipt prints");
   await eng.login("engineer");
   await eng.goto(`/transfers/${ho.data.id}`);
-  await eng.click("استلام الكل", "button");
+  await eng.click("استلمت الكل", "button");
   ok(await eng.waitForText("تم الاستلام"), "confirmed in one tap");
   const pdf = await eng.evaluate(`fetch('/api/pdf/custody?transfer=${ho.data.id}').then(async (r) => [r.status, r.headers.get('content-type'), (await r.arrayBuffer()).byteLength])`);
   ok(pdf[0] === 200 && pdf[1] === "application/pdf" && pdf[2] > 2000, "receipt PDF for the handover", JSON.stringify(pdf));
@@ -189,7 +187,7 @@ try {
   ok(!ret.error, "return created", ret.error?.message);
   await keeper.goto("/warehouse/returns");
   await keeper.goto(`/transfers/${ret.data.id}`);
-  await keeper.click("استلام الكل", "button");
+  await keeper.click("استلمت الكل", "button");
   ok(await keeper.waitForText("تم الاستلام"), "keeper confirms the return");
   await sleep(800);
   const wb = await stock(whHolder);

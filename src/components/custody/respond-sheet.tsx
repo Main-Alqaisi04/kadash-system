@@ -1,7 +1,7 @@
 "use client";
 
+import { PhotoField } from "@/components/common/photo-field";
 import { useState, useTransition } from "react";
-import { Camera } from "lucide-react";
 import { toast } from "sonner";
 import { Field, FormSheet } from "@/components/common/form-sheet";
 import { Input } from "@/components/ui/input";
@@ -108,11 +108,7 @@ export function RespondSheet({
         <Textarea rows={3} aria-label="ملاحظة" value={note} onChange={(e) => setNote(e.target.value)} placeholder={partial ? "مثال: ناقص كرتونتين" : "مثال: المواد تالفة"} />
       </Field>
       <Field label="صورة (اختياري)" hint="تُحفظ كدليل مع الإبلاغ.">
-        <label className="flex h-12 cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 text-base text-muted-foreground hover:bg-muted">
-          <Camera className="size-5" />
-          <span className="truncate">{photo ? photo.name : "التقاط أو اختيار صورة"}</span>
-          <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-        </label>
+        <PhotoField file={photo} onChange={setPhoto} />
       </Field>
       {error && (
         <p role="alert" className="rounded-md bg-danger/10 p-3 text-danger">

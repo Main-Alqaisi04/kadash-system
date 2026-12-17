@@ -6,7 +6,7 @@ import { normalizeName } from "@/lib/import/normalize";
 import type { ItemClass } from "@/lib/ui-labels";
 import { getCurrentUser } from "@/lib/auth";
 
-const CLASSES: ItemClass[] = ["consumable", "asset", "tool"];
+const CLASSES: ItemClass[] = ["consumable", "tool"];
 const t = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, " ");
 
 export type ItemInput = {
@@ -18,13 +18,14 @@ export type ItemInput = {
   shape: string;
   size: string;
   estPrice: string;
+  minQty: string;
   notes: string;
   active: boolean;
   conversions: { unitId: string; factor: string }[];
 };
 
 export async function saveItemAction(input: ItemInput): Promise<ActionResult<string>> {
-  return userAction(canEditCatalog, async ({ supabase }) => {
+  return userAction(canEditCatalog, async ({ supabase, user }) => {
     const name = t(input.name);
     if (!name) throw new ActionError("اكتب اسم المادة");
     if (!CLASSES.includes(input.itemClass)) throw new ActionError("اختر نوع المادة");
@@ -54,16 +55,20 @@ export async function saveItemAction(input: ItemInput): Promise<ActionResult<str
       shape: t(input.shape) || null,
       size: t(input.size) || null,
       est_price: price,
+      min_qty: t(input.minQty) ? Math.max(0, Number(input.minQty)) : null,
       notes: t(input.notes) || null,
       active: input.active,
     };
     let id = input.id;
     if (id) {
-      // the unit of an item with movements cannot change: balances are counted in it
+      // fixing the unit of an item with movements (حبة ← زوج) is the admin's call; the movement lines follow it
       const { data: cur } = check(await supabase.from("items").select("unit_id").eq("id", id).single());
       if (cur!.unit_id !== input.unitId) {
         const { count } = check(await supabase.from("transfer_lines").select("id", { count: "exact", head: true }).eq("item_id", id));
-        if (count) throw new ActionError("لا يمكن تغيير وحدة مادة لها حركات. أضف وحدة تعبئة بدلاً من ذلك.");
+        if (count) {
+          if (!user.isAdmin) throw new ActionError("تغيير وحدة مادة لها حركات من صلاحية الأدمن.");
+          check(await supabase.rpc("change_item_unit", { p_item: id, p_unit: input.unitId, p_reason: "تصحيح وحدة المادة" }));
+        }
       }
       check(await supabase.from("items").update(row).eq("id", id));
     } else {
@@ -87,6 +92,18 @@ export async function setItemsClassAction(ids: string[], itemClass: ItemClass): 
   return userAction(canEditCatalog, async ({ supabase }) => {
     if (!CLASSES.includes(itemClass) || !ids.length) throw new ActionError("اختر المواد والنوع");
     check(await supabase.from("items").update({ item_class: itemClass }).in("id", ids).neq("item_class", itemClass));
+    return ids.length;
+  });
+}
+
+/** Bulk "change group" for the selected items (the group is found or created by name, like in the item sheet). */
+export async function setItemsGroupAction(ids: string[], groupName: string): Promise<ActionResult<number>> {
+  return userAction(canEditCatalog, async ({ supabase }) => {
+    const name = t(groupName);
+    if (!ids.length || !name) throw new ActionError("اختر المواد والمجموعة");
+    const { data: g } = check(await supabase.from("item_groups").select("id").eq("name", name).maybeSingle());
+    const groupId = g?.id ?? check(await supabase.from("item_groups").insert({ name }).select("id").single()).data!.id;
+    check(await supabase.from("items").update({ group_id: groupId, category: name }).in("id", ids));
     return ids.length;
   });
 }
@@ -184,23 +201,6 @@ export async function itemLocationsAction(itemId: string): Promise<ActionResult<
   }
 }
 
-export type ToolInput = { itemId: string; serialNo: string; condition: "new" | "used" | "damaged" | "lost"; notes: string };
-
-export async function addToolAction(input: ToolInput): Promise<ActionResult> {
-  return userAction(canEditCatalog, async ({ supabase }) => {
-    if (!input.itemId) throw new ActionError("اختر المادة");
-    const serial = t(input.serialNo);
-    if (!serial) throw new ActionError("اكتب الرقم التسلسلي");
-    check(await supabase.from("tools").insert({ item_id: input.itemId, serial_no: serial, condition: input.condition, notes: t(input.notes) || null }));
-  });
-}
-
-export async function deleteToolAction(id: string): Promise<ActionResult> {
-  return userAction(canEditCatalog, async ({ supabase }) => {
-    check(await supabase.from("tools").delete().eq("id", id));
-  });
-}
-
 // V2 B1/B4: groups, review of items typed on the spot, balance correction ----------------------------------------------
 export async function saveGroupAction(input: { id?: string; name: string }): Promise<ActionResult> {
   return userAction(canEditCatalog, async ({ supabase }) => {
@@ -262,7 +262,6 @@ export async function correctBalanceAction(input: { holderId: string; itemId: st
   return userAction(canEditCatalog, async ({ supabase }) => {
     const q = Number(input.newQty);
     if (!(q >= 0) || input.newQty === "") throw new ActionError("اكتب الرصيد الصحيح (رقم)");
-    if (!t(input.reason)) throw new ActionError("اكتب سبب التصحيح");
     check(await supabase.rpc("correct_balance", { p_holder: input.holderId, p_item: input.itemId, p_cond: input.condition, p_new_qty: q, p_reason: t(input.reason) }));
   });
 }

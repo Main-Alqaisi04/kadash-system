@@ -23,15 +23,16 @@ export async function createRoleAction(name: string, kind: Kind): Promise<Action
 export async function saveRoleAction(
   roleId: string,
   /** screens: the visible screens and where each appears */
-  input: { name: string; kind?: Kind; screens: Record<string, Placement>; perms: string[] },
+  input: { name: string; kind?: Kind; navMode?: "bottom" | "side" | "none"; screens: Record<string, Placement>; perms: string[] },
 ): Promise<ActionResult> {
   const nameAr = String(input.name ?? "").trim();
   if (nameAr.length < 2) return { ok: false, error: "اكتب اسم الدور" };
   return adminAction(async ({ supabase }) => {
-    const { data: role } = check(await supabase.from("roles").select("id, name_ar, kind, is_system").eq("id", roleId).single());
+    const { data: role } = check(await supabase.from("roles").select("id, name_ar, kind, is_system, nav_mode").eq("id", roleId).single());
     const patch: Record<string, unknown> = {};
     if (role!.name_ar !== nameAr) patch.name_ar = nameAr;
     if (input.kind && !role!.is_system && input.kind !== role!.kind && KINDS.includes(input.kind)) patch.kind = input.kind;
+    if (input.navMode && ["bottom", "side", "none"].includes(input.navMode) && input.navMode !== role!.nav_mode) patch.nav_mode = input.navMode;
     if (Object.keys(patch).length) check(await supabase.from("roles").update(patch).eq("id", roleId));
 
     // Screens: one row per visible screen, with its placement.

@@ -10,7 +10,7 @@ const CHROME =
     existsSync,
   ) ?? "chrome";
 
-export async function launch({ width = 1366, height = 900, scheme = "light", base = process.env.BASE_URL ?? "http://localhost:3000" } = {}) {
+export async function launch({ width = 1366, height = 900, scheme = "light", mobile = width < 768, base = process.env.BASE_URL ?? "http://localhost:3000" } = {}) {
   const port = 9300 + Math.floor(Math.random() * 500);
   const chrome = spawn(
     CHROME,
@@ -42,8 +42,8 @@ export async function launch({ width = 1366, height = 900, scheme = "light", bas
 
   await send("Page.enable");
   await send("Runtime.enable");
-  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 768 });
-  await send("Emulation.setTouchEmulationEnabled", { enabled: width < 768 });
+  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
+  await send("Emulation.setTouchEmulationEnabled", { enabled: mobile });
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme === "dark" ? "dark" : "light" }] });
 
   async function evaluate(expression) {
@@ -168,7 +168,7 @@ export async function launch({ width = 1366, height = 900, scheme = "light", bas
       await send("Network.clearBrowserCookies");
     },
     async screenshot() {
-      const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: width < 768 });
+      const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
       return Buffer.from(shot.result.data, "base64");
     },
     close() {

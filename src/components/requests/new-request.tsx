@@ -8,6 +8,7 @@ import { Field, FormSheet } from "@/components/common/form-sheet";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { createRequestV3Action, previewRequestAction, type Preview } from "@/app/(app)/requests/actions";
+import { PersonPicker, type PersonOption } from "@/components/common/person-picker";
 import { ItemPicker } from "@/components/custody/item-picker";
 import { newLine, selectClass, type PickLine, type PickOption } from "@/components/custody/line-picker";
 import { toNumber } from "@/lib/digits";
@@ -22,13 +23,18 @@ const BAR = { green: "bg-success/10 border-success", yellow: "bg-warning/15 bord
  * V3 R1-D: a material request is project → floor (optional) → items, with the same picker as every custody screen.
  * Choosing a floor turns the colour check on; without a floor the request still goes through (no colour rule applies).
  */
-export function NewRequest({ targets, items, label = "طلب مواد جديد" }: { targets: RequestTarget[]; items: ItemOption[]; label?: string }) {
+export type SendTo = { warehouses: { id: string; label: string; main: boolean }[]; people: PersonOption[] };
+
+export function NewRequest({ targets, items, sendTo, label = "طلب مواد جديد" }: { targets: RequestTarget[]; items: ItemOption[]; sendTo?: SendTo; label?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [project, setProject] = useState("");
   const [floor, setFloor] = useState("");
   const [lines, setLines] = useState<PickLine[]>([newLine()]);
   const [note, setNote] = useState("");
+  // where the request goes: "" = the main warehouse (default), "wh:<keeper>" = another warehouse, "p" = a person
+  const [dest, setDest] = useState("");
+  const [person, setPerson] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -60,12 +66,19 @@ export function NewRequest({ targets, items, label = "طلب مواد جديد" 
     setError(null);
     if (!project) return setError("اختر المشروع.");
     setPending(true);
-    const res = await createRequestV3Action(project, floor || null, asRows, note);
+    const sendId = dest === "p" ? person : dest.startsWith("wh:") ? dest.slice(3) : null;
+    if (dest === "p" && !person) {
+      setPending(false);
+      return setError("اختر الشخص الذي سيسلّم المواد.");
+    }
+    const res = await createRequestV3Action(project, floor || null, asRows, note, sendId);
     setPending(false);
     if (!res.ok) return setError(res.error);
     const d = res.data!;
     toast.success(d.status === "approved" ? `تم إرسال الطلب ${d.docNo} للمستودع ✓` : `أُرسل الطلب ${d.docNo} للاعتماد (${COLOR_UI[d.color].label}).`);
     setOpen(false);
+    setDest("");
+    setPerson(null);
     setLines([newLine()]);
     setNote("");
     setProject("");
@@ -116,6 +129,18 @@ export function NewRequest({ targets, items, label = "طلب مواد جديد" 
           <p className={cn("rounded-md border p-3 font-bold", BAR[worst])} data-worst={worst}>
             {worst === "green" ? "ضمن المعدل: يُعتمد تلقائياً." : worst === "yellow" ? "تجاوز بسيط: قد يحتاج اعتماداً حسب الإعدادات." : "تجاوز كبير: سيُبلَّغ الأدمن والمدير فوراً."}
           </p>
+        )}
+        {sendTo && (
+          <Field label="تُرسل إلى" hint="الافتراضي المستودع الرئيسي.">
+            <select className={selectClass} value={dest} onChange={(e) => setDest(e.target.value)} aria-label="تُرسل إلى">
+              <option value="">{sendTo.warehouses.find((w) => w.main)?.label ?? "المستودع الرئيسي"} (الافتراضي)</option>
+              {sendTo.warehouses.filter((w) => !w.main).map((w) => (
+                <option key={w.id} value={`wh:${w.id}`}>{w.label}</option>
+              ))}
+              {sendTo.people.length > 0 && <option value="p">شخص محدد…</option>}
+            </select>
+            {dest === "p" && <div className="mt-2"><PersonPicker people={sendTo.people} value={person} onChange={setPerson} label="اختر الشخص" /></div>}
+          </Field>
         )}
         <Field label="ملاحظة">
           <Textarea rows={2} aria-label="ملاحظة" value={note} onChange={(e) => setNote(e.target.value)} />

@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { Camera, TriangleAlert, Wrench } from "lucide-react";
+import { PhotoField } from "@/components/common/photo-field";
+import { useState, useTransition } from "react";
+import { TriangleAlert, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { QtyStepper } from "@/components/common/qty-stepper";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,6 @@ export function ToolCheck({ tools }: { tools: { itemId: string; name: string }[]
   const [photo, setPhoto] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const fileRef = useRef<HTMLInputElement>(null);
   if (!tools.length) return null;
 
   function submit() {
@@ -91,12 +91,7 @@ export function ToolCheck({ tools }: { tools: { itemId: string; name: string }[]
                 </button>
               ))}
             </div>
-            <input ref={fileRef} type="file" accept="image/*" capture="environment" aria-label="صورة التلف" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-            <Button type="button" variant="outline" size="block" onClick={() => fileRef.current?.click()}>
-              <Camera />
-              {photo ? "تغيير الصورة" : "التقط صورة"}
-            </Button>
-            {photo && <p className="text-sm text-success">✓ {photo.name}</p>}
+            <PhotoField file={photo} onChange={setPhoto} label="التقط صورة" ariaLabel="صورة التلف" />
             {error && <p role="alert" className="rounded-md bg-danger/10 p-3 text-danger">{error}</p>}
             <Button type="button" variant="danger" size="block" disabled={pending} onClick={submit}>
               {pending ? "جارٍ الإرسال…" : "إرسال البلاغ"}

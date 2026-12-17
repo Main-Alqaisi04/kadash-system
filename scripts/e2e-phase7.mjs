@@ -155,7 +155,7 @@ try {
   await admin.goto("/dashboard");
   await admin.waitForText("نسبة الإنجاز", 15000);
   const cards = await admin.evaluate("[...document.querySelectorAll('main section[aria-labelledby^=card-]')].map(s => s.innerText)");
-  const card = cards.find((c) => c.includes("التقييم")) ?? "";
+  const card = cards.find((c) => c.includes("نسبة الإنجاز")) ?? "";
   ok(!card.includes("قريباً") && card.includes("نسبة الإنجاز") && card.includes("فحص7"), "التقييم card is filled", card.slice(0, 120));
   await tech.goto(`/evaluations/${techEv.id}`);
   ok(await tech.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "evaluation screen: no horizontal scroll at 390px");

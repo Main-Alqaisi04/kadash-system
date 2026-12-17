@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, CircleUser, LogOut, User } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, CircleUser, LogOut, Menu, User } from "lucide-react";
 import { navFor, titleForPath } from "@/lib/nav";
 import { signOutAction } from "@/app/auth/actions";
 import {
@@ -14,10 +15,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { BackBar } from "./back-bar";
 import { BottomNav } from "./bottom-nav";
+import { MorePanel } from "./more-panel";
 import { LabelsProvider } from "./labels";
 import { BellLink, NotificationCenter, SoundToggle } from "./notification-center";
 import { UserHeader } from "./user-header";
-import { ViewModeApplier } from "./view-mode";
 import { ImpersonationBar } from "./impersonation-bar";
 import { OfflineBar } from "./offline-bar";
 import { SearchDialog } from "./search-dialog";
@@ -33,13 +34,16 @@ type Props = {
   user: ShellUser;
   showBell?: boolean;
   unreadCount?: number;
+  /** red counters by screen key (bottom bar), from one cheap call in the layout */
+  counts?: Record<string, number>;
   userId: string;
   soundMuted?: boolean;
   impersonation?: { adminName: string } | null;
   labels?: Record<string, string>;
   logoUrl?: string | null;
-  viewMode?: "mobile" | "desktop";
   homeHref?: string;
+  /** bottom bar (default), side menu (☰ in the phone header) or none (everything from شاشتي) */
+  navMode?: "bottom" | "side" | "none";
   children: React.ReactNode;
 };
 
@@ -75,7 +79,8 @@ function UserMenu({ user }: { user: ShellUser }) {
   );
 }
 
-export function AppShell({ mainScreens, moreScreens = [], user, showBell = true, unreadCount = 0, userId, soundMuted = false, impersonation = null, labels = {}, logoUrl = null, viewMode = "mobile", homeHref = "/home", children }: Props) {
+export function AppShell({ mainScreens, moreScreens = [], user, showBell = true, unreadCount = 0, counts = {}, userId, soundMuted = false, impersonation = null, labels = {}, logoUrl = null, homeHref = "/home", navMode = "bottom", children }: Props) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const items = navFor(mainScreens, moreScreens, labels);
   const title = titleForPath(pathname, labels);
@@ -83,8 +88,7 @@ export function AppShell({ mainScreens, moreScreens = [], user, showBell = true,
   return (
     <NotificationCenter userId={userId} initialMuted={soundMuted} initialUnread={unreadCount}>
     <LabelsProvider labels={labels}>
-    <ViewModeApplier mode={viewMode} />
-    <div className="flex min-h-dvh">
+    <div className="flex min-h-dvh w-full max-w-full overflow-x-clip">
       <Sidebar items={items} logoUrl={logoUrl} />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -103,6 +107,11 @@ export function AppShell({ mainScreens, moreScreens = [], user, showBell = true,
 
         {/* Mobile top bar: avatar + page title + role/name + status pill, bell */}
         <header className="sticky top-0 z-30 flex min-h-[68px] items-center justify-between gap-2 border-b bg-card/95 px-3 py-2 backdrop-blur md:hidden">
+          {navMode === "side" && (
+            <button type="button" aria-label="القائمة" onClick={() => setMenuOpen(true)} className="grid size-11 shrink-0 place-items-center rounded-lg border bg-background">
+              <Menu className="size-6" />
+            </button>
+          )}
           <UserHeader name={user.name} roleLabel={user.roleLabel} field={user.field} title={title} />
           <div className="flex items-center">
             <SoundToggle />
@@ -116,7 +125,8 @@ export function AppShell({ mainScreens, moreScreens = [], user, showBell = true,
         </main>
       </div>
 
-      <BottomNav items={items} />
+      {navMode === "bottom" && <BottomNav items={items} counts={counts} />}
+      {navMode === "side" && <MorePanel open={menuOpen} onOpenChange={setMenuOpen} items={items} mobile />}
     </div>
     </LabelsProvider>
     </NotificationCenter>

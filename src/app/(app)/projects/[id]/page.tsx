@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireScreen } from "@/lib/auth";
 import { listUsers } from "@/lib/data/admin";
-import { getProject, listApartmentTypes, listParties, projectMembers } from "@/lib/data/projects";
+import { getProject, listParties, projectMembers } from "@/lib/data/projects";
 import { getHolders, getStock } from "@/lib/data/stock";
 import { ProjectDetail, type HolderSummary } from "./project-detail";
 
@@ -16,8 +16,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   if (!project) notFound();
   const canEdit = user.isAdmin || user.permissions.has("projects.edit");
 
-  const [types, members, parties, holders, users] = await Promise.all([
-    listApartmentTypes(),
+  const [members, parties, holders, users] = await Promise.all([
     projectMembers(id),
     listParties(),
     getHolders(),
@@ -46,7 +45,6 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   return (
     <ProjectDetail
       project={project}
-      types={types.map((t) => ({ id: t.id, name: t.name }))}
       members={members}
       contractors={parties.filter((p) => p.kind === "contractor" && p.projectId === id)}
       custody={summaries}
