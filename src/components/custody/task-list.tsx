@@ -134,11 +134,11 @@ export function TaskList({ tasks, holders, receivers }: { tasks: TaskRow[]; hold
                     }}
                   >
                     <CheckCheck className="size-6" />
-                    استلام الكل
+                    استلمت الكل
                   </Button>
                   <Link href={`/transfers/${tr.id}`} className={cn(buttonVariants({ variant: "outline", size: "block" }))}>
                     <Pencil className="size-5" />
-                    تعديل أو رفض
+                    تعديل
                   </Link>
                 </div>
               </Shell>

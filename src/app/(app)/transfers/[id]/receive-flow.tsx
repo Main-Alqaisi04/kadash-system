@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { respondTransferAction } from "@/app/(app)/custody/actions";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { QtyStepper } from "@/components/common/qty-stepper";
+import { StickyBar } from "@/components/common/sticky-bar";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SuccessScreen } from "@/components/common/success-screen";
 import { Button } from "@/components/ui/button";
@@ -74,7 +75,7 @@ export function ReceiveFlow({ t }: { t: TransferDetail }) {
 
   if (!editing)
     return (
-      <div className="space-y-4">
+      <div className="space-y-4 pb-36 md:pb-0">
         <h2 className="text-lg font-bold">المواد المُرسَلة ({formatNumber(t.lines.length)})</h2>
         <ul className="divide-y rounded-xl border bg-card">
           {t.lines.map((l) => (
@@ -88,10 +89,10 @@ export function ReceiveFlow({ t }: { t: TransferDetail }) {
           ))}
         </ul>
         <ToolCheck tools={t.lines.filter((l) => l.cls === "tool" || l.cls === "asset").map((l) => ({ itemId: l.itemId, name: l.name }))} />
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 space-y-2 border-t bg-background/95 p-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
+        <StickyBar>
           <Button size="block" variant="success" className="h-16 text-xl" disabled={pending} onClick={() => send("full")}>
             <CheckCheck className="size-6" />
-            {pending ? "جارٍ التأكيد…" : "استلام الكل"}
+            {pending ? "جارٍ التأكيد…" : "استلمت الكل"}
           </Button>
           <div className="grid grid-cols-2 gap-3">
             <Button size="block" variant="outline" disabled={pending} onClick={() => setEditing(true)}>
@@ -103,53 +104,50 @@ export function ReceiveFlow({ t }: { t: TransferDetail }) {
               رفض الشحنة
             </Button>
           </div>
-        </div>
+        </StickyBar>
         <RejectDialog open={rejecting} onOpenChange={setRejecting} pending={pending} onConfirm={(note) => send("reject", note)} />
       </div>
     );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-36 md:pb-0">
       <p className="rounded-lg bg-info/10 p-3 text-info">قلّل الكمية أو غيّر الحالة أو احذف سطراً. لا يمكنك استلام أكثر مما أُرسل.</p>
-      <ul className="space-y-3">
+      <ul className="divide-y rounded-xl border bg-card">
         {t.lines.map((l) => {
           const q = qty[l.id] ?? l.qty;
           const removed = q === 0;
           return (
-            <li key={l.id} className={cn("rounded-xl border bg-card p-4", removed && "border-danger/50 bg-danger/5")}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-lg font-bold">{l.name}</p>
-                  <p className="text-muted-foreground">المُرسَل: {formatNumber(l.qty)} {l.unit}</p>
+            <li key={l.id} className={cn("space-y-2 px-3 py-2", removed && "bg-danger/5")}>
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium leading-snug">{l.name}</p>
+                  <p className="text-xs text-muted-foreground">المُرسَل: {formatNumber(l.qty)} {l.unit}{q < l.qty && !removed ? ` · ناقص ${formatNumber(l.qty - q)}` : ""}</p>
                 </div>
                 {removed ? (
                   <Button size="sm" variant="outline" onClick={() => setQty((p) => ({ ...p, [l.id]: l.qty }))}>
                     <Undo2 />
-                    إرجاع السطر
+                    إرجاع
                   </Button>
                 ) : (
-                  <Button size="icon-sm" variant="ghost" aria-label={`حذف ${l.name}`} className="text-danger" onClick={() => setQty((p) => ({ ...p, [l.id]: 0 }))}>
-                    <Trash2 />
-                  </Button>
+                  <>
+                    <QtyStepper compact chips label={`الكمية المستلمة من ${l.name}`} value={q} min={0} max={l.qty} decimal={l.decimal} onChange={(n) => setQty((p) => ({ ...p, [l.id]: n }))} />
+                    <button type="button" aria-label={`حذف ${l.name}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-danger hover:bg-danger/10" onClick={() => setQty((p) => ({ ...p, [l.id]: 0 }))}>
+                      <Trash2 className="size-4" />
+                    </button>
+                  </>
                 )}
               </div>
               {removed ? (
-                <p className="mt-2 flex items-center gap-2 font-bold text-danger"><XCircle className="size-5" />لم يصل: سيُسجَّل ناقصاً</p>
+                <p className="flex items-center gap-1.5 text-sm font-bold text-danger"><XCircle className="size-4" />لم يصل: سيُسجَّل ناقصاً</p>
               ) : (
-                <div className="mt-3 space-y-3">
-                  <QtyStepper label={`الكمية المستلمة من ${l.name}`} value={q} min={0} max={l.qty} decimal={l.decimal} onChange={(n) => setQty((p) => ({ ...p, [l.id]: n }))} />
-                  <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={`حالة ${l.name}`}>
-                    {CONDS.map((c) => (
-                      <button key={c.key} type="button" role="radio" aria-checked={cond[l.id] === c.key}
-                        onClick={() => setCond((p) => ({ ...p, [l.id]: c.key }))}
-                        className={cn("h-12 rounded-lg border-2 font-bold", cond[l.id] === c.key ? c.on : "bg-card text-muted-foreground")}>
-                        {c.label}
-                      </button>
-                    ))}
-                  </div>
-                  {q < l.qty && (
-                    <p className="flex items-center gap-2 font-bold text-danger"><StatusBadge tone="danger" icon={XCircle}>ناقص {formatNumber(l.qty - q)} {l.unit}</StatusBadge></p>
-                  )}
+                <div className="flex gap-1.5" role="radiogroup" aria-label={`حالة ${l.name}`}>
+                  {CONDS.map((c) => (
+                    <button key={c.key} type="button" role="radio" aria-checked={cond[l.id] === c.key}
+                      onClick={() => setCond((p) => ({ ...p, [l.id]: c.key }))}
+                      className={cn("h-8 flex-1 rounded-md border text-sm font-medium", cond[l.id] === c.key ? c.on : "bg-card text-muted-foreground")}>
+                      {c.label}
+                    </button>
+                  ))}
                 </div>
               )}
             </li>
