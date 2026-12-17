@@ -19,6 +19,10 @@ export type TicketRow = {
   projectName: string | null;
   apartmentNo: string | null;
   address: string | null;
+  /** item 19: the customer's map link (opens in the maps app) */
+  locationUrl: string | null;
+  /** item 20: an apartment outside the company's projects (projectName then reads «خارج المشاريع», the free text is in address) */
+  outside: boolean;
   apartmentId: string | null;
   matchStatus: "matched" | "unmatched" | "linked";
   problemType: string;
@@ -46,14 +50,16 @@ type Db = {
   apartment_no_text: string | null; address_text: string | null; apartment_id: string | null; match_status: TicketRow["matchStatus"]; problem_type: string;
   description: string; priority: TicketRow["priority"]; status: TicketStatus; manager_notes: string | null; assigned_to: string | null; assigned_at: string | null;
   due_at: string | null; arrived_at: string | null; completed_at: string | null; work_summary: string | null; feedback_token: string; created_at: string;
+  location_url: string | null; outside_project: boolean; project_other: string | null;
   projects: { name: string } | null; assignee: { full_name: string } | null;
 };
 const SELECT =
-  "id, ticket_no, source, requester_name, requester_phone, project_id, apartment_no_text, address_text, apartment_id, match_status, problem_type, description, priority, status, manager_notes, assigned_to, assigned_at, due_at, arrived_at, completed_at, work_summary, feedback_token, created_at, projects(name), assignee:users!maintenance_tickets_assigned_to_fkey(full_name)";
+  "id, ticket_no, source, requester_name, requester_phone, project_id, apartment_no_text, address_text, apartment_id, match_status, problem_type, description, priority, status, manager_notes, assigned_to, assigned_at, due_at, arrived_at, completed_at, work_summary, feedback_token, created_at, location_url, outside_project, project_other, projects(name), assignee:users!maintenance_tickets_assigned_to_fkey(full_name)";
 
 const toRow = (r: Db): TicketRow => ({
   id: r.id, ticketNo: r.ticket_no, source: r.source, requesterName: r.requester_name, requesterPhone: r.requester_phone, projectId: r.project_id,
-  projectName: r.projects?.name ?? null, apartmentNo: r.apartment_no_text, address: r.address_text, apartmentId: r.apartment_id, matchStatus: r.match_status,
+  projectName: r.projects?.name ?? (r.outside_project ? "خارج المشاريع" : null), apartmentNo: r.apartment_no_text,
+  address: [r.project_other, r.address_text].filter(Boolean).join(" — ") || null, locationUrl: r.location_url, outside: r.outside_project, apartmentId: r.apartment_id, matchStatus: r.match_status,
   problemType: r.problem_type, description: r.description, priority: r.priority, status: r.status, managerNotes: r.manager_notes, assignedTo: r.assigned_to,
   assigneeName: r.assignee?.full_name ?? null, assignedAt: r.assigned_at, dueAt: r.due_at, arrivedAt: r.arrived_at, completedAt: r.completed_at,
   workSummary: r.work_summary, feedbackToken: r.feedback_token, createdAt: r.created_at,

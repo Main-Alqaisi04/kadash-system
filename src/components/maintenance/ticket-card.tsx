@@ -16,7 +16,7 @@ export function TicketCard({ t, href }: { t: TicketRow; href?: string }) {
           <StatusBadge tone={ui.tone}>{ui.label}</StatusBadge>
           {t.late && <StatusBadge tone="danger">متأخر</StatusBadge>}
           {t.priority === "urgent" && <StatusBadge tone="danger">عاجل</StatusBadge>}
-          {t.matchStatus === "unmatched" && <StatusBadge tone="warning">شقة غير مطابقة</StatusBadge>}
+          {t.outside ? <StatusBadge tone="neutral">خارج المشاريع</StatusBadge> : t.matchStatus === "unmatched" && <StatusBadge tone="warning">شقة غير مطابقة</StatusBadge>}
           <StatusBadge tone="neutral">{t.source === "portal" ? "من الزبون" : "داخلي"}</StatusBadge>
         </div>
         <span className="text-sm text-muted-foreground" suppressHydrationWarning>

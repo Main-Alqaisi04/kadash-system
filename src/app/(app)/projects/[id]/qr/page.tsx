@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getProject } from "@/lib/data/projects";
 import { companyName } from "@/lib/portal";
 import { createClient } from "@/lib/supabase/server";
+import { cleanForms, formsSentence } from "@/lib/portal-forms";
 import { PrintBar, SheetTools } from "./print-bar";
 
 export const metadata: Metadata = { title: "ملصقات QR للشقق" };
@@ -21,6 +22,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { data, error } = await supabase.rpc("project_qr", { p_project: id, p_rotate: null }); // reading never changes a link; «رمز جديد» is a button with a confirmation
   if (error) throw error;
   const all = (data ?? []) as { apartment_id: string; number: string; floor_number: number; building: string; token: string }[];
+  const { data: tf } = await supabase.from("apartment_tokens").select("apartment_id, forms").in("apartment_id", all.map((r) => r.apartment_id));
+  const formsOf = new Map((tf ?? []).map((t) => [t.apartment_id as string, cleanForms(t.forms)]));
   const rows = only ? all.filter((r) => r.apartment_id === only) : all;
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
@@ -28,15 +31,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sheets = await Promise.all(rows.map(async (r) => ({ ...r, svg: await QRCode.toString(`${origin}/c/${r.token}`, { type: "svg", margin: 1, width: 260, errorCorrectionLevel: "M" }) })));
   return (
     <div className="qr-sheets">
-      <PrintBar count={sheets.length} project={project.name} back={only ? `/projects/${id}/qr` : undefined} />
+      <PrintBar count={sheets.length} project={project.name} back={only ? `/projects/${id}/qr` : undefined} projectId={id} forms={formsOf.get(sheets[0]?.apartment_id) ?? []} all={!only} />
       {sheets.map((r) => (
         <section key={r.apartment_id} className="qr-sheet">
           {company && <p className="qr-company">{company}</p>}
           <h1 className="qr-title">{project.name}</h1>
           <p className="qr-apt">شقة {r.number}</p>
           <div className="qr-code" dangerouslySetInnerHTML={{ __html: r.svg }} aria-label={`رمز الشقة ${r.number}`} />
-          <p className="qr-text">امسح الرمز لتقييم الشقة أو لطلب صيانة</p>
-          <SheetTools projectId={id} apartmentId={r.apartment_id} number={r.number} single={!!only} />
+          <p className="qr-text">{formsSentence(formsOf.get(r.apartment_id) ?? [])}</p>
+          <SheetTools projectId={id} apartmentId={r.apartment_id} number={r.number} single={!!only} forms={formsOf.get(r.apartment_id) ?? []} />
         </section>
       ))}
       <style>{`

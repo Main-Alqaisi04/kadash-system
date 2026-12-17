@@ -35,7 +35,7 @@ export function FeedbackBoard({ rows, apartments, canEdit, kind, exportHref }: {
             <span className="flex flex-wrap items-center gap-2">
               <StatusBadge tone={r.satisfied ? "success" : "danger"}>{r.satisfied ? "راضٍ" : "غير راضٍ"}</StatusBadge>
               {!r.isRead && <StatusBadge tone="info">جديد</StatusBadge>}
-              {r.matchStatus === "unmatched" && <StatusBadge tone="warning">شقة غير مطابقة</StatusBadge>}
+              {r.outside ? <StatusBadge tone="neutral">خارج المشاريع</StatusBadge> : r.matchStatus === "unmatched" && <StatusBadge tone="warning">شقة غير مطابقة</StatusBadge>}
               <b>{r.name}</b>
               <span className="text-muted-foreground">
                 {r.projectName ?? "—"} · شقة {r.apartmentNo ?? "—"}
@@ -51,6 +51,7 @@ export function FeedbackBoard({ rows, apartments, canEdit, kind, exportHref }: {
               {r.phone}
             </p>
             {r.address && <p className="text-sm">العنوان: {r.address}</p>}
+            {r.locationUrl && <a href={r.locationUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline">افتح الموقع في الخرائط</a>}
             {r.answers.length > 0 && (
               <ul className="divide-y rounded-md border">
                 {r.answers.map((a) => (
@@ -68,7 +69,7 @@ export function FeedbackBoard({ rows, apartments, canEdit, kind, exportHref }: {
                   تم الاطلاع
                 </Button>
               )}
-              {canEdit && r.matchStatus === "unmatched" && (
+              {canEdit && !r.outside && r.matchStatus === "unmatched" && (
                 <Button variant="outline" onClick={() => setLinking(r)}>
                   <Link2 className="size-5" />
                   ربط بالشقة

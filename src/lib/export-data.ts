@@ -1,4 +1,5 @@
 import "server-only";
+import { listDesignRequests } from "@/lib/data/design";
 import { getClearance } from "@/lib/data/clearance";
 import { listCycles, listEvaluations } from "@/lib/data/evaluations";
 import { listFeedback } from "@/lib/data/customers";
@@ -109,6 +110,14 @@ SECTIONS["item-history"] = {
   },
 };
 SECTION_SCREEN["item-history"] = "projects.items";
+SECTION_SCREEN.design = "customers.design";
+SECTIONS.design = {
+  title: "طلبات التصميم",
+  load: async () => {
+    const rows = await listDesignRequests({ status: "all" });
+    return { title: "طلبات التصميم", head: ["الرقم", "التاريخ", "الاسم", "الهاتف", "المشروع / العنوان", "الشقة", "المساحة م²", "الموقع", "الحالة", "الوصف"], rows: rows.map((r) => [r.requestNo, d(r.createdAt), r.name, r.phone, r.outside ? `خارج المشاريع: ${r.other ?? ""}` : r.projectName ?? "", r.apartmentNo ?? "", r.area ?? "", r.locationUrl ?? "", r.status === "new" ? "جديد" : r.status === "in_progress" ? "قيد التنفيذ" : "تم", r.description]) };
+  },
+};
 SECTION_SCREEN.clearance = "admin.users"; // admins only (adminOnly screens are never in a non-admin's access)
 SECTIONS.clearance = {
   title: "براءة ذمة",

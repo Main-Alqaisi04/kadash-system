@@ -2,7 +2,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { storeThumb } from "@/lib/uploads";
-import { clientHashes, findLink, passesBotCheck, portalError } from "@/lib/portal";
+import { cleanLocation, clientHashes, findLink, passesBotCheck, portalError, type PortalForm } from "@/lib/portal";
 
 /** Public actions of the customer portal (no login). Every one validates the link, the bot check and the input. */
 
@@ -19,10 +19,24 @@ function answers(form: FormData): Answer[] {
   }
 }
 
+/** The link must offer this form (item 22) and the map link, if given, must be a link. Returns the link or an error. */
+async function linkFor(token: string, form: PortalForm, data: FormData) {
+  const link = await findLink(token);
+  if (!link || !link.forms.includes(form)) return { error: portalError({ message: "LINK_INVALID" }) } as const;
+  if (cleanLocation(data.get("location")) === null) return { error: "رابط الموقع غير صحيح." };
+  return { link };
+}
+/** project / other / location as the database wants them: «أخرى» sends no project id but the free text. */
+function place(link: { apartment?: { projectId: string; number: string } }, form: FormData) {
+  const project = link.apartment?.projectId ?? text(form.get("project"));
+  return { project: project || null, other: project ? null : text(form.get("other"), 200), location: cleanLocation(form.get("location")) || null };
+}
+
 export async function submitRequestAction(token: string, form: FormData): Promise<PortalResult<{ ticketNo: string }>> {
   try {
-    const link = await findLink(token);
-    if (!link) return { ok: false, error: portalError({ message: "LINK_INVALID" }) };
+    const l = await linkFor(token, "maintenance", form);
+    if (!l.link) return { ok: false, error: l.error ?? "" };
+    const link = l.link;
     if (!(await passesBotCheck(form))) return { ok: false, error: "تعذّر التحقق. أعد المحاولة." };
     const files = form.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 5);
     for (const f of files) {
@@ -35,13 +49,15 @@ export async function submitRequestAction(token: string, form: FormData): Promis
       p_link: link.id,
       p_name: text(form.get("name"), 100),
       p_phone: text(form.get("phone"), 30),
-      p_project: link.apartment?.projectId ?? text(form.get("project")),
+      p_project: place(link, form).project,
       p_apt_no: link.apartment?.number ?? text(form.get("apartment"), 30),
       p_address: text(form.get("address"), 200),
       p_problem: text(form.get("problem"), 60),
       p_desc: text(form.get("description"), 1500),
       p_ip: ip,
       p_device: device,
+      p_location: place(link, form).location,
+      p_other: place(link, form).other,
     });
     if (res.error) return { ok: false, error: portalError(res.error) };
     const t = res.data as { id: string; ticket_no: string };
@@ -63,15 +79,18 @@ export async function submitRequestAction(token: string, form: FormData): Promis
 
 export async function submitRatingAction(token: string, form: FormData): Promise<PortalResult> {
   try {
-    const link = await findLink(token);
-    if (!link) return { ok: false, error: portalError({ message: "LINK_INVALID" }) };
+    const l = await linkFor(token, "rating", form);
+    if (!l.link) return { ok: false, error: l.error ?? "" };
+    const link = l.link;
     if (!(await passesBotCheck(form))) return { ok: false, error: "تعذّر التحقق. أعد المحاولة." };
     const { ip, device } = await clientHashes();
     const res = await createAdminClient().rpc("portal_submit_feedback", {
       p_link: link.id,
       p_name: text(form.get("name"), 100),
       p_phone: text(form.get("phone"), 30),
-      p_project: link.apartment?.projectId ?? text(form.get("project")),
+      p_project: place(link, form).project,
+      p_location: place(link, form).location,
+      p_other: place(link, form).other,
       p_apt_no: link.apartment?.number ?? text(form.get("apartment"), 30),
       p_address: text(form.get("address"), 200),
       p_satisfied: form.get("satisfied") === "yes" ? true : form.get("satisfied") === "no" ? false : null,
@@ -81,6 +100,52 @@ export async function submitRatingAction(token: string, form: FormData): Promise
       p_device: device,
     });
     return res.error ? { ok: false, error: portalError(res.error) } : { ok: true };
+  } catch {
+    return { ok: false, error: "تعذّر الإرسال. أعد المحاولة بعد قليل." };
+  }
+}
+
+export async function submitDesignAction(token: string, form: FormData): Promise<PortalResult<{ requestNo: string }>> {
+  try {
+    const l = await linkFor(token, "design", form);
+    if (!l.link) return { ok: false, error: l.error ?? "" };
+    const link = l.link;
+    if (!(await passesBotCheck(form))) return { ok: false, error: "تعذّر التحقق. أعد المحاولة." };
+    const files = form.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 5);
+    for (const f of files) {
+      if (!f.type.startsWith("image/")) return { ok: false, error: "المرفقات يجب أن تكون صوراً." };
+      if (f.size > 5 * 1024 * 1024) return { ok: false, error: "الصورة أكبر من 5 ميغابايت." };
+    }
+    const area = Number(text(form.get("area"), 12).replace(",", "."));
+    const { ip, device } = await clientHashes();
+    const db = createAdminClient();
+    const p = place(link, form);
+    const res = await db.rpc("portal_submit_design", {
+      p_link: link.id,
+      p_name: text(form.get("name"), 100),
+      p_phone: text(form.get("phone"), 30),
+      p_project: p.project,
+      p_other: p.other,
+      p_apt_no: link.apartment?.number ?? text(form.get("apartment"), 30),
+      p_area: area > 0 && area < 1e6 ? area : null,
+      p_location: p.location,
+      p_desc: text(form.get("description"), 1500),
+      p_ip: ip,
+      p_device: device,
+    });
+    if (res.error) return { ok: false, error: portalError(res.error) };
+    const d = res.data as { id: string; request_no: string };
+    let n = 0;
+    const thumbs = form.getAll("thumbs");
+    for (const f of files) {
+      const path = `design/${d.id}/${++n}-${Date.now()}.${(f.type.split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "")}`;
+      const up = await db.storage.from("ticket-photos").upload(path, Buffer.from(await f.arrayBuffer()), { contentType: f.type });
+      if (!up.error) {
+        await db.from("design_request_photos").insert({ request_id: d.id, path });
+        await storeThumb(db, "ticket-photos", path, thumbs[n - 1]);
+      }
+    }
+    return { ok: true, data: { requestNo: d.request_no } };
   } catch {
     return { ok: false, error: "تعذّر الإرسال. أعد المحاولة بعد قليل." };
   }

@@ -84,7 +84,8 @@ export function JobCard({ ticket: t, before, after, options }: { ticket: TicketR
   const started = t.status === "in_progress";
   // one tap to finish: the photos and the report are optional; the customer signs or the reason for no signature is written
   const ready = started && (!!sig || (skip && reason.trim() !== ""));
-  const mapHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([t.projectName, t.apartmentNo ? `شقة ${t.apartmentNo}` : "", t.address].filter(Boolean).join(" "))}`;
+  // the customer's own map link when he gave one, else a search by project / apartment / address
+  const mapHref = t.locationUrl ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([t.outside ? "" : t.projectName, t.apartmentNo ? `شقة ${t.apartmentNo}` : "", t.address].filter(Boolean).join(" "))}`;
 
   return (
     <article className="space-y-4" data-job={t.ticketNo}>
