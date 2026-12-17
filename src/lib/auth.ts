@@ -38,7 +38,7 @@ export type CurrentUser = {
 };
 
 export type DashboardLayout = { order?: string[]; hidden?: string[]; collapsed?: string[]; bottom?: string[] };
-export type UserPrefs = { viewMode: "mobile" | "desktop"; dashboard: DashboardLayout; soundMuted: boolean };
+export type UserPrefs = { dashboard: DashboardLayout; soundMuted: boolean };
 
 type MeRow = {
   id: string;
@@ -58,7 +58,7 @@ type MeRow = {
   role_perms: string[];
   user_perms: Record<string, boolean>;
   role_order: Record<string, number> | null;
-  prefs: { view_mode: "mobile" | "desktop"; dashboard: DashboardLayout; sound_muted: boolean } | null;
+  prefs: { dashboard: DashboardLayout; sound_muted: boolean } | null;
   labels: Record<string, string> | null;
   dash_default: DashboardLayout | null;
 };
@@ -105,7 +105,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     permissions: resolvePermissions(me.kind, me.role_perms ?? [], me.user_perms ?? {}),
     impersonatedBy: imp && imp.targetId === me.id ? { id: imp.adminId, name: imp.adminName } : null,
     labels: me.labels ?? {},
-    prefs: { viewMode: me.prefs?.view_mode ?? "mobile", dashboard: me.prefs?.dashboard ?? {}, soundMuted: me.prefs?.sound_muted ?? false },
+    prefs: { dashboard: me.prefs?.dashboard ?? {}, soundMuted: me.prefs?.sound_muted ?? false },
     dashDefault: me.dash_default ?? {},
   };
 });

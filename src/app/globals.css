@@ -164,6 +164,11 @@
   html.font-xlarge {
     font-size: 20.8px;
   }
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
   body {
     @apply bg-background text-foreground;
     line-height: 1.6;

@@ -17,7 +17,6 @@ import { BottomNav } from "./bottom-nav";
 import { LabelsProvider } from "./labels";
 import { BellLink, NotificationCenter, SoundToggle } from "./notification-center";
 import { UserHeader } from "./user-header";
-import { ViewModeApplier } from "./view-mode";
 import { ImpersonationBar } from "./impersonation-bar";
 import { OfflineBar } from "./offline-bar";
 import { SearchDialog } from "./search-dialog";
@@ -38,7 +37,6 @@ type Props = {
   impersonation?: { adminName: string } | null;
   labels?: Record<string, string>;
   logoUrl?: string | null;
-  viewMode?: "mobile" | "desktop";
   homeHref?: string;
   children: React.ReactNode;
 };
@@ -75,7 +73,7 @@ function UserMenu({ user }: { user: ShellUser }) {
   );
 }
 
-export function AppShell({ mainScreens, moreScreens = [], user, showBell = true, unreadCount = 0, userId, soundMuted = false, impersonation = null, labels = {}, logoUrl = null, viewMode = "mobile", homeHref = "/home", children }: Props) {
+export function AppShell({ mainScreens, moreScreens = [], user, showBell = true, unreadCount = 0, userId, soundMuted = false, impersonation = null, labels = {}, logoUrl = null, homeHref = "/home", children }: Props) {
   const pathname = usePathname();
   const items = navFor(mainScreens, moreScreens, labels);
   const title = titleForPath(pathname, labels);
@@ -83,8 +81,7 @@ export function AppShell({ mainScreens, moreScreens = [], user, showBell = true,
   return (
     <NotificationCenter userId={userId} initialMuted={soundMuted} initialUnread={unreadCount}>
     <LabelsProvider labels={labels}>
-    <ViewModeApplier mode={viewMode} />
-    <div className="flex min-h-dvh">
+    <div className="flex min-h-dvh w-full max-w-full overflow-x-clip">
       <Sidebar items={items} logoUrl={logoUrl} />
 
       <div className="flex min-w-0 flex-1 flex-col">
