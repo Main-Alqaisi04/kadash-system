@@ -114,8 +114,8 @@ export function ItemPicker({
     if (added) onChange(next);
   }
 
-  const hasZero = useMemo(() => sorted.some((o) => (totalOf(o) ?? 1) <= 0), [sorted]); // eslint-disable-line react-hooks/exhaustive-deps
-  const visible = useMemo(() => (onlyAvail && hasZero ? sorted.filter((o) => (totalOf(o) ?? 1) > 0) : sorted), [sorted, onlyAvail, hasZero]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hasZero = useMemo(() => sorted.some((o) => (totalOf(o) ?? 1) <= 0), [sorted]);
+  const visible = useMemo(() => (onlyAvail && hasZero ? sorted.filter((o) => (totalOf(o) ?? 1) > 0) : sorted), [sorted, onlyAvail, hasZero]);
   const byKind = useMemo(() => visible.filter((o) => kind === null || kind === "all" || kindOf(o) === kind), [visible, kind]);
   const groups = useMemo(() => {
     const m = new Map<string, number>();

@@ -22,8 +22,8 @@ const TABS = [
   ["all", "الكل"],
 ] as const;
 
-async function List({ status }: { status: string }) {
-  const rows = await listTickets({ status: status === "all" ? undefined : status });
+async function List({ status, urgent, late }: { status: string; urgent: boolean; late: boolean }) {
+  const rows = await listTickets({ status: status === "all" ? undefined : status, urgent, late });
   // portal tickets with an unmatched apartment first: they need a human
   rows.sort((a, b) => Number(b.matchStatus === "unmatched" && b.status === "new") - Number(a.matchStatus === "unmatched" && a.status === "new"));
   if (!rows.length) return <EmptyState icon={Inbox} title="لا توجد تذاكر" description="تصل هنا طلبات الزبائن من البوابة والطلبات الداخلية." />;
@@ -40,6 +40,8 @@ export default async function Page({ searchParams }: PageProps<"/maintenance">) 
   await requireScreen("maintenance.inbox");
   const sp = await searchParams;
   const status = typeof sp.status === "string" ? sp.status : "open";
+  const urgent = sp.priority === "urgent";
+  const late = sp.late === "1";
   const supabase = await createClient();
   const [projects, { data: setting }] = await Promise.all([listProjects(), supabase.from("settings").select("value").eq("key", "maintenance").maybeSingle()]);
   const types = ((setting?.value as { problem_types?: string[] } | null)?.problem_types ?? []).filter(Boolean);
@@ -61,7 +63,7 @@ export default async function Page({ searchParams }: PageProps<"/maintenance">) 
         </div>
       </div>
       <Suspense fallback={<CardListSkeleton count={3} />}>
-        <List status={status} />
+        <List status={status} urgent={urgent} late={late} />
       </Suspense>
     </>
   );

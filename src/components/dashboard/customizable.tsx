@@ -7,6 +7,8 @@ import { saveDashboardDefaultAction, saveMyDashboardAction } from "@/app/(app)/d
 import { Button } from "@/components/ui/button";
 import { useLabels } from "@/components/shell/labels";
 import type { DashboardLayout } from "@/lib/auth";
+import { NumberTiles, TilePicker } from "./number-tiles";
+import type { DashNumbers } from "@/lib/data/dashboard-v3";
 import { cn } from "@/lib/utils";
 
 export type Block = { key: string; title: string; span: "full" | "half" | "third"; node: React.ReactNode };
@@ -19,13 +21,15 @@ type Props = {
   hasOwn: boolean;
   /** admin only: set the default for a role */
   roles?: { key: string; name: string }[];
+  /** the counters behind the number tiles (one database call on the server) */
+  numbers: DashNumbers;
 };
 
 /**
  * V2 A4: per-user dashboard. Show/hide, drag to reorder, collapse, move rarely-used blocks to the bottom.
  * Saved per user; the admin can save the layout as the default of a role (or of everyone).
  */
-export function CustomizableDashboard({ blocks, initial, hasOwn, roles }: Props) {
+export function CustomizableDashboard({ blocks, initial, hasOwn, roles, numbers }: Props) {
   const labels = useLabels();
   const defaultOrder = blocks.map((b) => b.key);
   const [layout, setLayout] = useState<Required<DashboardLayout>>({
@@ -33,6 +37,7 @@ export function CustomizableDashboard({ blocks, initial, hasOwn, roles }: Props)
     hidden: initial.hidden ?? [],
     collapsed: initial.collapsed ?? [],
     bottom: initial.bottom ?? [],
+    tiles: initial.tiles ?? [],
   });
   const [editing, setEditing] = useState(false);
   const [own, setOwn] = useState(hasOwn);
@@ -82,7 +87,7 @@ export function CustomizableDashboard({ blocks, initial, hasOwn, roles }: Props)
     if (timer.current) clearTimeout(timer.current);
     const res = await saveMyDashboardAction(null);
     if (!res.ok) return toast.error(res.error);
-    setLayout({ order: [], hidden: [], collapsed: [], bottom: [] });
+    setLayout({ order: [], hidden: [], collapsed: [], bottom: [], tiles: [] });
     setOwn(false);
     toast.success("رجعت اللوحة إلى الترتيب الافتراضي ✓");
   }
@@ -138,7 +143,14 @@ export function CustomizableDashboard({ blocks, initial, hasOwn, roles }: Props)
                 <ChevronUp className="size-4" />
               </button>
             )}
-            {b.node}
+            {key === "v3.numbers" ? (
+              <div className="space-y-2">
+                {editing && <TilePicker tiles={layout.tiles} onChange={(tiles) => commit({ ...layout, order, tiles })} />}
+                <NumberTiles numbers={numbers} tiles={layout.tiles} />
+              </div>
+            ) : (
+              b.node
+            )}
           </>
         )}
       </div>

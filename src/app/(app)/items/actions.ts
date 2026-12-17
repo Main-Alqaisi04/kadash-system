@@ -18,6 +18,7 @@ export type ItemInput = {
   shape: string;
   size: string;
   estPrice: string;
+  minQty: string;
   notes: string;
   active: boolean;
   conversions: { unitId: string; factor: string }[];
@@ -54,6 +55,7 @@ export async function saveItemAction(input: ItemInput): Promise<ActionResult<str
       shape: t(input.shape) || null,
       size: t(input.size) || null,
       est_price: price,
+      min_qty: t(input.minQty) ? Math.max(0, Number(input.minQty)) : null,
       notes: t(input.notes) || null,
       active: input.active,
     };

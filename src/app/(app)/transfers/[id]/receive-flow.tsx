@@ -8,7 +8,6 @@ import { respondTransferAction } from "@/app/(app)/custody/actions";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { QtyStepper } from "@/components/common/qty-stepper";
 import { StickyBar } from "@/components/common/sticky-bar";
-import { StatusBadge } from "@/components/common/status-badge";
 import { SuccessScreen } from "@/components/common/success-screen";
 import { Button } from "@/components/ui/button";
 import type { TransferDetail } from "@/lib/data/transfers";

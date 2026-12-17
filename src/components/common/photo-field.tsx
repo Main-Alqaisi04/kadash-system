@@ -1,18 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Camera, X } from "lucide-react";
 
 /** Arabic camera button + thumbnail (never the browser's English "Choose File / No file chosen"). */
 export function PhotoField({ file, onChange, label = "صوّر أو اختر صورة", ariaLabel = "صورة" }: { file: File | null; onChange: (f: File | null) => void; label?: string; ariaLabel?: string }) {
   const ref = useRef<HTMLInputElement>(null);
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!file) return setUrl(null);
-    const u = URL.createObjectURL(file);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [file]);
+  const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   return (
     <div className="flex items-center gap-3">
       <input ref={ref} type="file" accept="image/*" capture="environment" aria-label={ariaLabel} className="sr-only" onChange={(e) => { onChange(e.target.files?.[0] ?? null); e.target.value = ""; }} />

@@ -17,6 +17,7 @@ export type ItemRow = {
   unitId: string;
   unitName: string;
   estPrice: number | null;
+  minQty: number | null;
   source: string;
   active: boolean;
   notes: string | null;
@@ -44,7 +45,7 @@ export async function listItems(): Promise<ItemRow[]> {
     supabase
       .from("items")
       .select(
-        "id, code, name, normalized_name, item_class, category, shape, size, unit_id, est_price, source, active, notes, created_at, units(name), unit_conversions(id, unit_id, factor, units(name))",
+        "id, code, name, normalized_name, item_class, category, shape, size, unit_id, est_price, min_qty, source, active, notes, created_at, units(name), unit_conversions(id, unit_id, factor, units(name))",
       )
       .order("name"),
     supabase.from("v_stock").select("item_id, qty"),
@@ -64,6 +65,7 @@ export async function listItems(): Promise<ItemRow[]> {
     size: string | null;
     unit_id: string;
     est_price: number | null;
+    min_qty: number | null;
     source: string;
     active: boolean;
     notes: string | null;
@@ -83,6 +85,7 @@ export async function listItems(): Promise<ItemRow[]> {
     unitId: i.unit_id,
     unitName: i.units?.name ?? "",
     estPrice: i.est_price === null ? null : Number(i.est_price),
+    minQty: i.min_qty === null || i.min_qty === undefined ? null : Number(i.min_qty),
     source: i.source,
     active: i.active,
     notes: i.notes,

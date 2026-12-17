@@ -41,8 +41,8 @@ const isToday = (iso: string | null) => !!iso && new Date(iso).getTime() >= star
 const DONE = ["confirmed", "partial", "closed"];
 
 export type CardData = {
-  metrics: { label: string; value: number | string; tone?: Tone }[];
-  items: { id: string; text: string; at?: string; tone?: Tone }[];
+  metrics: { label: string; value: number | string; tone?: Tone; href?: string }[];
+  items: { id: string; text: string; at?: string; tone?: Tone; href?: string }[];
 };
 
 type Loader = (user: CurrentUser) => Promise<CardData>;
@@ -245,15 +245,15 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
     const unread = f.filter((r) => !r.is_read);
     return {
       metrics: [
-        { label: "تقييمات جديدة", value: unread.length, tone: "info" },
-        { label: "غير راضٍ", value: unread.filter((r) => !r.satisfied).length, tone: "danger" },
-        { label: "طلبات صيانة", value: t.filter((r) => r.status !== "done").length, tone: "warning" },
-        { label: "شقة غير مطابقة", value: t.filter((r) => r.match_status === "unmatched").length + f.filter((r) => r.match_status === "unmatched" && !r.is_read).length, tone: "warning" },
+        { label: "تقييمات جديدة", value: unread.length, tone: "info", href: "/customers/ratings?unread=1" },
+        { label: "غير راضٍ", value: unread.filter((r) => !r.satisfied).length, tone: "danger", href: "/customers/ratings?unread=1&satisfied=no" },
+        { label: "طلبات صيانة", value: t.filter((r) => r.status !== "done").length, tone: "warning", href: "/customers/requests" },
       ],
       items: f.slice(0, 5).map((r) => ({
         id: r.id,
         text: `${r.kind === "apartment" ? "تقييم شقة" : "تقييم صيانة"} · ${r.satisfied ? "راضٍ" : "غير راضٍ"} · ${r.name ?? ""}${r.projects ? ` · ${r.projects.name}` : ""}`,
         at: r.created_at,
+        href: r.kind === "apartment" ? `/customers/ratings?id=${r.id}` : `/customers/maintenance-ratings?id=${r.id}`,
         tone: r.satisfied ? ("success" as const) : ("danger" as const),
       })),
     };

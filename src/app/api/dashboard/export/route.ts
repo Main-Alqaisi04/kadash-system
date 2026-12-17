@@ -5,7 +5,8 @@ import { buildXlsx } from "@/lib/xlsx-write";
 import { getCurrentUser } from "@/lib/auth";
 import { cardsFor } from "@/lib/dashboard/cards";
 import { DASHBOARD_LOADERS } from "@/lib/data/dashboard";
-import { getKpis } from "@/lib/data/kpis";
+import { getDashNumbers } from "@/lib/data/dashboard-v3";
+import { TILES } from "@/lib/dashboard/tiles";
 import { formatDate } from "@/lib/format";
 import { DashboardSummary } from "@/lib/pdf/dashboard-summary";
 import { createClient } from "@/lib/supabase/server";
@@ -17,14 +18,9 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "انتهت الجلسة" }, { status: 401 });
   if (!user.isAdmin && !user.access.has("admin.dashboard")) return NextResponse.json({ error: "لا تملك صلاحية" }, { status: 403 });
 
-  const k = await getKpis();
-  const rows: { section: string; label: string; value: string }[] = [
-    { section: "الأرقام العلوية", label: "الطلبات المعلقة", value: String(k.pending) },
-    { section: "الأرقام العلوية", label: "الحالات الحرجة / تجاوز الاستهلاك", value: String(k.critical) },
-    { section: "الأرقام العلوية", label: "مهام الصيانة الجارية", value: String(k.maintenance) },
-    { section: "الأرقام العلوية", label: "طلبات بانتظار الاعتماد", value: String(k.approvals) },
-    { section: "الأرقام العلوية", label: "تقييمات الزبائن (راضٍ)", value: k.satisfiedPct == null ? "—" : `${k.satisfiedPct}%` },
-  ];
+  // the same counters the dashboard shows (one database call), then the same filled cards as before
+  const n = await getDashNumbers();
+  const rows: { section: string; label: string; value: string }[] = TILES.map((t) => ({ section: "الأرقام", label: t.label, value: String(t.value(n)) }));
   for (const card of cardsFor(user)) {
     const loader = DASHBOARD_LOADERS[card.key];
     if (!loader) continue;

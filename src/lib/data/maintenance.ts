@@ -60,11 +60,13 @@ const toRow = (r: Db): TicketRow => ({
   late: !["done", "closed"].includes(r.status) && !!r.due_at && new Date(r.due_at).getTime() < Date.now(),
 });
 
-export async function listTickets(filter: { status?: string; source?: string; unassigned?: boolean } = {}): Promise<TicketRow[]> {
+export async function listTickets(filter: { status?: string; source?: string; unassigned?: boolean; urgent?: boolean; late?: boolean } = {}): Promise<TicketRow[]> {
   const supabase = await createClient();
   let q = supabase.from("maintenance_tickets").select(SELECT).order("created_at", { ascending: false }).limit(300);
   if (filter.status === "open") q = q.in("status", ["new", "assigned", "in_progress"]);
   else if (filter.status) q = q.eq("status", filter.status);
+  if (filter.urgent) q = q.eq("priority", "urgent");
+  if (filter.late) q = q.lt("due_at", new Date().toISOString()).in("status", ["new", "assigned", "in_progress"]);
   if (filter.source) q = q.eq("source", filter.source);
   if (filter.unassigned) q = q.is("assigned_to", null).eq("status", "new");
   const { data, error } = await q;

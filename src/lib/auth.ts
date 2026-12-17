@@ -37,7 +37,7 @@ export type CurrentUser = {
   dashDefault: DashboardLayout;
 };
 
-export type DashboardLayout = { order?: string[]; hidden?: string[]; collapsed?: string[]; bottom?: string[] };
+export type DashboardLayout = { order?: string[]; hidden?: string[]; collapsed?: string[]; bottom?: string[]; /** the number tiles shown, in order (keys of TILES) */ tiles?: string[] };
 export type UserPrefs = { dashboard: DashboardLayout; soundMuted: boolean };
 
 type MeRow = {

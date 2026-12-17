@@ -17,14 +17,15 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "طلبات المواد" };
 
-async function List({ tab, userId, canNew }: { tab: string; userId: string; canNew: boolean }) {
+async function List({ tab, userId, canNew, status }: { tab: string; userId: string; canNew: boolean; status: string }) {
   const supabase = await createClient();
   const [all, { data: mine }] = await Promise.all([
     listRequests(),
     supabase.from("tasks").select("ref_id").eq("assignee_id", userId).eq("type", "approval").eq("status", "open"),
   ]);
   const toApprove = new Set((mine ?? []).map((t) => t.ref_id as string));
-  const rows = tab === "approve" ? all.filter((r) => toApprove.has(r.id)) : tab === "all" ? all : all.filter((r) => r.requesterId === userId);
+  const base = tab === "approve" ? all.filter((r) => toApprove.has(r.id)) : tab === "all" ? all : all.filter((r) => r.requesterId === userId);
+  const rows = status ? base.filter((r) => r.status === status) : base;
   if (!rows.length) {
     return <EmptyState icon={ClipboardList} title={tab === "approve" ? "لا طلبات بانتظار اعتمادك" : "لا توجد طلبات"} description={canNew ? "أنشئ طلب مواد للشقة أو الطابق." : "تظهر هنا الطلبات عند وصولها."} />;
   }
@@ -76,7 +77,7 @@ export default async function Page({ searchParams }: PageProps<"/requests">) {
         </div>
       </div>
       <Suspense fallback={<CardListSkeleton count={3} />}>
-        <List tab={tab} userId={user.id} canNew={canNew} />
+        <List tab={tab} userId={user.id} canNew={canNew} status={typeof sp.status === "string" ? sp.status : ""} />
       </Suspense>
     </>
   );

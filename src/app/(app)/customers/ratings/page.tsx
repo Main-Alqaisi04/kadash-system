@@ -15,7 +15,7 @@ export default async function Page({ searchParams }: PageProps<"/customers/ratin
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const [rows, projects, targets] = await Promise.all([
-    listFeedback("apartment", { project: one("project"), satisfied: one("satisfied"), apartment: one("apartment"), from: one("from"), to: one("to") }),
+    listFeedback("apartment", { project: one("project"), satisfied: one("satisfied"), apartment: one("apartment"), from: one("from"), to: one("to"), unread: one("unread"), id: one("id") }),
     listProjects(),
     getRequestTargets(),
   ]);

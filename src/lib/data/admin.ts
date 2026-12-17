@@ -15,6 +15,7 @@ export type UserRow = {
   isActive: boolean;
   lockedUntil: string | null;
   lastLoginAt: string | null;
+  createdAt: string;
   failedLoginCount: number;
   roleId: string;
   roleKey: string;
@@ -58,6 +59,7 @@ type RawUser = {
   failed_login_count: number;
   role_id: string;
   department_id: string | null;
+  created_at: string;
 };
 
 export async function listUsers(): Promise<UserRow[]> {
@@ -65,7 +67,7 @@ export async function listUsers(): Promise<UserRow[]> {
   const [users, lines, roles, depts] = await Promise.all([
     supabase
       .from("users")
-      .select("id, username, full_name, phone, is_active, locked_until, last_login_at, failed_login_count, role_id, department_id")
+      .select("id, username, full_name, phone, is_active, locked_until, last_login_at, created_at, failed_login_count, role_id, department_id")
       .order("full_name"),
     supabase.from("reporting_lines").select("user_id, manager_id"),
     getRoles(),
@@ -91,6 +93,7 @@ export async function listUsers(): Promise<UserRow[]> {
       isActive: u.is_active,
       lockedUntil: u.locked_until && new Date(u.locked_until) > new Date() ? u.locked_until : null,
       lastLoginAt: u.last_login_at,
+      createdAt: u.created_at,
       failedLoginCount: u.failed_login_count,
       roleId: u.role_id,
       roleKey: role?.key ?? "",

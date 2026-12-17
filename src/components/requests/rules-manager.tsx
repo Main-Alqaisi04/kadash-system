@@ -115,7 +115,7 @@ export function RulesManager({ rules, items: baseItems, types, projects, units, 
                       <option key={u.id} value={u.id}>{u.name}</option>
                     ))}
                   </select>
-                  <Button type="button" disabled={pending || !newItem.name.trim()} onClick={() => run(() => saveItemAction({ name: newItem.name, itemClass: "consumable", category: "", unitId: newItem.unitId, shape: "", size: "", estPrice: "", notes: "", active: true, conversions: [] }), "أُنشئت المادة ✓", (id) => { if (!id) return; setExtra((x) => [...x, { id, name: newItem.name.trim(), unit: units.find((u) => u.id === newItem.unitId)?.name ?? "", itemClass: "consumable", shape: null, size: null }]); patch({ itemId: id }); setNewItem(null); })}>
+                  <Button type="button" disabled={pending || !newItem.name.trim()} onClick={() => run(() => saveItemAction({ name: newItem.name, itemClass: "consumable", category: "", unitId: newItem.unitId, shape: "", size: "", estPrice: "", minQty: "", notes: "", active: true, conversions: [] }), "أُنشئت المادة ✓", (id) => { if (!id) return; setExtra((x) => [...x, { id, name: newItem.name.trim(), unit: units.find((u) => u.id === newItem.unitId)?.name ?? "", itemClass: "consumable", shape: null, size: null }]); patch({ itemId: id }); setNewItem(null); })}>
                     إنشاء واختيارها
                   </Button>
                 </div>

@@ -5,7 +5,7 @@ import type { DashboardLayout } from "@/lib/auth";
 
 const clean = (l: DashboardLayout): DashboardLayout => {
   const list = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && x.length < 60))].slice(0, 80) : []);
-  return { order: list(l?.order), hidden: list(l?.hidden), collapsed: list(l?.collapsed), bottom: list(l?.bottom) };
+  return { order: list(l?.order), hidden: list(l?.hidden), collapsed: list(l?.collapsed), bottom: list(l?.bottom), tiles: list(l?.tiles) };
 };
 
 /** The user's own dashboard layout (show/hide, order, collapsed, moved to the bottom). Empty = follow the role default. */

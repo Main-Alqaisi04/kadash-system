@@ -43,6 +43,7 @@ export function ItemSheet({
     shape: item?.shape ?? "",
     size: item?.size ?? "",
     estPrice: item?.estPrice != null ? String(item.estPrice) : "",
+    minQty: item?.minQty != null ? String(item.minQty) : "",
     notes: item?.notes ?? "",
     active: item?.active ?? true,
     conversions: item?.conversions.map((c) => ({ unitId: c.unitId, factor: String(c.factor) })) ?? [],
@@ -133,6 +134,9 @@ export function ItemSheet({
                   </button>
                 ))}
               </div>
+            </Field>
+            <Field id="i-min" label="الحد الأدنى في المستودع" hint="ينبّهك على اللوحة إذا نزل الرصيد تحته">
+              <Input id="i-min" inputMode="decimal" value={v.minQty} onChange={(e) => set("minQty", e.target.value)} />
             </Field>
             <Field id="i-shape" label="الشكل">
               <Input id="i-shape" value={v.shape} onChange={(e) => set("shape", e.target.value)} />

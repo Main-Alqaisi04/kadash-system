@@ -4,16 +4,19 @@ import { Boxes } from "lucide-react";
 import { CardListSkeleton, EmptyState, PageHeader } from "@/components/common/states";
 import { StockRow } from "@/components/custody/stock-row";
 import { requireScreen, getCurrentUser } from "@/lib/auth";
+import { getLowStock } from "@/lib/data/dashboard-v3";
 import { getHolders, getStock } from "@/lib/data/stock";
 import { resolveWarehouse } from "@/lib/data/warehouses";
 import { WarehouseSwitch } from "@/components/custody/warehouse-switch";
 
 export const metadata: Metadata = { title: "الأرصدة" };
 
-async function Body({ holderId }: { holderId: string | null }) {
+async function Body({ holderId, low }: { holderId: string | null; low: boolean }) {
   const me = await getCurrentUser();
   const canFix = !!me && (me.isAdmin || me.permissions.has("warehouse.edit"));
-  const [holders, stock] = await Promise.all([getHolders(), getStock()]);
+  const [holders, allStock, lowRows] = await Promise.all([getHolders(), getStock(), low ? getLowStock() : Promise.resolve([])]);
+  const lowIds = new Set(lowRows.map((r) => r.itemId));
+  const stock = low ? allStock.filter((s) => lowIds.has(s.itemId)) : allStock;
   const groups = [
     { title: "المستودع", rows: stock.filter((s) => s.holderId === holderId) },
     { title: "فاقد قيد التحقيق", rows: stock.filter((s) => holders.get(s.holderId)?.kind === "loss"), danger: true },
@@ -46,7 +49,7 @@ export default async function StockPage({ searchParams }: PageProps<"/warehouse/
       <PageHeader title="الأرصدة" description="محسوبة من الحركات المؤكدة. اضغط على الكمية لتصحيحها." />
       {current && <WarehouseSwitch all={all} currentId={current.id} />}
       <Suspense fallback={<CardListSkeleton count={2} />}>
-        <Body holderId={current?.holderId ?? null} />
+        <Body holderId={current?.holderId ?? null} low={(await searchParams).low === "1"} />
       </Suspense>
     </>
   );
