@@ -38,6 +38,7 @@ export function ItemsView({
   canExport,
   prices,
   initialTab,
+  initialEdit = null,
 }: {
   items: ItemRow[];
   units: UnitFull[];
@@ -49,6 +50,7 @@ export function ItemsView({
   canExport: boolean;
   prices: boolean;
   initialTab: string;
+  initialEdit?: string | null;
 }) {
   const [tab, setTab] = useState(initialTab);
   const [q, setQ] = useState("");
@@ -57,7 +59,7 @@ export function ItemsView({
   const [unit, setUnit] = useState(ALL);
   const [active, setActive] = useState("active");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [sheet, setSheet] = useState<ItemRow | "new" | null>(null);
+  const [sheet, setSheet] = useState<ItemRow | "new" | null>(() => items.find((i) => i.id === initialEdit) ?? null);
   const [confirmOff, setConfirmOff] = useState(false);
   const [pending, run] = useAction();
 

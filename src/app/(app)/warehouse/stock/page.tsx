@@ -2,14 +2,11 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Boxes } from "lucide-react";
 import { CardListSkeleton, EmptyState, PageHeader } from "@/components/common/states";
-import { StatusBadge } from "@/components/common/status-badge";
-import { CorrectBalance } from "@/components/custody/correct-balance";
+import { StockRow } from "@/components/custody/stock-row";
 import { requireScreen, getCurrentUser } from "@/lib/auth";
 import { getHolders, getStock } from "@/lib/data/stock";
 import { resolveWarehouse } from "@/lib/data/warehouses";
 import { WarehouseSwitch } from "@/components/custody/warehouse-switch";
-import { formatNumber } from "@/lib/format";
-import { CONDITION_UI, ITEM_CLASS_UI } from "@/lib/ui-labels";
 
 export const metadata: Metadata = { title: "الأرصدة" };
 
@@ -28,35 +25,12 @@ async function Body({ holderId }: { holderId: string | null }) {
         g.rows.length ? (
           <section key={g.title}>
             <h2 className={`mb-2 text-lg font-bold ${g.danger ? "text-danger" : ""}`}>{g.title}</h2>
-            <div className="overflow-x-auto rounded-lg border bg-card">
-              <table className="w-full text-base">
-                <thead className="bg-muted/60 text-sm text-muted-foreground">
-                  <tr>
-                    <th className="p-3 text-start">المادة</th>
-                    <th className="p-3 text-start">النوع</th>
-                    <th className="p-3 text-start">الحالة</th>
-                    <th className="p-3 text-end">الكمية</th>
-                    {canFix && <th className="p-3" />}
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {g.rows.map((s) => (
-                    <tr key={`${s.holderId}-${s.itemId}-${s.condition}`}>
-                      <td className="p-3">
-                        {s.itemName}
-                        {(holders.get(s.holderId)?.kind === "warehouse" && stock.some((x) => x !== s && x.holderId !== s.holderId && holders.get(x.holderId)?.kind === "warehouse")) ? (
-                          <span className="text-sm text-muted-foreground"> · {holders.get(s.holderId)?.name}</span>
-                        ) : null}
-                      </td>
-                      <td className="p-3"><StatusBadge tone={ITEM_CLASS_UI[s.itemClass].tone}>{ITEM_CLASS_UI[s.itemClass].label}</StatusBadge></td>
-                      <td className="p-3">{CONDITION_UI[s.condition].label}</td>
-                      <td className={`p-3 text-end font-bold ${s.qty < 0 ? "text-danger" : ""}`} data-negative={s.qty < 0 || undefined}>{formatNumber(s.qty)} <span className="font-normal text-muted-foreground">{s.unitName}</span>{s.qty < 0 && <span className="block text-sm font-medium">رصيد سالب: سُلّم أكثر من المسجّل</span>}</td>
-                      {canFix && (<td className="p-3 text-end"><CorrectBalance holderId={s.holderId} itemId={s.itemId} condition={s.condition} name={s.itemName} qty={s.qty} unit={s.unitName} /></td>)}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="grid gap-2 md:grid-cols-2">
+              {g.rows.map((s) => (
+                <StockRow key={`${s.holderId}-${s.itemId}-${s.condition}`} holderId={s.holderId} itemId={s.itemId} name={s.itemName} condition={s.condition} qty={s.qty} unit={s.unitName} canFix={canFix}
+                  where={holders.get(s.holderId)?.kind === "warehouse" && stock.some((x) => x.holderId !== s.holderId && holders.get(x.holderId)?.kind === "warehouse") ? holders.get(s.holderId)?.name : undefined} />
+              ))}
+            </ul>
           </section>
         ) : null,
       )}
@@ -69,10 +43,8 @@ export default async function StockPage({ searchParams }: PageProps<"/warehouse/
   const { all, current } = await resolveWarehouse((await searchParams).w);
   return (
     <>
-      <PageHeader title="الأرصدة" description="ما في المستودع الآن، محسوب من الحركات المؤكدة فقط. «فاقد قيد التحقيق» هو النقص الذي يُسجَّل عند الاستلام الجزئي." />
+      <PageHeader title="الأرصدة" description="محسوبة من الحركات المؤكدة. اضغط على الكمية لتصحيحها." />
       {current && <WarehouseSwitch all={all} currentId={current.id} />}
-      <div className="mb-3">
-      </div>
       <Suspense fallback={<CardListSkeleton count={2} />}>
         <Body holderId={current?.holderId ?? null} />
       </Suspense>
