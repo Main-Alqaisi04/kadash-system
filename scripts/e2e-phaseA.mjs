@@ -1,7 +1,7 @@
 // Browser test of V2 batch A: landing screens, header + back button, the five reference-design screens (with screenshots
 // saved under scripts/shots/A for the design comparison), dashboard customisation, settings (overlap, help lines, labels,
 // menus), phone/desktop view. Needs the app on BASE_URL and `npm run seed`. Test data is removed / restored afterwards.
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { showAllDashboard } from "./lib/dash.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { cleanup as cleanupDb } from "./lib/cleanup.mjs";
@@ -17,6 +17,7 @@ const ok = (cond, label, extra = "") => {
 };
 const uid = async (n) => (await service.from("users").select("id").eq("username", n).single()).data.id;
 const OUT = "scripts/shots/A";
+mkdirSync(OUT, { recursive: true });
 const shot = async (p, name) => writeFileSync(`${OUT}/${name}.png`, await p.screenshot());
 const asUser = async (name) => {
   const c = createClient(URL_, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });

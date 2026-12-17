@@ -118,11 +118,17 @@ for (const [username, fullName, roleKey, , dept] of USERS) {
       role_id: roleId[roleKey],
       department_id: deptId[dept] ?? null,
       is_active: true,
+      status: "active",
       locked_until: null,
     },
     { onConflict: "id" },
   );
   if (pErr) die(`profile ${username}`, pErr);
+  // Round 2: exactly one role and one department, whatever a test added
+  await sb.from("user_roles").upsert({ user_id: id, role_id: roleId[roleKey] }, { onConflict: "user_id,role_id" });
+  await sb.from("user_roles").delete().eq("user_id", id).neq("role_id", roleId[roleKey]);
+  const dq = sb.from("user_departments").delete().eq("user_id", id);
+  await (deptId[dept] ? dq.neq("department_id", deptId[dept]) : dq);
   idOf[username] = id;
 }
 
@@ -135,8 +141,9 @@ for (const [username, , , manager] of USERS) {
   }
   const { error } = await sb
     .from("reporting_lines")
-    .upsert({ user_id: idOf[username], manager_id: idOf[manager] }, { onConflict: "user_id" });
+    .upsert({ user_id: idOf[username], manager_id: idOf[manager] }, { onConflict: "user_id,manager_id" });
   if (error) die(`line ${username}`, error);
+  await sb.from("reporting_lines").delete().eq("user_id", idOf[username]).neq("manager_id", idOf[manager]);
 }
 
 // 3) Selection lists

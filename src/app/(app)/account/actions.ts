@@ -1,7 +1,8 @@
 "use server";
 
 import { createClient as createPlainClient } from "@supabase/supabase-js";
-import { getCurrentUser, usernameToEmail } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
+import { authEmailOf, authPassword } from "@/lib/identity";
 import { friendlyError, type ActionResult } from "@/lib/actions";
 import { passwordProblem } from "@/lib/password";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
@@ -17,7 +18,8 @@ export async function changeOwnPasswordAction(
 ): Promise<ActionResult<undefined> & { fields?: PasswordFields }> {
   const fields: PasswordFields = {};
   if (!current) fields.current = "اكتب كلمة المرور الحالية";
-  const p = passwordProblem(next ?? "");
+  const isAdmin = (await getCurrentUser())?.isAdmin ?? false;
+  const p = passwordProblem(next ?? "", isAdmin);
   if (p) fields.next = p;
   if (!fields.next && next !== confirm) fields.confirm = "الكلمتان غير متطابقتين";
   if (!fields.next && next === current) fields.next = "اختر كلمة مختلفة عن الحالية";
@@ -31,12 +33,13 @@ export async function changeOwnPasswordAction(
     const probe = createPlainClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
-    const { error: wrong } = await probe.auth.signInWithPassword({ email: usernameToEmail(me.username), password: current });
+    const supabase = await createClient();
+    const { data: own } = await supabase.from("users").select("username, auth_email").eq("id", me.id).single();
+    const { error: wrong } = await probe.auth.signInWithPassword({ email: authEmailOf(own!), password: authPassword(current) });
     if (wrong) return { ok: false, error: "كلمة المرور الحالية غير صحيحة", fields: { current: "كلمة المرور الحالية غير صحيحة" } };
     await probe.auth.signOut({ scope: "local" });
 
-    const supabase = await createClient();
-    const { error } = await supabase.auth.updateUser({ password: next });
+    const { error } = await supabase.auth.updateUser({ password: authPassword(next) });
     if (error) throw error;
     await supabase.rpc("audit_event", { p_action: "password_change", p_table: "users", p_record: me.id, p_target: me.id });
     return { ok: true };

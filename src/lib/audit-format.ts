@@ -28,6 +28,8 @@ export const TABLE_LABELS: Record<string, string> = {
   roles: "الأدوار",
   departments: "الأقسام",
   reporting_lines: "التسلسل الإداري",
+  user_roles: "أدوار المستخدم",
+  user_departments: "أقسام المستخدم",
   role_screens: "واجهات الدور",
   user_screens: "واجهات المستخدم",
   permissions: "الصلاحيات",
@@ -178,7 +180,7 @@ export function describe(row: AuditLike, names: Names): string {
 
   switch (row.action) {
     case "lock":
-      return `قفل حساب ${who} بعد 10 محاولات دخول خاطئة`;
+      return `قفل حساب ${who} بعد محاولات دخول خاطئة متكررة`;
     case "unlock":
       return `فتح قفل حساب ${who}`;
     case "signout":
@@ -203,7 +205,11 @@ export function describe(row: AuditLike, names: Names): string {
     case "allowed_recipients":
       return `${verb} ${formatValue("recipient_id", r.recipient_id, names)} في قائمة ${who} ${formatValue("context", r.context, names)}`;
     case "reporting_lines":
-      return `${verb} المدير المباشر لـ ${who}`;
+      return `${verb} المدير المباشر ${formatValue("manager_id", r.manager_id, names)} لـ ${who}`;
+    case "user_roles":
+      return `${verb} الدور ${role ?? ""} لـ ${who}`;
+    case "user_departments":
+      return `${verb} القسم ${formatValue("department_id", r.department_id, names)} لـ ${who}`;
     case "role_screens":
       return `${verb} واجهة «${formatValue("screen_key", r.screen_key, names)}» في دور ${role}`;
     case "role_permissions":

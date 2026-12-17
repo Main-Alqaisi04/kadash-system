@@ -4,12 +4,12 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { CircleCheckBig, Copy, Wand2 } from "lucide-react";
 import { toast } from "sonner";
-import { UserSelect, type PickUser } from "@/components/admin/user-picker";
+import { ChipMulti } from "@/components/admin/chip-multi";
+import { UserMultiSelect, type PickUser } from "@/components/admin/user-picker";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { DepartmentRow, RoleRow } from "@/lib/data/admin";
 import { copyText } from "@/lib/clipboard";
 import { generatePassword } from "@/lib/password";
@@ -29,18 +29,21 @@ export function NewUserForm({
   roles,
   departments,
   managers,
+  initialPassword,
 }: {
   roles: RoleRow[];
   departments: DepartmentRow[];
   managers: PickUser[];
+  /** a ready temporary password, so adding a person is: name, username, roles, save */
+  initialPassword: string;
 }) {
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState(initialPassword);
   const [phone, setPhone] = useState("");
-  const [roleId, setRoleId] = useState("");
-  const [managerId, setManagerId] = useState<string | null>(null);
-  const [departmentId, setDepartmentId] = useState("none");
+  const [roleIds, setRoleIds] = useState<string[]>([]);
+  const [managerIds, setManagerIds] = useState<string[]>([]);
+  const [departmentIds, setDepartmentIds] = useState<string[]>([]);
   const [fields, setFields] = useState<Fields>({});
   const [created, setCreated] = useState<{ id: string; username: string; password: string; name: string } | null>(null);
   const [pending, start] = useTransition();
@@ -53,9 +56,9 @@ export function NewUserForm({
         username,
         password,
         phone,
-        roleId,
-        managerId,
-        departmentId: departmentId === "none" ? null : departmentId,
+        roleIds,
+        managerIds,
+        departmentIds,
       });
       if (res.ok) {
         setCreated({ id: res.id, username: res.username, password: res.password, name: fullName.trim() });
@@ -130,17 +133,17 @@ export function NewUserForm({
           </Label>
           <Input
             id="username"
-            dir="ltr"
+            dir="auto"
             className="text-start"
             value={username}
             autoCapitalize="none"
             spellCheck={false}
-            onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ""))}
+            onChange={(e) => setUsername(e.target.value)}
             aria-invalid={!!fields.username}
             aria-describedby="username-hint username-err"
           />
           <p id="username-hint" className="text-[13px] text-muted-foreground">
-            أحرف إنجليزية صغيرة وأرقام و . _ - (مثل ahmad.k)
+            بلا شروط: عربي أو إنجليزي أو أرقام أو مسافات
           </p>
           <FieldError id="username-err" msg={fields.username} />
         </div>
@@ -174,6 +177,7 @@ export function NewUserForm({
               <Copy className="size-4" />
             </Button>
           </div>
+          <p className="text-[13px] text-muted-foreground">بلا شروط للموظف العادي. حساب الأدمن: 8 أحرف على الأقل.</p>
           <FieldError id="password-err" msg={fields.password} />
         </div>
 
@@ -184,43 +188,26 @@ export function NewUserForm({
           <Input id="phone" dir="ltr" inputMode="tel" className="text-start" value={phone} onChange={(e) => setPhone(e.target.value)} />
         </div>
 
-        <div className="space-y-2">
-          <Label className="text-base">الدور *</Label>
-          <Select value={roleId} onValueChange={setRoleId}>
-            <SelectTrigger className="w-full" aria-invalid={!!fields.roleId}>
-              <SelectValue placeholder="اختر الدور" />
-            </SelectTrigger>
-            <SelectContent>
-              {roles.map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.name_ar}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldError id="role-err" msg={fields.roleId} />
+        <div className="space-y-2 md:col-span-2">
+          <Label className="text-base">الأدوار * (يمكن اختيار أكثر من دور)</Label>
+          <ChipMulti
+            label="الأدوار"
+            options={roles.map((r) => ({ id: r.id, label: r.name_ar }))}
+            value={roleIds}
+            onChange={setRoleIds}
+            invalid={!!fields.roleIds}
+          />
+          <FieldError id="role-err" msg={fields.roleIds} />
         </div>
 
         <div className="space-y-2">
-          <Label className="text-base">المدير المباشر</Label>
-          <UserSelect users={managers} value={managerId} onChange={setManagerId} none="بدون مدير" />
+          <Label className="text-base">المدراء المباشرون</Label>
+          <UserMultiSelect users={managers} value={managerIds} onChange={setManagerIds} placeholder="اختر مديراً أو أكثر" />
         </div>
 
         <div className="space-y-2">
-          <Label className="text-base">القسم</Label>
-          <Select value={departmentId} onValueChange={setDepartmentId}>
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">بدون قسم</SelectItem>
-              {departments.map((d) => (
-                <SelectItem key={d.id} value={d.id}>
-                  {d.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label className="text-base">الأقسام</Label>
+          <ChipMulti label="الأقسام" options={departments.map((d) => ({ id: d.id, label: d.name }))} value={departmentIds} onChange={setDepartmentIds} />
         </div>
       </div>
 

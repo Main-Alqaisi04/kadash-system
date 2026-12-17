@@ -32,12 +32,14 @@ import {
   Undo2,
   User,
   UserCheck,
+  UserPlus,
   Users,
   UsersRound,
   Warehouse,
   Wrench,
   type LucideIcon,
   MessageSquare,
+  Palette,
 } from "lucide-react";
 
 /**
@@ -112,10 +114,12 @@ export const SCREENS = [
   { key: "customers.ratings", group: "customers", label: "تقييمات الشقق", href: "/customers/ratings", icon: ThumbsUp, phase: 11 },
   { key: "customers.maintenance_ratings", group: "customers", label: "تقييمات الصيانة", href: "/customers/maintenance-ratings", icon: MessageSquareHeart, phase: 11 },
   { key: "customers.requests", group: "customers", label: "طلبات صيانة الزبائن", href: "/customers/requests", icon: Wrench, phase: 11 },
+  { key: "customers.design", group: "customers", label: "طلبات التصميم", href: "/customers/design", icon: Palette, phase: 11 },
   { key: "customers.portal", group: "customers", label: "رابط البوابة", href: "/customers/portal", icon: Link2, phase: 11 },
 
   { key: "admin.dashboard", group: "admin", label: "اللوحة", href: "/dashboard", icon: LayoutDashboard, phase: 9 },
   { key: "admin.users", group: "admin", label: "المستخدمون", href: "/users", icon: Users, phase: 1, adminOnly: true },
+  { key: "admin.registrations", group: "admin", label: "طلبات التسجيل", href: "/registrations", icon: UserPlus, phase: 1, adminOnly: true },
   { key: "admin.roles", group: "admin", label: "الأدوار", href: "/roles", icon: ShieldCheck, phase: 1, adminOnly: true },
   { key: "admin.settings", group: "admin", label: "الإعدادات", href: "/settings", icon: Settings, phase: 1, adminOnly: true },
   { key: "admin.opening", group: "admin", label: "الرصيد الافتتاحي", href: "/opening", icon: FileSpreadsheet, phase: 2, adminOnly: true },

@@ -26,7 +26,6 @@ const bal = async (holder, item, cond = "new") => Number((await service.from("v_
 const NAME = "فحصB";
 const started = new Date().toISOString();
 const custodyBefore = (await service.from("settings").select("value").eq("key", "custody").single()).data.value;
-let imports = [];
 
 async function cleanup() {
   await service.from("settings").update({ value: custodyBefore }).eq("key", "custody");

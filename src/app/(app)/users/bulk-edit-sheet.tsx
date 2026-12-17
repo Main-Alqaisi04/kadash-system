@@ -5,23 +5,24 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { BulkPermissionToggles, type BulkPermChoice } from "@/components/admin/permission-toggles";
 import { BulkScreenToggles, type BulkChoice } from "@/components/admin/screen-toggles";
-import { UserMultiSelect, UserSelect, type PickUser } from "@/components/admin/user-picker";
+import { ChipMulti } from "@/components/admin/chip-multi";
+import { UserMultiSelect, type PickUser } from "@/components/admin/user-picker";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import type { RoleRow } from "@/lib/data/admin";
+import type { DepartmentRow, RoleRow } from "@/lib/data/admin";
 import { cn } from "@/lib/utils";
 import { bulkApplyAction, type BulkInput } from "./actions";
 import type { ListUser } from "./users-list";
 
-type Part = "screens" | "perms" | "role" | "manager" | "recipients" | "status";
+type Part = "screens" | "perms" | "role" | "manager" | "department" | "recipients" | "status";
 
 const PARTS: { key: Part; label: string }[] = [
   { key: "screens", label: "الواجهات" },
   { key: "perms", label: "الصلاحيات" },
-  { key: "role", label: "الدور" },
-  { key: "manager", label: "المدير المباشر" },
+  { key: "role", label: "الأدوار" },
+  { key: "manager", label: "المدراء" },
+  { key: "department", label: "الأقسام" },
   { key: "recipients", label: "قوائم الاختيار" },
   { key: "status", label: "الحالة" },
 ];
@@ -32,6 +33,7 @@ export function BulkEditSheet({
   userIds,
   users,
   roles,
+  departments,
   onDone,
 }: {
   open: boolean;
@@ -39,13 +41,16 @@ export function BulkEditSheet({
   userIds: string[];
   users: ListUser[];
   roles: RoleRow[];
+  departments: DepartmentRow[];
   onDone: () => void;
 }) {
   const [part, setPart] = useState<Part>("screens");
   const [screens, setScreens] = useState<Record<string, BulkChoice>>({});
   const [perms, setPerms] = useState<Record<string, BulkPermChoice>>({});
-  const [roleId, setRoleId] = useState("");
-  const [managerId, setManagerId] = useState<string | null>(null);
+  const [roleIds, setRoleIds] = useState<string[]>([]);
+  const [roleMode, setRoleMode] = useState<"replace" | "add">("add");
+  const [managerIds, setManagerIds] = useState<string[]>([]);
+  const [departmentIds, setDepartmentIds] = useState<string[]>([]);
   const [recContext, setRecContext] = useState<"deliver" | "assign">("deliver");
   const [recAdd, setRecAdd] = useState<string[]>([]);
   const [recRemove, setRecRemove] = useState<string[]>([]);
@@ -61,8 +66,9 @@ export function BulkEditSheet({
   function reset() {
     setScreens({});
     setPerms({});
-    setRoleId("");
-    setManagerId(null);
+    setRoleIds([]);
+    setManagerIds([]);
+    setDepartmentIds([]);
     setRecAdd([]);
     setRecRemove([]);
     setActive("");
@@ -79,10 +85,13 @@ export function BulkEditSheet({
       if (!Object.keys(p).length) return "اختر منح أو سحب لصلاحية واحدة على الأقل";
       input.perms = p;
     } else if (part === "role") {
-      if (!roleId) return "اختر الدور";
-      input.roleId = roleId;
+      if (!roleIds.length) return "اختر دوراً واحداً على الأقل";
+      if (roleMode === "add") input.addRoleIds = roleIds;
+      else input.roleIds = roleIds;
     } else if (part === "manager") {
-      input.managerId = managerId ?? "none";
+      input.managerIds = managerIds;
+    } else if (part === "department") {
+      input.departmentIds = departmentIds;
     } else if (part === "recipients") {
       if (!recAdd.length && !recRemove.length) return "اختر أشخاصاً للإضافة أو الإزالة";
       input.recipients = { context: recContext, add: recAdd, remove: recRemove };
@@ -142,27 +151,41 @@ export function BulkEditSheet({
           {part === "screens" && <BulkScreenToggles value={screens} onChange={setScreens} />}
           {part === "perms" && <BulkPermissionToggles value={perms} onChange={setPerms} />}
           {part === "role" && (
-            <div className="space-y-2">
-              <Label className="text-base">الدور الجديد</Label>
-              <Select value={roleId} onValueChange={setRoleId}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="اختر الدور" />
-                </SelectTrigger>
-                <SelectContent>
-                  {roles.map((r) => (
-                    <SelectItem key={r.id} value={r.id}>
-                      {r.name_ar}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-sm text-muted-foreground">الاستثناءات الفردية لكل شخص تبقى كما هي.</p>
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ["add", "إضافة إلى أدواره"],
+                    ["replace", "استبدال أدواره"],
+                  ] as const
+                ).map(([m, label]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={roleMode === m}
+                    onClick={() => setRoleMode(m)}
+                    className={cn("h-12 rounded-md border text-sm font-medium", roleMode === m ? "border-primary bg-primary-soft text-primary" : "hover:bg-muted")}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <Label className="text-base">الأدوار</Label>
+              <ChipMulti label="الأدوار" options={roles.map((r) => ({ id: r.id, label: r.name_ar }))} value={roleIds} onChange={setRoleIds} />
+              <p className="text-sm text-muted-foreground">الواجهات والصلاحيات = مجموع أدوار الشخص. الاستثناءات الفردية لكل شخص تبقى كما هي.</p>
             </div>
           )}
           {part === "manager" && (
             <div className="space-y-2">
-              <Label className="text-base">المدير المباشر الجديد</Label>
-              <UserSelect users={pickUsers} value={managerId} onChange={setManagerId} none="بدون مدير" />
+              <Label className="text-base">المدراء المباشرون الجدد (يستبدلون الحاليين)</Label>
+              <UserMultiSelect users={pickUsers} value={managerIds} onChange={setManagerIds} placeholder="اختر المدراء" />
+              <p className="text-sm text-muted-foreground">اتركها فارغة لإزالة المدراء عن المختارين.</p>
+            </div>
+          )}
+          {part === "department" && (
+            <div className="space-y-2">
+              <Label className="text-base">الأقسام الجديدة (تستبدل الحالية)</Label>
+              <ChipMulti label="الأقسام" options={departments.map((d) => ({ id: d.id, label: d.name }))} value={departmentIds} onChange={setDepartmentIds} />
             </div>
           )}
           {part === "recipients" && (

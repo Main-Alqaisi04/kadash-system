@@ -23,7 +23,7 @@ export default async function ProjectsPage() {
       <PageHeader title="المشاريع" description={`${projects.length} مشروع. افتح المشروع لترى مبانيه وشققه وفريقه وعهدته.`} />
       <ProjectsList
         projects={projects.map((p) => ({ ...p, holders: holderCount.get(p.id) ?? 0 }))}
-        managers={users.filter((u) => u.roleKey === "project_manager" && u.isActive).map((u) => ({ id: u.id, name: u.fullName }))}
+        managers={users.filter((u) => u.roleKeys.includes("project_manager") && u.isActive).map((u) => ({ id: u.id, name: u.fullName }))}
         canEdit={canEdit}
       />
     </>

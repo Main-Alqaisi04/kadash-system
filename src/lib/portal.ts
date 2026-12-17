@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { cleanForms, type PortalForm } from "@/lib/portal-forms";
 
 /** Shared server helpers of the public customer portal. The portal has no login: everything is validated here. */
 
@@ -9,20 +10,30 @@ export const hashToken = (token: string) => createHash("sha256").update(token).d
 
 /** The active link behind a /c/<token> URL, or null (unknown, revoked, replaced). */
 export type FixedApartment = { projectId: string; projectName: string; number: string };
+export type { PortalForm };
+export type PortalLink = { id: string; forms: PortalForm[]; apartment?: FixedApartment };
 
-export async function findLink(token: string): Promise<{ id: string; apartment?: FixedApartment } | null> {
+/** An optional map link: http(s) only, kept as typed (opens in the maps app). Returns "" when empty, null when not a link. */
+export function cleanLocation(v: unknown): string | null {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  return /^https?:\/\/\S{4,480}$/i.test(s) ? s : null;
+}
+
+export async function findLink(token: string): Promise<PortalLink | null> {
   if (!/^[A-Za-z0-9_-]{20,80}$/.test(token)) return null;
   const db = createAdminClient();
-  const { data } = await db.from("portal_links").select("id").eq("token_hash", hashToken(token)).eq("active", true).maybeSingle();
-  if (data) return data;
+  const { data } = await db.from("portal_links").select("id, forms").eq("token_hash", hashToken(token)).eq("active", true).maybeSingle();
+  if (data) return { id: data.id, forms: cleanForms(data.forms) };
   // a permanent apartment QR: it works through whichever general link is active
-  const { data: t } = await db.from("apartment_tokens").select("apartments(number, floors(buildings(project_id, projects(name))))").eq("token", token).maybeSingle();
+  const { data: t } = await db.from("apartment_tokens").select("forms, apartments(number, floors(buildings(project_id, projects(name))))").eq("token", token).maybeSingle();
+  const tForms = cleanForms((t as { forms?: string[] } | null)?.forms);
   const a = (t as unknown as { apartments: { number: string; floors: { buildings: { project_id: string; projects: { name: string } | null } | null } | null } | null } | null)?.apartments;
   const b = a?.floors?.buildings;
   if (!a || !b) return null;
   // the portal stays switchable: with no active general link the stickers stop working too
   const { data: act } = await db.from("portal_links").select("id").eq("active", true).maybeSingle();
-  return act ? { id: act.id, apartment: { projectId: b.project_id, projectName: b.projects?.name ?? "", number: a.number } } : null;
+  return act ? { id: act.id, forms: tForms, apartment: { projectId: b.project_id, projectName: b.projects?.name ?? "", number: a.number } } : null;
 }
 
 export async function companyName(): Promise<string> {
@@ -33,7 +44,7 @@ export async function companyName(): Promise<string> {
 export async function portalConfig() {
   const db = createAdminClient();
   const [{ data: projects }, { data: setting }, { data: criteria }] = await Promise.all([
-    db.from("projects").select("id, name").eq("status", "active").order("name"),
+    db.from("projects").select("id, name").eq("status", "active").order("name"), // new projects show up by themselves, closed ones are hidden
     db.from("settings").select("value").eq("key", "maintenance").maybeSingle(),
     db.from("feedback_criteria").select("id, kind, label, sort").eq("active", true).order("sort"),
   ]);

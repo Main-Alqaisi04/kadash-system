@@ -65,7 +65,7 @@ try {
   ok((await admin.url()) === "/dashboard", "admin lands on اللوحة", await admin.url());
   const am = await menu(admin);
   ok(
-    JSON.stringify(am) === JSON.stringify(["تقييمات الشقق", "تقييمات الصيانة", "طلبات صيانة الزبائن", "رابط البوابة", "اللوحة", "المستخدمون", "الإعدادات", "السجل (History)", "الأدوار", "سجل التعديلات"]),
+    JSON.stringify(am) === JSON.stringify(["تقييمات الشقق", "تقييمات الصيانة", "طلبات صيانة الزبائن", "رابط البوابة", "طلبات التصميم", "اللوحة", "المستخدمون", "الإعدادات", "السجل (History)", "الأدوار", "سجل التعديلات"]),
     "admin main menu = الزبائن + management screens",
     am.join("،"),
   );
@@ -85,8 +85,7 @@ try {
   await admin.fill("fullName", "مستخدم اختبار");
   await admin.fill("username", "e2e.test1");
   await admin.fill("password", "Test-Pass-123");
-  await admin.clickExpr("[...document.querySelectorAll('[role=combobox]')].find(b => b.innerText.includes('اختر الدور'))");
-  await admin.click("سائق", "[role=option]");
+  await admin.click("سائق", "button[aria-pressed]");
   await admin.click("إنشاء الحساب", "button");
   ok(await admin.waitForText("تم إنشاء حساب مستخدم اختبار"), "account created card");
   const testId = await idOf("e2e.test1");

@@ -31,6 +31,7 @@ import {
   saveSettingAction,
 } from "./actions";
 import { IdentityTab } from "./identity-tab";
+import { SecurityTab, type SecurityInfo } from "./security-tab";
 import { LabelsTab } from "./labels-tab";
 import { MenusTab, type MenuRole, type MenuUser } from "./menus-tab";
 import { CompanyTab, PartiesTab, WarehousesTab } from "./structure-tabs";
@@ -38,6 +39,7 @@ import { CompanyTab, PartiesTab, WarehousesTab } from "./structure-tabs";
 const TABS: [string, string][] = [
   ["company", "عام"],
   ["identity", "الهوية"],
+  ["security", "الأمان"],
   ["sla", "المدد"],
   ["approvals", "الاعتماد"],
   ["notifications", "الإشعارات"],
@@ -55,6 +57,7 @@ const TABS: [string, string][] = [
 
 /** One line per tab: what it does and which screens it affects (V2 A6). */
 const TAB_HELP: Record<string, string> = {
+  security: "قفل حسابات الأدمن بعد المحاولات الخاطئة، ورمز على البريد عند الدخول من جهاز جديد (مطفأ حتى تضبط خدمة البريد).",
   identity: "اسم النظام وشعاره. يظهران في صفحة الدخول والرأس وعنوان التبويب وأيقونة التطبيق وبوابة الزبون وملفات PDF.",
   company: "اسم الشركة الذي يظهر في رأس ملفات PDF وفي بوابة الزبون.",
   sla: "المدد التي تتحول بعدها المهام من جديد إلى معلق (أصفر) ثم متأخر (أحمر). تؤثر على شاشتي واللوحة والتنبيهات.",
@@ -84,7 +87,9 @@ export function SettingsTabs({
   labels,
   menus,
   brand,
+  security,
 }: {
+  security: SecurityInfo;
   initialTab: string;
   settings: AllSettings;
   roles: RoleRow[];
@@ -95,7 +100,7 @@ export function SettingsTabs({
     vehicles: VehicleRow[];
     parties: PartyRow[];
     projects: { id: string; name: string }[];
-    people: { id: string; name: string; roleKey: string }[];
+    people: { id: string; name: string; roleKeys: string[] }[];
   };
   labels: Record<string, string>;
   brand: { name: string; logoUrl: string | null };
@@ -122,6 +127,9 @@ export function SettingsTabs({
       <p className="text-[15px] text-muted-foreground" data-testid="tab-help">{TAB_HELP[tab]}</p>
       <TabsContent value="identity">
         <IdentityTab name={brand.name} logoUrl={brand.logoUrl} />
+      </TabsContent>
+      <TabsContent value="security">
+        <SecurityTab info={security} />
       </TabsContent>
       <TabsContent value="company">
         <CompanyTab initial={settings.company} />

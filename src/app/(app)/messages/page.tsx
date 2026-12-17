@@ -4,7 +4,7 @@ import { CardListSkeleton, PageHeader } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/status-badge";
 import { WhatsAppButton } from "@/components/common/whatsapp-button";
 import { requireAdmin } from "@/lib/auth";
-import { getDirectory } from "@/lib/data/admin";
+import { getDirectory, getRoles } from "@/lib/data/admin";
 import { sentMessages } from "@/lib/data/messages";
 import { formatRelative } from "@/lib/format";
 import { MessageComposer } from "./composer";
@@ -16,7 +16,7 @@ const LABEL = { normal: "عادي", important: "مهم", urgent: "عاجل" } as
 
 async function Body() {
   const [dir, sent] = await Promise.all([getDirectory(), sentMessages()]);
-  const roles = [...new Map(dir.map((d) => [d.role_key, d.role_name])).entries()].map(([key, name]) => ({ key, name }));
+  const roles = (await getRoles()).map((r) => ({ key: r.key, name: r.name_ar }));
   return (
     <div className="space-y-6">
       <MessageComposer roles={roles} users={dir.map((d) => ({ id: d.id, name: d.full_name, role: d.role_name }))} />

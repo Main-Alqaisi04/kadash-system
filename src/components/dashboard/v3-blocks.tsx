@@ -21,6 +21,7 @@ export async function NeedsAction() {
   const rows = [
     { label: "طلبات مواد بانتظار اعتمادك", value: n.awaitingApproval, icon: CheckCircle2, tone: "warning" as const, href: "/requests?tab=approve" },
     { label: "إغلاقات بانتظار اعتمادك", value: n.closeApprovals, icon: CheckCircle2, tone: "warning" as const, href: "/team" },
+    { label: "طلبات تسجيل بانتظار موافقتك", value: n.pendingRegs, icon: UserPlus, tone: "warning" as const, href: "/registrations" },
     { label: "تسجيلات جديدة (٧ أيام)", value: n.newUsers, icon: UserPlus, tone: "info" as const, href: "/users?new=1" },
     { label: "مواد جديدة بحاجة مراجعة", value: n.newItems, icon: PackagePlus, tone: "warning" as const, href: "/items?review=1" },
     { label: "طلبات مواد جاهزة للتسليم", value: n.newRequests, icon: ClipboardList, tone: "info" as const, href: "/requests?tab=all&status=approved" },

@@ -12,6 +12,9 @@ export function friendlyError(e: unknown): string {
   if (e instanceof ActionError) return e.message;
   const err = e as { message?: string; code?: string; hint?: string };
   const msg = err?.message ?? "";
+  if (msg.includes("HAS_CUSTODY")) return "عنده عهدة. افتح تبويب «براءة الذمة» وانقلها لشخص آخر أولاً.";
+  if (msg.includes("HAS_PENDING_TRANSFERS")) return "عنده تسليم في الطريق. انتظر تأكيده أو ألغِه أولاً (تبويب براءة الذمة).";
+  if (msg.includes("ROLE_REQUIRED")) return "يجب أن يبقى للشخص دور واحد على الأقل.";
   if (msg.includes("LAST_ADMIN")) return "لا يمكن إيقاف آخر أدمن نشط أو تغيير دوره. أضف أدمن آخر أولاً.";
   if (msg.includes("REPORTING_CYCLE")) return "لا يمكن اختيار هذا المدير لأنه من فريق الموظف نفسه.";
   if (msg.includes("SYSTEM_ROLE_KIND")) return "لا يمكن تغيير نوع دور أساسي في النظام.";

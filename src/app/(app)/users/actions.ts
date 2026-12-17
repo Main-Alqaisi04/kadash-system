@@ -1,11 +1,11 @@
 "use server";
 
 import { adminAction, check, ActionError, type ActionResult } from "@/lib/actions";
-import { usernameToEmail } from "@/lib/auth";
+import { authPassword, newAuthEmail, authEmailOf } from "@/lib/identity";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SCREEN_KEYS } from "@/lib/nav";
 import { type Placement, PERMISSION_KEYS } from "@/lib/permissions";
-import { passwordProblem, usernameProblem } from "@/lib/password";
+import { normalizeUsername, passwordProblem, usernameProblem } from "@/lib/password";
 
 type Supa = Parameters<Parameters<typeof adminAction>[0]>[0]["supabase"];
 
@@ -13,8 +13,14 @@ const BAN_FOREVER = "876000h"; // ~100 years
 
 const isUuid = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
-const optUuid = (v: unknown) => (isUuid(v) ? v : null);
 const clean = (v: unknown) => String(v ?? "").trim();
+/** does any of these roles have kind admin? (admin accounts need a longer password) */
+async function hasAdminRole(roleIds: string[]): Promise<boolean> {
+  if (!roleIds.length) return false;
+  const { data } = await createAdminClient().from("roles").select("id").in("id", roleIds).eq("kind", "admin").limit(1);
+  return !!data?.length;
+}
+const uuidList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v.filter(isUuid) : [])];
 
 // ---------------------------------------------------------------------------
 // Create
@@ -24,9 +30,9 @@ export type CreateUserInput = {
   username: string;
   password: string;
   phone: string;
-  roleId: string;
-  managerId: string | null;
-  departmentId: string | null;
+  roleIds: string[];
+  managerIds: string[];
+  departmentIds: string[];
 };
 export type CreateUserResult =
   | { ok: true; id: string; username: string; password: string }
@@ -34,15 +40,17 @@ export type CreateUserResult =
 
 export async function createUserAction(input: CreateUserInput): Promise<CreateUserResult> {
   const fullName = clean(input.fullName);
-  const username = clean(input.username).toLowerCase();
+  const username = normalizeUsername(input.username ?? "");
   const password = String(input.password ?? "");
   const fields: Partial<Record<keyof CreateUserInput, string>> = {};
   if (fullName.length < 2) fields.fullName = "اكتب الاسم الكامل";
   const uErr = usernameProblem(username);
   if (uErr) fields.username = uErr;
-  const pErr = passwordProblem(password);
+  const roleIds = uuidList(input.roleIds);
+  if (!roleIds.length) fields.roleIds = "اختر دوراً واحداً على الأقل";
+  // normal users: no password rules; an account that holds an admin role: 8+ characters
+  const pErr = passwordProblem(password, roleIds.length > 0 && (await hasAdminRole(roleIds)));
   if (pErr) fields.password = pErr;
-  if (!isUuid(input.roleId)) fields.roleId = "اختر الدور";
   if (Object.keys(fields).length) return { ok: false, fields };
 
   let createdAuthId: string | null = null;
@@ -51,11 +59,11 @@ export async function createUserAction(input: CreateUserInput): Promise<CreateUs
     if (taken) throw new ActionError("USERNAME_TAKEN");
 
     const admin = createAdminClient();
+    const authEmail = newAuthEmail();
     const { data, error } = await admin.auth.admin.createUser({
-      email: usernameToEmail(username),
-      password,
+      email: authEmail,
+      password: authPassword(password),
       email_confirm: true,
-      user_metadata: { username },
     });
     if (error || !data.user) {
       if (error?.message?.toLowerCase().includes("already")) throw new ActionError("USERNAME_TAKEN");
@@ -67,14 +75,15 @@ export async function createUserAction(input: CreateUserInput): Promise<CreateUs
       await supabase.from("users").insert({
         id: data.user.id,
         username,
+        auth_email: authEmail,
         full_name: fullName,
         phone: clean(input.phone) || null,
-        role_id: input.roleId,
-        department_id: optUuid(input.departmentId),
+        role_id: roleIds[0],
       }),
     );
-    const managerId = optUuid(input.managerId);
-    if (managerId) check(await supabase.from("reporting_lines").insert({ user_id: data.user.id, manager_id: managerId }));
+    await setRoles(supabase, data.user.id, roleIds);
+    await setManagers(supabase, data.user.id, uuidList(input.managerIds));
+    await setDepartments(supabase, data.user.id, uuidList(input.departmentIds));
     return data.user.id;
   });
 
@@ -92,44 +101,39 @@ export async function createUserAction(input: CreateUserInput): Promise<CreateUs
 // ---------------------------------------------------------------------------
 export async function updateAccountAction(
   userId: string,
-  input: { fullName: string; username: string; phone: string },
+  input: { fullName: string; username: string; phone: string; contactEmail?: string },
 ): Promise<ActionResult> {
+  const contactEmail = clean(input.contactEmail ?? "");
+  if (contactEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) return { ok: false, error: "البريد الإلكتروني غير صحيح" };
   const fullName = clean(input.fullName);
-  const username = clean(input.username).toLowerCase();
+  const username = normalizeUsername(input.username ?? "");
   if (fullName.length < 2) return { ok: false, error: "اكتب الاسم الكامل" };
   const uErr = usernameProblem(username);
   if (uErr) return { ok: false, error: uErr };
 
   return adminAction(async ({ supabase }) => {
-    const { data: current } = check(await supabase.from("users").select("username").eq("id", userId).single());
+    const { data: current } = check(await supabase.from("users").select("username, auth_email").eq("id", userId).single());
     const renamed = current!.username !== username;
-    const admin = createAdminClient();
     if (renamed) {
       const { data: taken } = await supabase.from("users").select("id").eq("username", username).maybeSingle();
       if (taken) throw new ActionError("اسم المستخدم مستخدم من قبل");
-      const { error } = await admin.auth.admin.updateUserById(userId, {
-        email: usernameToEmail(username),
-        email_confirm: true,
-        user_metadata: { username },
-      });
-      if (error) throw error;
     }
-    const upd = await supabase
-      .from("users")
-      .update({ full_name: fullName, username, phone: clean(input.phone) || null })
-      .eq("id", userId);
-    if (upd.error && renamed) {
-      await admin.auth.admin.updateUserById(userId, { email: usernameToEmail(current!.username) });
-    }
-    check(upd);
+    // the auth identity never follows the username: an old account pins its current one the first time it is renamed
+    check(
+      await supabase
+        .from("users")
+        .update({ full_name: fullName, username, phone: clean(input.phone) || null, contact_email: contactEmail || null, ...(renamed && !current!.auth_email ? { auth_email: authEmailOf(current!) } : {}) })
+        .eq("id", userId),
+    );
   });
 }
 
 export async function setPasswordAction(userId: string, password: string): Promise<ActionResult> {
-  const pErr = passwordProblem(password);
-  if (pErr) return { ok: false, error: pErr };
   return adminAction(async ({ supabase }) => {
-    const { error } = await createAdminClient().auth.admin.updateUserById(userId, { password });
+    const { data: target } = check(await supabase.from("users").select("role_id").eq("id", userId).single());
+    const pErr = passwordProblem(password, await hasAdminRole(target?.role_id ? [target.role_id] : []));
+    if (pErr) throw new ActionError(pErr);
+    const { error } = await createAdminClient().auth.admin.updateUserById(userId, { password: authPassword(password) });
     if (error) throw error;
     check(
       await supabase.rpc("audit_event", {
@@ -168,32 +172,50 @@ export async function signOutEverywhereAction(userId: string): Promise<ActionRes
 // ---------------------------------------------------------------------------
 // Role & reporting line
 // ---------------------------------------------------------------------------
-async function setManager(supabase: Supa, userId: string, managerId: string | null) {
-  const { data: line } = check(
-    await supabase.from("reporting_lines").select("id, manager_id").eq("user_id", userId).maybeSingle(),
-  );
-  if (!managerId) {
-    if (line) check(await supabase.from("reporting_lines").delete().eq("id", line.id));
-    return;
-  }
-  if (line?.manager_id === managerId) return;
-  if (line) check(await supabase.from("reporting_lines").update({ manager_id: managerId }).eq("id", line.id));
-  else check(await supabase.from("reporting_lines").insert({ user_id: userId, manager_id: managerId }));
+/** Make a link table (user_roles / reporting_lines / user_departments) match the wanted list: add first, then remove. */
+async function syncLinks(
+  supabase: Supa,
+  table: "user_roles" | "reporting_lines" | "user_departments",
+  col: "role_id" | "manager_id" | "department_id",
+  userId: string,
+  wanted: string[],
+) {
+  const { data } = check(await supabase.from(table).select(`id, ${col}`).eq("user_id", userId));
+  const rows = (data ?? []) as unknown as Record<string, string>[];
+  const have = new Set(rows.map((r) => r[col]));
+  const want = new Set(wanted.filter((id) => id !== userId || col !== "manager_id"));
+  if (table === "user_roles" && want.size === 0) throw new ActionError("يجب أن يبقى للشخص دور واحد على الأقل.");
+  const add = [...want].filter((id) => !have.has(id)).map((id) => ({ user_id: userId, [col]: id }));
+  if (add.length) check(await supabase.from(table).insert(add));
+  const drop = rows.filter((r) => !want.has(r[col])).map((r) => r.id);
+  if (drop.length) check(await supabase.from(table).delete().in("id", drop));
 }
+const setRoles = (s: Supa, userId: string, ids: string[]) => syncLinks(s, "user_roles", "role_id", userId, ids);
+const setManagers = (s: Supa, userId: string, ids: string[]) => syncLinks(s, "reporting_lines", "manager_id", userId, ids);
+const setDepartments = (s: Supa, userId: string, ids: string[]) => syncLinks(s, "user_departments", "department_id", userId, ids);
 
 export async function updateRoleLineAction(
   userId: string,
-  input: { roleId: string; managerId: string | null; departmentId: string | null },
+  input: { roleIds: string[]; managerIds: string[]; departmentIds: string[] },
 ): Promise<ActionResult> {
-  if (!isUuid(input.roleId)) return { ok: false, error: "اختر الدور" };
+  const roleIds = uuidList(input.roleIds);
+  if (!roleIds.length) return { ok: false, error: "اختر دوراً واحداً على الأقل" };
   return adminAction(async ({ supabase }) => {
-    check(
-      await supabase
-        .from("users")
-        .update({ role_id: input.roleId, department_id: optUuid(input.departmentId) })
-        .eq("id", userId),
-    );
-    await setManager(supabase, userId, optUuid(input.managerId));
+    await setRoles(supabase, userId, roleIds);
+    await setManagers(supabase, userId, uuidList(input.managerIds));
+    await setDepartments(supabase, userId, uuidList(input.departmentIds));
+  });
+}
+
+/** Put a person under a manager (the tree and the phone "نقل إلى"): replaces the manager he was under, or adds one. */
+export async function moveUnderManagerAction(userId: string, fromManagerId: string | null, toManagerId: string | null): Promise<ActionResult> {
+  if (!isUuid(userId) || (toManagerId && !isUuid(toManagerId))) return { ok: false, error: "طلب غير صالح" };
+  return adminAction(async ({ supabase }) => {
+    const { data } = check(await supabase.from("reporting_lines").select("manager_id").eq("user_id", userId));
+    const set = new Set((data ?? []).map((r) => r.manager_id as string));
+    if (fromManagerId) set.delete(fromManagerId);
+    if (toManagerId) set.add(toManagerId);
+    await setManagers(supabase, userId, [...set]);
   });
 }
 
@@ -280,8 +302,11 @@ export type BulkInput = {
   /** main / more = show it there; hide = hide it */
   screens?: Record<string, "main" | "more" | "hide">;
   perms?: Record<string, "grant" | "revoke">;
-  roleId?: string;
-  managerId?: string | "none";
+  /** replace the roles / managers / departments of every selected person; addRoleIds only adds */
+  roleIds?: string[];
+  addRoleIds?: string[];
+  managerIds?: string[];
+  departmentIds?: string[];
   recipients?: { context: "deliver" | "assign"; add: string[]; remove: string[] };
   active?: boolean;
 };
@@ -321,12 +346,13 @@ export async function bulkApplyAction(input: BulkInput): Promise<ActionResult<nu
         for (const [key, op] of Object.entries(input.perms)) map[key] = op === "grant";
         await writeUserPerms(supabase, userId, map);
       }
-      if (input.roleId && isUuid(input.roleId)) {
-        check(await supabase.from("users").update({ role_id: input.roleId }).eq("id", userId));
+      if (input.roleIds?.length) await setRoles(supabase, userId, uuidList(input.roleIds));
+      if (input.addRoleIds?.length) {
+        const { data } = check(await supabase.from("user_roles").select("role_id").eq("user_id", userId));
+        await setRoles(supabase, userId, [...new Set([...(data ?? []).map((r) => r.role_id as string), ...uuidList(input.addRoleIds)])]);
       }
-      if (input.managerId) {
-        await setManager(supabase, userId, input.managerId === "none" ? null : optUuid(input.managerId));
-      }
+      if (input.managerIds) await setManagers(supabase, userId, uuidList(input.managerIds));
+      if (input.departmentIds) await setDepartments(supabase, userId, uuidList(input.departmentIds));
       if (input.recipients) {
         const { context, add, remove } = input.recipients;
         const { data: existing } = check(
@@ -356,7 +382,7 @@ export async function bulkApplyAction(input: BulkInput): Promise<ActionResult<nu
 // ---------------------------------------------------------------------------
 // Copy settings from one user to others
 // ---------------------------------------------------------------------------
-export type CopyParts = { screens: boolean; perms: boolean; recipients: boolean; role: boolean; manager: boolean };
+export type CopyParts = { screens: boolean; perms: boolean; recipients: boolean; role: boolean; manager: boolean; department?: boolean };
 
 export async function copySettingsAction(
   sourceId: string,
@@ -368,21 +394,20 @@ export async function copySettingsAction(
   if (!Object.values(parts).some(Boolean)) return { ok: false, error: "اختر ما تريد نسخه" };
 
   return adminAction(async ({ supabase }) => {
-    const [src, screens, perms, recips, line] = await Promise.all([
-      supabase.from("users").select("role_id").eq("id", sourceId).single(),
+    const [src, screens, perms, recips, line, srcDepts] = await Promise.all([
+      supabase.from("user_roles").select("role_id").eq("user_id", sourceId),
       supabase.from("user_screens").select("screen_key, visible, sort_order, placement").eq("user_id", sourceId),
       supabase.from("user_permission_overrides").select("permission_key, granted").eq("user_id", sourceId),
       supabase.from("allowed_recipients").select("recipient_id, context").eq("user_id", sourceId),
-      supabase.from("reporting_lines").select("manager_id").eq("user_id", sourceId).maybeSingle(),
+      supabase.from("reporting_lines").select("manager_id").eq("user_id", sourceId),
+      supabase.from("user_departments").select("department_id").eq("user_id", sourceId),
     ]);
-    [src, screens, perms, recips, line].forEach(check);
+    [src, screens, perms, recips, line, srcDepts].forEach(check);
 
     for (const userId of targets) {
-      if (parts.role) check(await supabase.from("users").update({ role_id: src.data!.role_id }).eq("id", userId));
-      if (parts.manager) {
-        const m = line.data?.manager_id ?? null;
-        await setManager(supabase, userId, m === userId ? null : m);
-      }
+      if (parts.role) await setRoles(supabase, userId, (src.data ?? []).map((r) => r.role_id as string));
+      if (parts.manager) await setManagers(supabase, userId, (line.data ?? []).map((m) => m.manager_id as string));
+      if (parts.department) await setDepartments(supabase, userId, (srcDepts.data ?? []).map((d) => d.department_id as string));
       if (parts.screens)
         await writeUserScreens(
           supabase,
@@ -407,5 +432,17 @@ export async function copySettingsAction(
       }
     }
     return targets.length;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Clearance (براءة ذمة)
+// ---------------------------------------------------------------------------
+/** Hand everything a person holds to another person (confirmed ledger movements, same project). Returns the number of movements. */
+export async function moveAllCustodyAction(fromId: string, toId: string): Promise<ActionResult<number>> {
+  if (!isUuid(fromId) || !isUuid(toId)) return { ok: false, error: "طلب غير صالح" };
+  return adminAction(async ({ supabase }) => {
+    const { data } = check(await supabase.rpc("move_all_custody", { p_from: fromId, p_to: toId, p_reason: "براءة ذمة" }));
+    return Number((data as { docs?: number } | null)?.docs ?? 0);
   });
 }

@@ -77,6 +77,13 @@ This file replaces the ROUND 2 section of CHANGES_V3.md. Items already built in 
 12. **Pre-handover snag list (ملاحظات قبل تسليم الشقة):** engineer records apartment defects with photos (compressed) and a note, assigns to someone, follows them until fixed; per apartment and per project lists; exportable.
 13. **Technician requests a missing material for a task:** from the maintenance job page, "طلب مادة" → material request linked to the job, sent to the main warehouse by default (same request flow as FIXES_R1 item 54); delivered items go to his custody and can be used on the job.
 
+## Step 4b. Customer portal (added 17 Dec, after the plan; build after item 13)
+19. **Optional location link in the customer forms:** an optional field "رابط الموقع (Google Maps)" (paste a link; validated loosely, opens in maps). Shown on the request card and on the technician's job (the existing map button uses it when set).
+20. **Project "أخرى":** the project list in the portal forms has a last option **"أخرى"** → free text "اسم المشروع / العنوان" + the location link. Used for apartments outside the company projects (the company also does design for other apartments). Such requests show "خارج المشاريع" for the admin.
+21. **New projects appear automatically** in the portal project list (and apartments in the apartment list) as soon as the admin adds them; closed projects are hidden from new requests. Check this is already true; fix if not.
+22. **Choose which forms a portal link / QR offers:** when generating a link or QR (general, per project, per apartment), the admin ticks any combination of: **طلب صيانة**، **تقييم**، **طلب تصميم** (one, two or all three). The link opens only the chosen forms (one form → opens it directly; several → big buttons). Existing links keep their current forms.
+    - **طلب تصميم** is a new simple form: name, phone, project (or أخرى + address), apartment, area (م²) optional, location link optional, description, photos optional. It goes to a "طلبات التصميم" list for the design manager / admin (same simple flow as maintenance requests: new → in progress → done), with a dashboard tile and export.
+
 ## Step 5. Evaluation and reports
 14. **Automatic evaluation schedule:** manual sending stays; the admin can also set a schedule (every month / 3 months / custom) per form; the cycle then starts and reminds by itself through the existing pg_cron.
 15. **Unusual activity alerts** (was FIXES_R1 item 75): very large quantity in one operation vs the usual for that item, repeated shortages on the same person, big corrections, many reversals. Shown in "بدها إجراء منك" with the reason. Simple rules with admin-editable thresholds, computed by the nightly cron (no per-request load).

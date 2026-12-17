@@ -11,6 +11,7 @@ import { copyText } from "@/lib/clipboard";
 import { formatDateTime } from "@/lib/format";
 import { generatePassword, passwordProblem, usernameProblem } from "@/lib/password";
 import { useAction } from "@/lib/use-action";
+import { forgetDevicesAction } from "@/app/(app)/settings/security-actions";
 import { setPasswordAction, signOutEverywhereAction, updateAccountAction } from "../actions";
 import type { ListUser } from "../users-list";
 
@@ -18,6 +19,7 @@ export function AccountTab({ user }: { user: ListUser }) {
   const [fullName, setFullName] = useState(user.fullName);
   const [username, setUsername] = useState(user.username);
   const [phone, setPhone] = useState(user.phone ?? "");
+  const [contactEmail, setContactEmail] = useState(user.contactEmail ?? "");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<{ fullName?: string; username?: string; password?: string }>({});
   const [confirmSignout, setConfirmSignout] = useState(false);
@@ -31,12 +33,12 @@ export function AccountTab({ user }: { user: ListUser }) {
     };
     setErrors(next);
     if (next.fullName || next.username) return;
-    run(() => updateAccountAction(user.id, { fullName, username, phone }), "تم حفظ بيانات الحساب ✓");
+    run(() => updateAccountAction(user.id, { fullName, username, phone, contactEmail }), "تم حفظ بيانات الحساب ✓");
   }
 
   function savePassword(e: React.FormEvent) {
     e.preventDefault();
-    const p = passwordProblem(password);
+    const p = passwordProblem(password, user.kind === "admin");
     setErrors({ password: p ?? undefined });
     if (p) return;
     run(() => setPasswordAction(user.id, password), `تم تعيين كلمة مرور جديدة لـ ${user.fullName} ✓`);
@@ -63,10 +65,10 @@ export function AccountTab({ user }: { user: ListUser }) {
               </Label>
               <Input
                 id="acc-username"
-                dir="ltr"
+                dir="auto"
                 className="text-start"
                 value={username}
-                onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ""))}
+                onChange={(e) => setUsername(e.target.value)}
                 aria-invalid={!!errors.username}
               />
               {errors.username ? (
@@ -81,6 +83,15 @@ export function AccountTab({ user }: { user: ListUser }) {
               </Label>
               <Input id="acc-phone" dir="ltr" inputMode="tel" className="text-start" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </div>
+            {user.kind === "admin" && (
+              <div className="space-y-2">
+                <Label htmlFor="acc-email" className="text-base">
+                  البريد الإلكتروني (لرمز الدخول)
+                </Label>
+                <Input id="acc-email" type="email" dir="ltr" inputMode="email" className="text-start" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
+                <p className="text-[13px] text-muted-foreground">يصله رمز عند الدخول من جهاز جديد إذا فُعّل ذلك من الإعدادات ← الأمان.</p>
+              </div>
+            )}
             <Button type="submit" disabled={pending} className="max-md:w-full">
               حفظ
             </Button>
@@ -140,7 +151,7 @@ export function AccountTab({ user }: { user: ListUser }) {
               <dt className="text-muted-foreground">آخر دخول</dt>
               <dd>{user.lastLoginAt ? formatDateTime(user.lastLoginAt) : "لم يدخل بعد"}</dd>
               <dt className="text-muted-foreground">محاولات خاطئة</dt>
-              <dd className="qty">{user.failedLoginCount} من 10</dd>
+              <dd className="qty">{user.failedLoginCount} من {user.kind === "admin" ? 5 : 10}</dd>
               <dt className="text-muted-foreground">مقفل حتى</dt>
               <dd>{user.lockedUntil ? formatDateTime(user.lockedUntil) : "غير مقفل"}</dd>
             </dl>
@@ -148,6 +159,11 @@ export function AccountTab({ user }: { user: ListUser }) {
               <LogOut className="size-4" />
               تسجيل خروج من كل الأجهزة
             </Button>
+            {user.kind === "admin" && (
+              <Button variant="outline" disabled={pending} onClick={() => run(() => forgetDevicesAction(user.id), "نُسيت الأجهزة الموثوقة ✓ سيُطلب رمز جديد عند الدخول")} className="max-md:w-full">
+                نسيان الأجهزة الموثوقة
+              </Button>
+            )}
           </CardContent>
         </Card>
       </div>

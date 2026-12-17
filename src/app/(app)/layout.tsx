@@ -31,7 +31,7 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
     <AppShell
       mainScreens={user.main}
       moreScreens={user.more}
-      user={{ name: user.fullName, roleLabel: user.roleName, field: ["driver", "driver_secondary", "maintenance_tech", "engineer"].includes(user.roleKey) }}
+      user={{ name: user.fullName, roleLabel: user.roleName, field: user.roleKeys.some((k) => ["driver", "driver_secondary", "maintenance_tech", "engineer"].includes(k)) }}
       labels={{ ...(user.labels ?? {}), "app.name": brand.name !== DEFAULT_NAME ? brand.name : (user.labels?.["app.name"]?.trim() || DEFAULT_NAME) }}
       logoUrl={brand.logoUrl}
       homeHref={homeFor(user)}

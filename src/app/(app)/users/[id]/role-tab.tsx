@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { UserSelect, type PickUser } from "@/components/admin/user-picker";
+import { ChipMulti } from "@/components/admin/chip-multi";
+import { UserMultiSelect, type PickUser } from "@/components/admin/user-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { DepartmentRow, RoleRow } from "@/lib/data/admin";
 import { useAction } from "@/lib/use-action";
 import { setUserProjectsAction } from "../../projects/actions";
@@ -33,16 +33,16 @@ export function RoleTab({
 }) {
   const [linked, setLinked] = useState<Set<string>>(new Set(userProjectIds));
   const [projPending, runProj] = useAction();
-  const [roleId, setRoleId] = useState(user.roleId);
-  const [managerId, setManagerId] = useState<string | null>(user.managerId);
-  const [departmentId, setDepartmentId] = useState(user.departmentId ?? "none");
+  const [roleIds, setRoleIds] = useState(user.roleIds);
+  const [managerIds, setManagerIds] = useState(user.managerIds);
+  const [departmentIds, setDepartmentIds] = useState(user.departmentIds);
   const [pending, run] = useAction();
 
   function save(e: React.FormEvent) {
     e.preventDefault();
     run(
-      () => updateRoleLineAction(user.id, { roleId, managerId, departmentId: departmentId === "none" ? null : departmentId }),
-      "تم حفظ الدور والتسلسل ✓",
+      () => updateRoleLineAction(user.id, { roleIds, managerIds, departmentIds }),
+      "تم حفظ الأدوار والتسلسل ✓",
     );
   }
 
@@ -53,48 +53,25 @@ export function RoleTab({
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle>الدور والتسلسل</CardTitle>
+          <CardTitle>الأدوار والتسلسل</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={save} className="space-y-4">
             <div className="space-y-2">
-              <Label className="text-base">الدور</Label>
-              <Select value={roleId} onValueChange={setRoleId}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {roles.map((r) => (
-                    <SelectItem key={r.id} value={r.id}>
-                      {r.name_ar}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label className="text-base">الأدوار</Label>
+              <ChipMulti label="الأدوار" options={roles.map((r) => ({ id: r.id, label: r.name_ar }))} value={roleIds} onChange={setRoleIds} />
               <p className="text-[13px] text-muted-foreground">
-                الواجهات والصلاحيات الافتراضية تتبع الدور، والاستثناءات الفردية تبقى.
+                الواجهات والصلاحيات = مجموع أدوار الشخص. الاستثناءات الفردية تبقى وتتغلب على الأدوار.
               </p>
             </div>
             <div className="space-y-2">
-              <Label className="text-base">المدير المباشر</Label>
-              <UserSelect users={managers} value={managerId} onChange={setManagerId} none="بدون مدير" />
-              <p className="text-[13px] text-muted-foreground">لا تظهر هنا أسماء فريقه، حتى لا يصير الموظف مديراً لمديره.</p>
+              <Label className="text-base">المدراء المباشرون</Label>
+              <UserMultiSelect users={managers} value={managerIds} onChange={setManagerIds} placeholder="اختر مديراً أو أكثر" />
+              <p className="text-[13px] text-muted-foreground">أي مدير منهم يستطيع تقييمه. لا تظهر هنا أسماء فريقه حتى لا يصير مديراً لمديره.</p>
             </div>
             <div className="space-y-2">
-              <Label className="text-base">القسم</Label>
-              <Select value={departmentId} onValueChange={setDepartmentId}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">بدون قسم</SelectItem>
-                  {departments.map((d) => (
-                    <SelectItem key={d.id} value={d.id}>
-                      {d.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label className="text-base">الأقسام</Label>
+              <ChipMulti label="الأقسام" options={departments.map((d) => ({ id: d.id, label: d.name }))} value={departmentIds} onChange={setDepartmentIds} />
             </div>
             <Button type="submit" disabled={pending} className="max-md:w-full">
               حفظ

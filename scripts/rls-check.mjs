@@ -10,6 +10,7 @@ import { phase6Checks } from "./lib/rls-phase6.mjs";
 import { phase7Checks } from "./lib/rls-phase7.mjs";
 import { phase8Checks } from "./lib/rls-phase8.mjs";
 import { v3r1Checks } from "./lib/rls-v3r1.mjs";
+import { r2UsersChecks, r2ClearanceChecks, r2SecurityChecks } from "./lib/rls-r2.mjs";
 
 process.loadEnvFile(".env.local");
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -194,6 +195,9 @@ await phase7Checks({ service, as, ok, ids });
 await phase8Checks({ service, as, ok, ids });
 await v3r1Checks({ service, as, ok, ids });
 await fixesR1Checks({ service, as, ok, ids });
+await r2UsersChecks({ service, as, ok, ids });
+await r2ClearanceChecks({ service, as, ok, ids });
+await r2SecurityChecks({ service, as, ok, ids });
 
 console.log(failed ? `\n${failed} check(s) FAILED` : "\nAll RLS checks passed ✓");
 process.exit(failed ? 1 : 0);

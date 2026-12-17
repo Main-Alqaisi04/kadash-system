@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { submitRatingAction, submitTicketRatingAction } from "@/app/c/actions";
 import { cn } from "@/lib/utils";
 import { BotFields } from "./bot-fields";
-import { DetailsFields, detailsError, emptyDetails, type Details } from "./details-fields";
+import { DetailsFields, detailsError, emptyDetails, placeFields, type Details } from "./details-fields";
 
 type Props = {
   /** apartment rating (portal link token) or the maintenance rating of one ticket */
@@ -63,13 +63,7 @@ export function RatingWizard({ mode, criteria, siteKey }: Props) {
     fd.set("satisfied", satisfied ? "yes" : "no");
     fd.set("notes", notes);
     fd.set("answers", JSON.stringify(criteria.filter((c) => scores[c.id]).map((c) => ({ label: c.label, score: scores[c.id] }))));
-    if (apartment) {
-      fd.set("name", d.name);
-      fd.set("phone", d.phone);
-      fd.set("project", d.project);
-      fd.set("apartment", d.apartment);
-      fd.set("address", d.address);
-    }
+    if (apartment) placeFields(fd, d);
     start(async () => {
       const res = apartment ? await submitRatingAction(mode.token, fd) : await submitTicketRatingAction(mode.ticketToken, fd);
       if (!res.ok) return setError(res.error);

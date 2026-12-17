@@ -15,7 +15,7 @@ export default async function Page() {
     <>
       <PageHeader title="رابط البوابة" description="الرابط العام للزبائن ونقاط التقييم." />
       <div className="mx-auto max-w-2xl">
-        <PortalAdmin active={state.active} since={state.since} criteria={criteria} projects={projects.map((p) => ({ id: p.id, name: p.name, apartments: p.apartmentCount }))} company={company ?? undefined} />
+        <PortalAdmin active={state.active} since={state.since} forms={state.forms} criteria={criteria} projects={projects.map((p) => ({ id: p.id, name: p.name, apartments: p.apartmentCount }))} company={company ?? undefined} />
       </div>
     </>
   );

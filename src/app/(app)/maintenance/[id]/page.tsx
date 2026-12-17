@@ -1,3 +1,4 @@
+import { MapPin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -65,7 +66,7 @@ export default async function Page({ params, searchParams }: PageProps<"/mainten
           <div className="mb-2 flex flex-wrap gap-2">
             <StatusBadge tone={ui.tone}>{ui.label}</StatusBadge>
             {t.late && <StatusBadge tone="danger">متأخر</StatusBadge>}
-            {t.matchStatus === "unmatched" && <StatusBadge tone="warning">شقة غير مطابقة</StatusBadge>}
+            {t.outside ? <StatusBadge tone="neutral">خارج المشاريع</StatusBadge> : t.matchStatus === "unmatched" && <StatusBadge tone="warning">شقة غير مطابقة</StatusBadge>}
             <StatusBadge tone="neutral">{t.source === "portal" ? "من الزبون" : "داخلي"}</StatusBadge>
           </div>
           <dl className="divide-y">
@@ -77,7 +78,12 @@ export default async function Page({ params, searchParams }: PageProps<"/mainten
             )}
             <Row label="المشروع">{t.projectName ?? "—"}</Row>
             <Row label="الشقة">{t.apartmentNo ?? "—"}</Row>
-            {t.address && <Row label="العنوان التقريبي">{t.address}</Row>}
+            {t.address && <Row label={t.outside ? "اسم المشروع / العنوان" : "العنوان التقريبي"}>{t.address}</Row>}
+            {t.locationUrl && (
+              <Row label="الموقع">
+                <a href={t.locationUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 text-primary underline"><MapPin className="size-4" />افتح في الخرائط</a>
+              </Row>
+            )}
             <Row label="وقت الطلب">{formatDateTime(t.createdAt)}</Row>
             {t.dueAt && <Row label="الاستجابة المستهدفة">{formatDateTime(t.dueAt)}</Row>}
             {t.assigneeName && <Row label="الفني">{t.assigneeName}</Row>}
@@ -87,7 +93,7 @@ export default async function Page({ params, searchParams }: PageProps<"/mainten
           {t.workSummary && <p className="mt-3 rounded-md bg-success/10 p-3">ما أُنجز: {t.workSummary}</p>}
         </section>
 
-        <TicketActions id={t.id} ticketNo={t.ticketNo} status={t.status} unmatched={t.matchStatus === "unmatched"} customerName={t.requesterName} phone={t.requesterPhone} feedbackToken={t.feedbackToken} canManage={canManage} apartments={apartments} autoAssign={sp.assign === "1"} />
+        <TicketActions id={t.id} ticketNo={t.ticketNo} status={t.status} unmatched={t.matchStatus === "unmatched" && !t.outside} customerName={t.requesterName} phone={t.requesterPhone} feedbackToken={t.feedbackToken} canManage={canManage} apartments={apartments} autoAssign={sp.assign === "1"} />
 
         {mine && <JobCard ticket={t} before={shot("before").length} after={shot("after").length} options={options} />}
 

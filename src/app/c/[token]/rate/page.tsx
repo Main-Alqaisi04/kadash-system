@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "تقييم الشقة", robots: { in
 async function Content({ params }: { params: PageProps<"/c/[token]/rate">["params"] }) {
   const { token } = await params;
   const [link, company] = await Promise.all([findLink(token), companyName()]);
-  if (!link) return <PortalNotice company={company} title="الرابط غير صالح" text="هذا الرابط غير صالح أو انتهت صلاحيته." />;
+  if (!link || !link.forms.includes("rating")) return <PortalNotice company={company} title="الرابط غير صالح" text="هذا الرابط غير صالح أو لا يتيح هذا النموذج." />;
   const cfg = await portalConfig();
   const fixed = link.apartment ?? null;
   return (

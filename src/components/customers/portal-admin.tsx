@@ -4,28 +4,30 @@ import { copyText } from "@/lib/clipboard";
 import { useState } from "react";
 import Link from "next/link";
 import { Copy, Pencil, Plus, QrCode, RefreshCw, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Field, FormSheet } from "@/components/common/form-sheet";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { GeneralQr } from "@/components/customers/general-qr";
 import { Input } from "@/components/ui/input";
-import { deleteCriterionAction, generatePortalLinkAction, saveCriterionAction } from "@/app/(app)/customers/actions";
+import { deleteCriterionAction, generatePortalLinkAction, saveCriterionAction, setPortalLinkFormsAction } from "@/app/(app)/customers/actions";
+import { ChipMulti } from "@/components/admin/chip-multi";
+import { PORTAL_FORMS, type PortalForm } from "@/lib/portal-forms";
 import { selectClass } from "@/components/custody/line-picker";
 import type { CriteriaRow } from "@/lib/data/customers";
 import { useAction } from "@/lib/use-action";
 
 /** Generate the one public link (the old one stops) and edit the rating points. */
-export function PortalAdmin({ active, since, criteria, projects, company }: { active: boolean; since: string | null; criteria: CriteriaRow[]; projects: { id: string; name: string; apartments: number }[]; company?: string }) {
+export function PortalAdmin({ active, since, forms: initialForms, criteria, projects, company }: { active: boolean; since: string | null; forms: PortalForm[]; criteria: CriteriaRow[]; projects: { id: string; name: string; apartments: number }[]; company?: string }) {
   const [projectId, setProjectId] = useState("");
   const [pending, run] = useAction();
   const [url, setUrl] = useState<string | null>(null);
+  const [forms, setForms] = useState<PortalForm[]>(initialForms);
   const [confirm, setConfirm] = useState(false);
   const [edit, setEdit] = useState<{ id?: string; kind: "apartment" | "maintenance"; label: string; sort: string; active: boolean } | null>(null);
   const [del, setDel] = useState<CriteriaRow | null>(null);
 
   function generate() {
-    run(() => generatePortalLinkAction(), "تم توليد رابط جديد، وتوقف القديم.", (d) => {
+    run(() => generatePortalLinkAction(forms), "تم توليد رابط جديد، وتوقف القديم.", (d) => {
       setConfirm(false);
       if (d) setUrl(`${window.location.origin}/c/${d.token}`);
     });
@@ -35,7 +37,17 @@ export function PortalAdmin({ active, since, criteria, projects, company }: { ac
     <div className="space-y-6">
       <section className="rounded-lg border bg-card p-4">
         <h2 className="text-lg font-bold">الرابط العام</h2>
-        <p className="mt-1 text-muted-foreground">رابط واحد نشط للزبائن بدون تسجيل دخول: تقييم الشقة وطلب الصيانة. توليد رابط جديد يوقف القديم فوراً.</p>
+        <p className="mt-1 text-muted-foreground">رابط واحد نشط للزبائن بدون تسجيل دخول: تقييم الشقة وطلب الصيانة وطلب التصميم حسب اختيارك. توليد رابط جديد يوقف القديم فوراً.</p>
+        <div className="mt-3 space-y-2">
+          <p className="font-medium">النماذج التي يفتحها الرابط</p>
+          <ChipMulti label="النماذج" options={PORTAL_FORMS.map((f) => ({ id: f.key, label: f.label }))} value={forms} onChange={(v) => setForms(v as PortalForm[])} />
+          <p className="text-sm text-muted-foreground">نموذج واحد: يفتح مباشرة. أكثر من نموذج: أزرار كبيرة للاختيار.</p>
+          {active && (
+            <Button variant="outline" disabled={pending || forms.length === 0} onClick={() => run(() => setPortalLinkFormsAction(forms), "تم حفظ النماذج ✓")}>
+              حفظ النماذج للرابط الحالي
+            </Button>
+          )}
+        </div>
         <p className="mt-2">{active ? `الحالة: نشط${since ? ` منذ ${new Date(since).toLocaleDateString("ar")}` : ""}` : "الحالة: لا يوجد رابط. ولّد رابطاً."}</p>
         {url && (
           <div className="mt-3 space-y-2 rounded-md border border-success/40 bg-success/5 p-3">
@@ -69,7 +81,7 @@ export function PortalAdmin({ active, since, criteria, projects, company }: { ac
           </div>
           <div>
             <p className="font-medium">حسب المشروع</p>
-            <p className="text-sm text-muted-foreground">رمز دائم لكل شقة في المشروع، ملصق A5 لكل شقة، مع «طباعة الكل».</p>
+            <p className="text-sm text-muted-foreground">رمز دائم لكل شقة في المشروع، ملصق A5 لكل شقة، مع «طباعة الكل». النماذج التي يفتحها الملصق تختارها من صفحة الملصقات.</p>
             <div className="mt-2 flex flex-wrap gap-2">
               <select className={selectClass} aria-label="المشروع" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
                 <option value="">اختر المشروع…</option>

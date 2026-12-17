@@ -7,7 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { submitRequestAction } from "@/app/c/actions";
 import { BotFields } from "./bot-fields";
-import { DetailsFields, detailsError, emptyDetails, type Details } from "./details-fields";
+import { DetailsFields, detailsError, emptyDetails, placeFields, type Details } from "./details-fields";
 import { prepareImage } from "@/lib/image";
 
 const typeIcon = (t: string) => (/ماء|سباك|تسريب/.test(t) ? Droplets : /كهرب/.test(t) ? Zap : /باب|نافذ|شباك|قفل/.test(t) ? DoorClosed : /تكييف|تبريد|مكيف/.test(t) ? Fan : /دهان|طلاء|بلاط|جبس/.test(t) ? PaintRoller : Wrench);
@@ -43,11 +43,7 @@ export function RequestForm({ token, projects, problemTypes, siteKey, fixed }: {
     const e = detailsError(d) ?? (!problem ? "اختر نوع العطل." : !desc.trim() ? "اكتب وصف العطل." : null);
     if (e) return setError(e);
     const fd = new FormData(form);
-    fd.set("name", d.name);
-    fd.set("phone", d.phone);
-    fd.set("project", d.project);
-    fd.set("apartment", d.apartment);
-    fd.set("address", d.address);
+    placeFields(fd, d);
     fd.set("problem", problem);
     fd.set("description", desc);
     fd.delete("photos");

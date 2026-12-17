@@ -15,7 +15,9 @@ export type CurrentUser = {
   username: string;
   fullName: string;
   phone: string | null;
+  /** the main role (highest kind); roleKeys / roleName cover every role the person holds */
   roleKey: string;
+  roleKeys: string[];
   roleName: string;
   kind: Kind;
   isAdmin: boolean;
@@ -48,6 +50,7 @@ type MeRow = {
   phone: string | null;
   is_active: boolean;
   role_key: string;
+  role_keys?: string[] | null;
   role_name: string;
   kind: Kind;
   department: string | null;
@@ -100,6 +103,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     fullName: me.full_name,
     phone: me.phone,
     roleKey: me.role_key,
+    roleKeys: me.role_keys ?? [me.role_key],
     roleName: me.role_name,
     kind: me.kind,
     isAdmin: me.kind === "admin",
