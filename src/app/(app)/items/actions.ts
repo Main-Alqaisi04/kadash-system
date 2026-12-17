@@ -199,23 +199,6 @@ export async function itemLocationsAction(itemId: string): Promise<ActionResult<
   }
 }
 
-export type ToolInput = { itemId: string; serialNo: string; condition: "new" | "used" | "damaged" | "lost"; notes: string };
-
-export async function addToolAction(input: ToolInput): Promise<ActionResult> {
-  return userAction(canEditCatalog, async ({ supabase }) => {
-    if (!input.itemId) throw new ActionError("اختر المادة");
-    const serial = t(input.serialNo);
-    if (!serial) throw new ActionError("اكتب الرقم التسلسلي");
-    check(await supabase.from("tools").insert({ item_id: input.itemId, serial_no: serial, condition: input.condition, notes: t(input.notes) || null }));
-  });
-}
-
-export async function deleteToolAction(id: string): Promise<ActionResult> {
-  return userAction(canEditCatalog, async ({ supabase }) => {
-    check(await supabase.from("tools").delete().eq("id", id));
-  });
-}
-
 // V2 B1/B4: groups, review of items typed on the spot, balance correction ----------------------------------------------
 export async function saveGroupAction(input: { id?: string; name: string }): Promise<ActionResult> {
   return userAction(canEditCatalog, async ({ supabase }) => {
