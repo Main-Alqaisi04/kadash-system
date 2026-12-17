@@ -11,9 +11,10 @@ async function Content({ params }: { params: PageProps<"/c/[token]/request">["pa
   const [link, company] = await Promise.all([findLink(token), companyName()]);
   if (!link) return <PortalNotice company={company} title="الرابط غير صالح" text="هذا الرابط غير صالح أو انتهت صلاحيته." />;
   const cfg = await portalConfig();
+  const fixed = link.apartment ?? null;
   return (
     <PortalShell company={company}>
-      <RequestForm token={token} projects={cfg.projects} problemTypes={cfg.problemTypes} siteKey={cfg.turnstileSiteKey} />
+      <RequestForm token={token} fixed={fixed} projects={cfg.projects} problemTypes={cfg.problemTypes} siteKey={cfg.turnstileSiteKey} />
     </PortalShell>
   );
 }

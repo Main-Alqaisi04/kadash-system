@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Building2, FileDown, HardHat, Layers, Pencil, Plus, Printer, Trash2, Users, X } from "lucide-react";
+import { ArrowRight, Building2, FileDown, HardHat, Layers, Pencil, Plus, Printer, QrCode, Trash2, Users, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Field, FormSheet } from "@/components/common/form-sheet";
 import { EmptyState } from "@/components/common/states";
@@ -101,12 +101,20 @@ export function ProjectDetail({
             {project.location ? ` · ${project.location}` : ""} · مدير المشروع: {project.managerName ?? "غير محدد"}
           </p>
         </div>
-        {canEdit && (
-          <Button variant="outline" onClick={() => setEditOpen(true)}>
-            <Pencil />
-            تعديل المشروع
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {isAdmin && (
+            <Link href={`/projects/${project.id}/qr`} className={buttonVariants({ variant: "outline" })}>
+              <QrCode />
+              ملصقات QR للشقق
+            </Link>
+          )}
+          {canEdit && (
+            <Button variant="outline" onClick={() => setEditOpen(true)}>
+              <Pencil />
+              تعديل المشروع
+            </Button>
+          )}
+        </div>
       </div>
 
       <Tabs value={tab} onValueChange={changeTab} className="gap-4">
