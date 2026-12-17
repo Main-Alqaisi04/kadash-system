@@ -17,6 +17,7 @@ export const getTrackedCycles = cache(async (): Promise<TrackedCycle[]> => {
     .from("evaluation_cycles")
     .select("id, name, short_name, ends_on, evaluations(id, status, users!evaluations_employee_id_fkey(full_name))")
     .eq("status", "open")
+    .is("hidden_at", null)
     .order("sent_at", { ascending: false })
     .limit(12);
   type Db = { id: string; name: string; short_name: string | null; ends_on: string; evaluations: { id: string; status: string; users: { full_name: string } | null }[] };

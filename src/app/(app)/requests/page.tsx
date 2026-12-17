@@ -61,7 +61,7 @@ export default async function Page({ searchParams }: PageProps<"/requests">) {
   const canNew = user.isAdmin || user.access.has("projects.requests");
   const supabase = await createClient();
   const [[targets, items, receivers, { data: whs }], { data: ap }, { count: waiting }] = await Promise.all([
-    canNew ? Promise.all([getRequestTargets(), getItemOptions(true), getReceivers(), supabase.from("warehouses").select("id, name, kind, keeper_id").eq("active", true).order("name")]) : Promise.resolve([[] as Awaited<ReturnType<typeof getRequestTargets>>, [] as Awaited<ReturnType<typeof getItemOptions>>, [] as Awaited<ReturnType<typeof getReceivers>>, { data: [] as { id: string; name: string; kind: string; keeper_id: string | null }[] }] as const),
+    canNew ? Promise.all([getRequestTargets(), getItemOptions(true), getReceivers(), supabase.from("warehouses").select("id, name, kind, keeper_id, warehouse_keepers(user_id)").eq("active", true).order("name")]) : Promise.resolve([[] as Awaited<ReturnType<typeof getRequestTargets>>, [] as Awaited<ReturnType<typeof getItemOptions>>, [] as Awaited<ReturnType<typeof getReceivers>>, { data: [] as { id: string; name: string; kind: string; keeper_id: string | null; warehouse_keepers: { user_id: string }[] }[] }] as const),
     supabase.from("settings").select("value").eq("key", "approvals").maybeSingle(),
     supabase.from("tasks").select("id", { count: "exact", head: true }).eq("assignee_id", user.id).eq("type", "approval").eq("status", "open"),
   ]);
@@ -74,7 +74,7 @@ export default async function Page({ searchParams }: PageProps<"/requests">) {
     ["all", "الكل"],
   ];
   const sendTo = {
-    warehouses: ((whs ?? []) as { id: string; name: string; kind: string; keeper_id: string | null }[]).filter((w) => w.keeper_id).map((w) => ({ id: w.keeper_id as string, label: w.name, main: w.kind === "main" })),
+    warehouses: ((whs ?? []) as unknown as { id: string; name: string; kind: string; keeper_id: string | null; warehouse_keepers: { user_id: string }[] }[]).map((w) => ({ id: w.warehouse_keepers[0]?.user_id ?? w.keeper_id ?? "", label: w.name, main: w.kind === "main" })).filter((w) => w.id),
     people: receivers.filter((r) => r.kind === "user").map((r) => ({ id: r.ref, name: r.label, role: r.sub })),
   };
   return (

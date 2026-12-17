@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Inbox } from "lucide-react";
+import { ArchiveLink } from "@/components/common/archive-link";
 import { CardListSkeleton, EmptyState, PageHeader } from "@/components/common/states";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { InternalTicket } from "@/components/maintenance/internal-ticket";
@@ -23,8 +24,8 @@ const TABS = [
   ["all", "الكل"],
 ] as const;
 
-async function List({ status, urgent, late }: { status: string; urgent: boolean; late: boolean }) {
-  const rows = await listTickets({ status: status === "all" ? undefined : status, urgent, late });
+async function List({ status, urgent, late, archived }: { status: string; urgent: boolean; late: boolean; archived: boolean }) {
+  const rows = await listTickets({ status: status === "all" ? undefined : status, urgent, late, archived });
   // portal tickets with an unmatched apartment first: they need a human
   rows.sort((a, b) => Number(b.matchStatus === "unmatched" && b.status === "new") - Number(a.matchStatus === "unmatched" && a.status === "new"));
   if (!rows.length) return <EmptyState icon={Inbox} title="لا توجد تذاكر" description="تصل هنا طلبات الزبائن من البوابة والطلبات الداخلية." />;
@@ -43,6 +44,7 @@ export default async function Page({ searchParams }: PageProps<"/maintenance">) 
   const status = typeof sp.status === "string" ? sp.status : "open";
   const urgent = sp.priority === "urgent";
   const late = sp.late === "1";
+  const archived = sp.archived === "1";
   const supabase = await createClient();
   const [projects, { data: setting }] = await Promise.all([listProjects(), supabase.from("settings").select("value").eq("key", "maintenance").maybeSingle()]);
   const types = ((setting?.value as { problem_types?: string[] } | null)?.problem_types ?? []).filter(Boolean);
@@ -63,8 +65,9 @@ export default async function Page({ searchParams }: PageProps<"/maintenance">) 
           ))}
         </div>
       </div>
+      <ArchiveLink base="/maintenance" on={archived} />
       <Suspense fallback={<CardListSkeleton count={3} />}>
-        <List status={status} urgent={urgent} late={late} />
+        <List status={status} urgent={urgent} late={late} archived={archived} />
       </Suspense>
     </>
   );

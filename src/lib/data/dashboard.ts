@@ -212,6 +212,7 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
       .from("evaluation_cycles")
       .select("id, name, ends_on, status, created_at, evaluations(status, final_color)")
       .eq("status", "open")
+      .is("hidden_at", null)
       .order("created_at", { ascending: false })
       .limit(5);
     const cycles = (data ?? []) as unknown as { id: string; name: string; ends_on: string; evaluations: { status: string; final_color: string | null }[] }[];
@@ -237,8 +238,8 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
   async customers() {
     const supabase = await createClient();
     const [{ data: fb }, { data: tk }] = await Promise.all([
-      supabase.from("customer_feedback").select("id, kind, name, satisfied, is_read, match_status, created_at, projects(name)").order("created_at", { ascending: false }).limit(300),
-      supabase.from("maintenance_tickets").select("id, match_status, status").eq("source", "portal").not("status", "in", "(closed)"),
+      supabase.from("customer_feedback").select("id, kind, name, satisfied, is_read, match_status, created_at, projects(name)").is("hidden_at", null).order("created_at", { ascending: false }).limit(300),
+      supabase.from("maintenance_tickets").select("id, match_status, status").eq("source", "portal").is("hidden_at", null).not("status", "in", "(closed)"),
     ]);
     const f = (fb ?? []) as unknown as { id: string; kind: string; name: string | null; satisfied: boolean; is_read: boolean; match_status: string; created_at: string; projects: { name: string } | null }[];
     const t = (tk ?? []) as { match_status: string; status: string }[];

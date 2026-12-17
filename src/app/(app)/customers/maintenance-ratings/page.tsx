@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ExportMenu } from "@/components/common/export-menu";
+import { ArchiveLink } from "@/components/common/archive-link";
 import { PageHeader } from "@/components/common/states";
 import { FeedbackBoard } from "@/components/customers/feedback-board";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,7 +15,7 @@ export default async function Page({ searchParams }: PageProps<"/customers/maint
   await requireScreen("customers.maintenance_ratings");
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-  const [rows, projects] = await Promise.all([listFeedback("maintenance", { project: one("project"), satisfied: one("satisfied"), from: one("from"), to: one("to"), unread: one("unread"), id: one("id") }), listProjects()]);
+  const [rows, projects] = await Promise.all([listFeedback("maintenance", { project: one("project"), satisfied: one("satisfied"), from: one("from"), to: one("to"), unread: one("unread"), id: one("id"), archived: one("archived") === "1" }), listProjects()]);
   return (
     <>
       <PageHeader title="تقييمات الصيانة" description="تقييم الزبون لكل تذكرة بعد الإنجاز." actions={<ExportMenu section="ratings" />} />

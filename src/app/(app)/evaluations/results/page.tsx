@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Gauge } from "lucide-react";
+import { ArchiveLink } from "@/components/common/archive-link";
 import { CardListSkeleton, EmptyState, PageHeader } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/status-badge";
 import { requireScreen } from "@/lib/auth";
@@ -12,8 +13,8 @@ import { formatDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "نتائج التقييم" };
 
-async function List() {
-  const cycles = await listCycles();
+async function List({ archived }: { archived: boolean }) {
+  const cycles = await listCycles(archived);
   if (!cycles.length) return <EmptyState icon={Gauge} title="لا توجد دورات تقييم" description="أرسل فورماً معتمداً من «بناء الفورمات» لتبدأ دورة." />;
   return (
     <div className="space-y-3">
@@ -49,15 +50,15 @@ async function List() {
   );
 }
 
-export default async function Page() {
+export default async function Page({ searchParams }: PageProps<"/evaluations/results">) {
   await requireScreen("evaluations.results");
+  const archived = (await searchParams).archived === "1";
   return (
     <>
       <PageHeader title="نتائج التقييم" description="كل الدورات ونسبة الإنجاز. افتح دورة لترى كل المراحل والنتيجة النهائية بالألوان." actions={<ExportMenu section="evaluations" />} />
-      <div className="mb-3">
-      </div>
+      <ArchiveLink base="/evaluations/results" on={archived} />
       <Suspense fallback={<CardListSkeleton count={3} />}>
-        <List />
+        <List archived={archived} />
       </Suspense>
     </>
   );

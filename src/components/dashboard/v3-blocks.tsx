@@ -81,7 +81,7 @@ export async function TodayMovement() {
 /** Late maintenance reports (past their target time, still open). */
 export async function LateMaintenance() {
   const s = await createClient();
-  const { data } = await s.from("maintenance_tickets").select("id, ticket_no, problem_type, due_at, status").lt("due_at", new Date().toISOString()).in("status", ["new", "assigned", "in_progress"]).order("due_at").limit(5);
+  const { data } = await s.from("maintenance_tickets").select("id, ticket_no, problem_type, due_at, status").is("hidden_at", null).lt("due_at", new Date().toISOString()).in("status", ["new", "assigned", "in_progress"]).order("due_at").limit(5);
   return (
     <section aria-label="بلاغات صيانة متأخرة" className="rounded-xl border bg-card p-3 shadow-card">
       <div className="mb-1.5 flex items-center justify-between">

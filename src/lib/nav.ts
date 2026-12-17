@@ -1,4 +1,5 @@
 import {
+  Eraser,
   ArrowDownToLine,
   ArrowLeftRight,
   ArrowUpFromLine,
@@ -119,6 +120,7 @@ export const SCREENS = [
   { key: "admin.opening", group: "admin", label: "الرصيد الافتتاحي", href: "/opening", icon: FileSpreadsheet, phase: 2, adminOnly: true },
   { key: "admin.messages", group: "admin", label: "الرسائل", href: "/messages", icon: MessageSquare, phase: 13, adminOnly: true },
   { key: "admin.audit", group: "admin", label: "سجل التعديلات", href: "/audit", icon: FileClock, phase: 1, adminOnly: true },
+  { key: "admin.cleanup", group: "admin", label: "تنظيف البيانات", href: "/cleanup", icon: Eraser, phase: 13, adminOnly: true },
   { key: "admin.history", group: "admin", label: "السجل (History)", href: "/history", icon: History, phase: 8 },
 ] as const satisfies readonly Screen[];
 

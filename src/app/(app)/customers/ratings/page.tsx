@@ -1,6 +1,7 @@
 import { ExportMenu } from "@/components/common/export-menu";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArchiveLink } from "@/components/common/archive-link";
 import { PageHeader } from "@/components/common/states";
 import { FeedbackBoard } from "@/components/customers/feedback-board";
 import { buttonVariants } from "@/components/ui/button";
@@ -16,7 +17,7 @@ export default async function Page({ searchParams }: PageProps<"/customers/ratin
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const [rows, projects, targets] = await Promise.all([
-    listFeedback("apartment", { project: one("project"), satisfied: one("satisfied"), apartment: one("apartment"), from: one("from"), to: one("to"), unread: one("unread"), id: one("id") }),
+    listFeedback("apartment", { project: one("project"), satisfied: one("satisfied"), apartment: one("apartment"), from: one("from"), to: one("to"), unread: one("unread"), id: one("id"), archived: one("archived") === "1" }),
     listProjects(),
     getRequestTargets(),
   ]);
@@ -24,6 +25,7 @@ export default async function Page({ searchParams }: PageProps<"/customers/ratin
   return (
     <>
       <PageHeader title="تقييمات الشقق" description="تقييمات الزبائن القادمة من البوابة." actions={<ExportMenu section="ratings" />} />
+      <ArchiveLink base="/customers/ratings" on={one("archived") === "1"} />
       <form className="my-3 flex flex-wrap items-end gap-2" action="/customers/ratings">
         <select name="project" defaultValue={one("project")} aria-label="المشروع" className="h-12 rounded-md border bg-transparent px-3 md:h-10">
           <option value="">كل المشاريع</option>
