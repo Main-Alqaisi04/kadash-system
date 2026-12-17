@@ -4,7 +4,7 @@ import type { StatusTone } from "@/components/common/status-badge";
 
 export type ProjectStatus = "active" | "paused" | "done";
 export type ApartmentStatus = "under_construction" | "ready" | "handed_over";
-export type ItemClass = "consumable" | "asset" | "tool";
+export type ItemClass = "consumable" | "tool";
 
 export const PROJECT_STATUS_UI: Record<ProjectStatus, { label: string; tone: StatusTone }> = {
   active: { label: "نشط", tone: "success" },
@@ -18,10 +18,9 @@ export const APARTMENT_STATUS_UI: Record<ApartmentStatus, { label: string; tone:
   handed_over: { label: "مُسلَّمة", tone: "neutral" },
 };
 
-/** Consumables are consumed (Phase 5 waste controls); assets and tools are handed over and returned (decision 62). */
+/** Consumables are consumed (Phase 5 waste controls); tools (عدة) are handed over and returned (decision 62). */
 export const ITEM_CLASS_UI: Record<ItemClass, { label: string; tone: StatusTone }> = {
-  consumable: { label: "مستهلكة", tone: "info" },
-  asset: { label: "أصل", tone: "neutral" },
+  consumable: { label: "مواد", tone: "info" },
   tool: { label: "عدة", tone: "warning" },
 };
 

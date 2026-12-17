@@ -34,7 +34,7 @@ const GROUP_ICONS: [RegExp, LucideIcon][] = [
 ];
 export const groupIcon = (name: string): LucideIcon => GROUP_ICONS.find(([re]) => re.test(name))?.[1] ?? Layers;
 
-const isTool = (o?: PickOption) => o?.itemClass === "tool" || o?.itemClass === "asset";
+const isTool = (o?: PickOption) => o?.itemClass === "tool";
 const kindOf = (o: PickOption): "tool" | "consumable" => (isTool(o) ? "tool" : "consumable");
 /**
  * V3 R1-E: ONE picker for every custody form.

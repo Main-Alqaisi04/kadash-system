@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/common/states";
 import { requireAdmin } from "@/lib/auth";
 import { listUsers } from "@/lib/data/admin";
-import { listItems, listUnits } from "@/lib/data/items";
+import { listGroups, listItems, listUnits } from "@/lib/data/items";
 import { listParties, listProjects, listWarehouses, userProjectLinks } from "@/lib/data/projects";
 import type { Directory } from "@/lib/import/custody-layout";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "الرصيد الافتتاحي" };
 export default async function OpeningPage() {
   await requireAdmin();
   const supabase = await createClient();
-  const [units, items, projects, users, links, parties, warehouses, { data: imports }] = await Promise.all([
+  const [units, items, projects, users, links, parties, warehouses, { data: imports }, groups] = await Promise.all([
     listUnits(),
     listItems(),
     listProjects(),
@@ -25,6 +25,7 @@ export default async function OpeningPage() {
       .from("opening_imports")
       .select("id, file_name, as_of_date, items_created, holders_count, lines_count, created_at, created_by, reversed_at, reverse_reason")
       .order("created_at", { ascending: false }),
+    listGroups(),
   ]);
 
   const projectIds = new Map<string, Set<string>>();
@@ -88,6 +89,7 @@ export default async function OpeningPage() {
         directory={directory}
         roleOf={Object.fromEntries(users.map((u) => [u.id, u.roleName]))}
         history={history}
+        groups={groups.map((g) => ({ id: g.id, name: g.name }))}
       />
     </>
   );

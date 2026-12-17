@@ -119,7 +119,7 @@ export function DeliveryFlow({
       )}
       {rec.element}
       <ItemPicker options={options} lines={lines} onChange={setLines} fromBalance={false} recent={recent} kits={kits} />
-      <ToolCheck tools={chosen.map((l) => options.find((o) => o.itemId === l.itemId)).filter((o): o is PickOption => !!o && (o.itemClass === "tool" || o.itemClass === "asset")).map((o) => ({ itemId: o.itemId, name: o.name }))} />
+      <ToolCheck tools={chosen.map((l) => options.find((o) => o.itemId === l.itemId)).filter((o): o is PickOption => !!o && (o.itemClass === "tool")).map((o) => ({ itemId: o.itemId, name: o.name }))} />
       <Input aria-label="ملاحظة" placeholder="ملاحظة (اختياري)" className="h-12" value={notes} onChange={(e) => setNotes(e.target.value)} />
       {error && <p role="alert" className="rounded-md bg-danger/10 p-3 text-danger">{error}</p>}
       <StickyBar>

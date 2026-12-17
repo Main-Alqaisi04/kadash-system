@@ -30,7 +30,7 @@ async function External() {
     supabase.from("items").select("id, name, item_class, units(name, allow_decimal), item_groups(name)").eq("active", true).order("name"),
     supabase.from("units").select("id, name").eq("active", true).order("sort"),
   ]);
-  type It = { id: string; name: string; item_class: "consumable" | "asset" | "tool"; units: { name: string; allow_decimal: boolean } | null; item_groups: { name: string } | null };
+  type It = { id: string; name: string; item_class: "consumable" | "tool"; units: { name: string; allow_decimal: boolean } | null; item_groups: { name: string } | null };
   const options = ((items ?? []) as unknown as It[]).map((i) => ({ itemId: i.id, name: i.name, unit: i.units?.name ?? "", decimal: !!i.units?.allow_decimal, group: i.item_groups?.name, itemClass: i.item_class }));
   if (!(parties ?? []).length) return null;
   return (

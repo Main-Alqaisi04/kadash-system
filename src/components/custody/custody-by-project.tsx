@@ -53,7 +53,7 @@ export async function CustodyByProject({ userId, self }: { userId: string; self:
                     <StatusBadge tone={CONDITION_UI[r.condition].tone} className="h-6 text-xs">
                       {CONDITION_UI[r.condition].label}
                     </StatusBadge>
-                    {r.itemClass !== "asset" && (
+                    {r.itemClass !== "tool" && (
                       <StatusBadge tone={ITEM_CLASS_UI[r.itemClass].tone} className="h-6 text-xs">
                         {ITEM_CLASS_UI[r.itemClass].label}
                       </StatusBadge>

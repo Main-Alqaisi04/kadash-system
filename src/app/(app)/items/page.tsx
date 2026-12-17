@@ -18,7 +18,7 @@ export default async function ItemsPage({ searchParams }: PageProps<"/items">) {
     <>
       <PageHeader
         title="المواد"
-        description={`${items.length} مادة. المستهلكة تُصرف وتُستهلك، والأصول والعدة تُسلَّم وتُرجَع.`}
+        description={`${items.length} مادة. «مواد» تُصرف وتُستهلك، و«عدة» تُسلَّم وتُرجَع.`}
       />
       <ItemsView
         items={items}

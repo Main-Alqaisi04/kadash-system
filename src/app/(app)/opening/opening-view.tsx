@@ -22,7 +22,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MAX_FILE_BYTES, readGrids, sha256, XLSX_ACCEPT } from "@/lib/excel";
+import { downloadXlsx, MAX_FILE_BYTES, readGrids, sha256, XLSX_ACCEPT } from "@/lib/excel";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import {
   autoMatch,
@@ -45,6 +45,7 @@ import {
   createContractorAction,
   createProjectQuickAction,
   importOpeningAction,
+  setImportClassAction,
   reverseOpeningAction,
   type ImportResult,
 } from "./actions";
@@ -75,12 +76,14 @@ export function OpeningView({
   directory,
   roleOf,
   history,
+  groups = [],
 }: {
   units: UnitRow[];
   items: ExistingItem[];
   directory: Directory;
   roleOf: Record<string, string>;
   history: ImportHistory[];
+  groups?: { id: string; name: string }[];
 }) {
   const [file, setFile] = useState<Loaded | null>(null);
   const [reading, setReading] = useState(false);
@@ -91,6 +94,8 @@ export function OpeningView({
   const [skipErrors, setSkipErrors] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [flex, setFlex] = useState<{ name: string; hash: string; grids: Grid[]; importedAt: string | null } | null>(null);
+  const [cls, setCls] = useState<"tool" | "consumable">("tool");
+  const [groupId, setGroupId] = useState("");
   const [pending, run] = useAction();
 
   async function onFile(f: File | undefined) {
@@ -155,7 +160,9 @@ export function OpeningView({
     run(
       () => importOpeningAction(payload),
       (d) => `تم الاستيراد: ${d?.lines ?? 0} سطر عند ${d?.holders ?? 0} حائز`,
-      (d) => {
+      async (d) => {
+        // the new items start as عدة: apply the type / group the admin chose before importing
+        if (d && (cls !== "tool" || groupId)) await setImportClassAction(d.import_id, cls, groupId || null);
         setResult(d ?? null);
         setFile(null);
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -182,6 +189,13 @@ export function OpeningView({
             <span className={buttonVariants({ variant: "outline" })}>اختيار ملف</span>
             <input type="file" accept={XLSX_ACCEPT} className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            ما عندك ملف جاهز؟
+            <button type="button" className="font-medium text-primary underline" onClick={() => downloadXlsx("قالب-الاستيراد.xlsx", [{ name: "المواد", rows: [["الاسم", "الوحدة", "الكمية"], ["مثال: مفك براغي", "حبة", 5]] }])}>
+              نزّل قالباً فارغاً
+            </button>
+            (أعمدة الاسم والوحدة والكمية) وعبّئه ثم ارفعه هنا.
+          </p>
           {fileError && <Alert tone="danger">{fileError}</Alert>}
           {flex?.importedAt && <Alert tone="danger">هذا الملف استُورد بتاريخ {formatDateTime(flex.importedAt)}. اعكس الاستيراد السابق من السجل أدناه لإعادته.</Alert>}
           {flex && !flex.importedAt && (
@@ -249,8 +263,28 @@ export function OpeningView({
           </section>
 
           <section className="space-y-3">
+            <StepTitle n={3} title="نوع المواد الجديدة ومجموعتها" />
+            <p className="text-muted-foreground">يُطبَّق على المواد التي ستُنشأ من هذا الملف فقط. يمكنك تغيير أي مادة لاحقاً من صفحة المواد.</p>
+            <div className="grid max-w-md gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="نوع المواد الجديدة">
+                {([["tool", "عدة"], ["consumable", "مواد"]] as const).map(([k, l]) => (
+                  <button key={k} type="button" role="radio" aria-checked={cls === k} onClick={() => setCls(k)} className={cn("h-12 rounded-lg border-2 font-bold", cls === k ? "border-primary bg-primary-soft text-primary" : "bg-card")}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <select aria-label="مجموعة المواد الجديدة" value={groupId} onChange={(e) => setGroupId(e.target.value)} className="h-12 rounded-md border bg-transparent px-3 text-base">
+                <option value="">بدون مجموعة</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>{g.name}</option>
+                ))}
+              </select>
+            </div>
+          </section>
+
+          <section className="space-y-3">
             <StepTitle
-              n={3}
+              n={4}
               title="ربط الأعمدة"
               badge={`${file.layout.columns.filter((c) => mapping[c.id]).length}/${file.layout.columns.length}`}
               tone={file.layout.columns.some((c) => !mapping[c.id] && usedColumns.get(c.id)) ? "danger" : "success"}
@@ -270,7 +304,7 @@ export function OpeningView({
 
           <section className="space-y-3">
             <StepTitle
-              n={4}
+              n={5}
               title="الوحدات"
               badge={validation.unknownUnits.length ? `${unresolvedUnits.length} بانتظار القرار` : "كلها معروفة"}
               tone={unresolvedUnits.length ? "danger" : "success"}
@@ -293,7 +327,7 @@ export function OpeningView({
           </section>
 
           <section className="space-y-3">
-            <StepTitle n={5} title="الصفوف" badge={`${formatNumber(validation.lines.length)}`} tone={t.errors ? "danger" : "success"} />
+            <StepTitle n={6} title="الصفوف" badge={`${formatNumber(validation.lines.length)}`} tone={t.errors ? "danger" : "success"} />
             {t.totalMismatches > 0 && <Alert tone="warning">{t.totalMismatches} صفوف لا يطابق فيها &quot;المجموع&quot; مجموع الأعمدة.</Alert>}
             <PreviewTable
               columns={["الورقة", "الوصف", "الرقم", "العمود", "الكمية", "الوحدة", "الحالة"]}

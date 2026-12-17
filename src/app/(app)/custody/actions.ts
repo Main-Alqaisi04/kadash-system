@@ -247,7 +247,7 @@ export async function receiveExternalAction(input: { partyId: string; lines: Lin
   });
 }
 
-export async function createPendingItemAction(input: { name: string; unitId: string; itemClass: "consumable" | "asset" | "tool" }): Promise<ActionResult<string>> {
+export async function createPendingItemAction(input: { name: string; unitId: string; itemClass: "consumable" | "tool" }): Promise<ActionResult<string>> {
   return userAction(everyone, async ({ supabase }) => {
     if (!text(input.name)) throw new ActionError("اكتب اسم المادة.");
     if (!input.unitId) throw new ActionError("اختر الوحدة.");

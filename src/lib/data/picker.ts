@@ -72,7 +72,7 @@ export async function getIssueCatalog(holderId: string | null): Promise<import("
     m[s.condition] = (m[s.condition] ?? 0) + Number(s.qty);
     bal.set(s.item_id, m);
   }
-  type Row = { id: string; name: string; item_class: "consumable" | "asset" | "tool"; units: { name: string; allow_decimal: boolean } | null; item_groups: { name: string } | null };
+  type Row = { id: string; name: string; item_class: "consumable" | "tool"; units: { name: string; allow_decimal: boolean } | null; item_groups: { name: string } | null };
   return ((items ?? []) as unknown as Row[]).map((i) => ({
     itemId: i.id,
     name: i.name,

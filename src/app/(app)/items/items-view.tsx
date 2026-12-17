@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, FileDown, FileUp, PackageOpen, Plus, Search, X } from "lucide-react";
+import Link from "next/link";
+import { FileDown, FileUp, PackageOpen, Plus, Search, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/status-badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -16,9 +17,8 @@ import { downloadXlsx } from "@/lib/excel";
 import { formatNumber } from "@/lib/format";
 import { ITEM_CLASS_UI, type ItemClass } from "@/lib/ui-labels";
 import { useAction } from "@/lib/use-action";
-import { setItemsActiveAction, setItemsClassAction } from "./actions";
+import { setItemsActiveAction, setItemsClassAction, setItemsGroupAction } from "./actions";
 import { ItemSheet } from "./item-sheet";
-import { ItemsImport, downloadTemplate } from "./items-import";
 import { GroupsTab, ReviewTab } from "./groups-tab";
 import { KitsTab } from "./kits-tab";
 import type { Kit } from "@/lib/data/picker";
@@ -58,7 +58,6 @@ export function ItemsView({
   const [active, setActive] = useState("active");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sheet, setSheet] = useState<ItemRow | "new" | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
   const [confirmOff, setConfirmOff] = useState(false);
   const [pending, run] = useAction();
 
@@ -97,7 +96,7 @@ export function ItemsView({
         name: "المواد",
         widths: [12, 40, 10, 16, 8, 12, 12, 10, 8],
         rows: [
-          ["الرمز", "الاسم", "النوع", "الفئة", "الوحدة", "الشكل", "المقاس", "الرصيد", "نشط"],
+          ["الرمز", "الاسم", "النوع", "المجموعة", "الوحدة", "الشكل", "المقاس", "الرصيد", "نشط"],
           ...filtered.map((i) => [
             i.code,
             i.name,
@@ -151,14 +150,10 @@ export function ItemsView({
                 <Plus />
                 إضافة مادة
               </Button>
-              <Button variant="outline" onClick={() => downloadTemplate(units)}>
-                <Download />
-                تنزيل القالب
-              </Button>
-              <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <Link href="/opening" className={buttonVariants({ variant: "outline" })}>
                 <FileUp />
                 استيراد من Excel
-              </Button>
+              </Link>
             </>
           )}
           {canExport && (
@@ -168,6 +163,7 @@ export function ItemsView({
             </Button>
           )}
         </div>
+        {canEdit && <p className="text-sm text-muted-foreground">«استيراد من Excel»: ارفع ملفاً جاهزاً (وفيها قالب فارغ تعبّئه) وتُنشأ المواد وأرصدتها.</p>}
 
         <div className="flex flex-wrap gap-2 text-sm">
           {CLASSES.map((c) => (
@@ -180,11 +176,11 @@ export function ItemsView({
         <div className="grid gap-3 lg:grid-cols-[1fr_auto]">
           <div className="relative">
             <Search className="pointer-events-none absolute inset-y-0 start-3 my-auto size-5 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالاسم أو الرمز أو الفئة" aria-label="بحث" className="ps-10" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالاسم أو الرمز أو المجموعة" aria-label="بحث" className="ps-10" />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:flex">
             <Filter label="النوع" value={cls} onChange={setCls} all="كل الأنواع" options={CLASSES.map((c) => [c, ITEM_CLASS_UI[c].label])} />
-            <Filter label="الفئة" value={cat} onChange={setCat} all="كل الفئات" options={categories.map((c) => [c, c])} />
+            <Filter label="المجموعة" value={cat} onChange={setCat} all="كل المجموعات" options={categories.map((c) => [c, c])} />
             <Filter label="الوحدة" value={unit} onChange={setUnit} all="كل الوحدات" options={units.map((u) => [u.id, u.name])} />
             <Filter
               label="الحالة"
@@ -200,7 +196,7 @@ export function ItemsView({
         </div>
 
         {canEdit && ids.length > 0 && (
-          <div className="sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-primary-soft p-2 shadow-sm">
+          <div className="sticky top-[76px] z-20 flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-primary-soft p-2 shadow-sm">
             <span className="px-2 font-medium">{ids.length} محددة</span>
             <Select
               value=""
@@ -215,6 +211,18 @@ export function ItemsView({
                 {CLASSES.map((c) => (
                   <SelectItem key={c} value={c}>
                     {ITEM_CLASS_UI[c].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value="" onValueChange={(g) => run(() => setItemsGroupAction(ids, g), (n) => `تم تغيير مجموعة ${n} مادة إلى ${g}`, () => setSelected(new Set()))}>
+              <SelectTrigger className="w-44 bg-card" aria-label="تغيير المجموعة إلى" disabled={pending}>
+                <SelectValue placeholder="تغيير المجموعة إلى…" />
+              </SelectTrigger>
+              <SelectContent>
+                {groups.map((g) => (
+                  <SelectItem key={g.id} value={g.name}>
+                    {g.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -279,7 +287,7 @@ export function ItemsView({
                     <TableHead>الرمز</TableHead>
                     <TableHead>الاسم</TableHead>
                     <TableHead>النوع</TableHead>
-                    <TableHead>الفئة</TableHead>
+                    <TableHead>المجموعة</TableHead>
                     <TableHead>الوحدة</TableHead>
                     <TableHead>الرصيد</TableHead>
                     <TableHead>الحالة</TableHead>
@@ -359,7 +367,6 @@ export function ItemsView({
           onClose={() => setSheet(null)}
         />
       )}
-      {importOpen && <ItemsImport units={units} items={items} onClose={() => setImportOpen(false)} />}
       <ConfirmDialog
         open={confirmOff}
         onOpenChange={setConfirmOff}

@@ -124,13 +124,15 @@ export function ItemSheet({
                 </SelectContent>
               </Select>
             </Field>
-            <Field id="i-cat" label="الفئة">
-              <Input id="i-cat" list="item-categories" value={v.category} onChange={(e) => set("category", e.target.value)} placeholder="كهرباء، سباكة…" />
-              <datalist id="item-categories">
-                {categories.map((c) => (
-                  <option key={c} value={c} />
+            <Field id="i-cat" label="المجموعة">
+              <Input id="i-cat" value={v.category} onChange={(e) => set("category", e.target.value)} placeholder="كهرباء، سباكة…" />
+              <div className="mt-2 flex flex-wrap gap-1.5" aria-label="المجموعات">
+                {categories.slice(0, 12).map((c) => (
+                  <button key={c} type="button" onClick={() => set("category", c)} className={"h-9 rounded-full border px-3 text-sm " + (v.category === c ? "border-primary bg-primary-soft text-primary" : "bg-card")}>
+                    {c}
+                  </button>
                 ))}
-              </datalist>
+              </div>
             </Field>
             <Field id="i-shape" label="الشكل">
               <Input id="i-shape" value={v.shape} onChange={(e) => set("shape", e.target.value)} />

@@ -46,3 +46,12 @@ export async function reverseOpeningAction(id: string, reason: string): Promise<
     return data as number;
   });
 }
+
+/** After an import: the type / group the admin chose for the items that import created. */
+export async function setImportClassAction(importId: string, itemClass: "tool" | "consumable", groupId: string | null): Promise<ActionResult<number>> {
+  return adminAction(async ({ supabase }) => {
+    if (!["tool", "consumable"].includes(itemClass)) throw new ActionError("نوع غير صالح");
+    const { data } = check(await supabase.rpc("set_import_class", { p_import: importId, p_class: itemClass, p_group: groupId }));
+    return data as number;
+  });
+}

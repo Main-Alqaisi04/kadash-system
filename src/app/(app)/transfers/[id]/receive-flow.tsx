@@ -88,7 +88,7 @@ export function ReceiveFlow({ t }: { t: TransferDetail }) {
             </li>
           ))}
         </ul>
-        <ToolCheck tools={t.lines.filter((l) => l.cls === "tool" || l.cls === "asset").map((l) => ({ itemId: l.itemId, name: l.name }))} />
+        <ToolCheck tools={t.lines.filter((l) => l.cls === "tool").map((l) => ({ itemId: l.itemId, name: l.name }))} />
         <StickyBar>
           <Button size="block" variant="success" className="h-16 text-xl" disabled={pending} onClick={() => send("full")}>
             <CheckCheck className="size-6" />

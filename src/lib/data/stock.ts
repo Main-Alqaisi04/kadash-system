@@ -137,7 +137,7 @@ export async function getStock(opts: { holderIds?: string[]; itemId?: string } =
         itemId: r.item_id,
         itemCode: it?.code ?? "",
         itemName: it?.name ?? "—",
-        itemClass: it?.itemClass ?? "asset",
+        itemClass: it?.itemClass ?? "tool",
         unitName: it?.unitName ?? "",
         groupName: it?.groupName ?? null,
         condition: r.condition,
