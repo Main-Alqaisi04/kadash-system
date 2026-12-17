@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ExportMenu } from "@/components/common/export-menu";
-import { ArchiveLink } from "@/components/common/archive-link";
 import { PageHeader } from "@/components/common/states";
 import { FeedbackBoard } from "@/components/customers/feedback-board";
 import { buttonVariants } from "@/components/ui/button";

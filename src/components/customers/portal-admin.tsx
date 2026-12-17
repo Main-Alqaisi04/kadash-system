@@ -4,7 +4,6 @@ import { copyText } from "@/lib/clipboard";
 import { useState } from "react";
 import Link from "next/link";
 import { Copy, Pencil, Plus, QrCode, RefreshCw, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Field, FormSheet } from "@/components/common/form-sheet";
 import { Button, buttonVariants } from "@/components/ui/button";

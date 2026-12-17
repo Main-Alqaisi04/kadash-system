@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-html-link-for-pages -- file downloads, not pages */
 "use client";
 
 import { Download } from "lucide-react";

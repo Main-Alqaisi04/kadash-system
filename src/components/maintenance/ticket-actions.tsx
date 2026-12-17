@@ -3,7 +3,6 @@
 import { copyText } from "@/lib/clipboard";
 import { useEffect, useState } from "react";
 import { CheckCheck, Copy, Link2, MessageCircle, UserCheck } from "lucide-react";
-import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Field, FormSheet } from "@/components/common/form-sheet";
 import { Button } from "@/components/ui/button";
