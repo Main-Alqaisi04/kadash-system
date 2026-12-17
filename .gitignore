@@ -24,3 +24,6 @@ npm-debug.log*
 # real company files (test templates only, never commit)
 /data/
 .tmp/
+
+# screenshots of real data stay local (R1)
+/scripts/shots/FIX-R1/

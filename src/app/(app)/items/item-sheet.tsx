@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MapPin, Plus, Trash2, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -85,12 +86,18 @@ export function ItemSheet({
           ) : null
         }
       >
+        {item && (
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            <Link href={`/items/${item.id}/history`} className="flex h-11 items-center justify-center rounded-lg border font-medium hover:bg-muted">سجل المادة</Link>
+            <Link href={`/tools/where?item=${item.id}`} className="flex h-11 items-center justify-center rounded-lg border font-medium hover:bg-muted">وين هي؟</Link>
+          </div>
+        )}
         <fieldset disabled={ro} className="space-y-4">
           <Field id="i-name" label="الاسم" required error={error}>
             <Input id="i-name" value={v.name} onChange={(e) => set("name", e.target.value)} aria-invalid={!!error} />
           </Field>
-          <Field id="i-class" label="النوع" required hint="الأصول والعدة تُسلَّم وتُرجَع ولا تُستهلك. ضوابط الاستهلاك على المستهلكة فقط.">
-            <div role="radiogroup" aria-label="النوع" className="grid grid-cols-3 gap-2">
+          <Field id="i-class" label="النوع" required hint="العدة تُسلَّم وتُرجَع ولا تُستهلك. ضوابط الاستهلاك على المواد فقط.">
+            <div role="radiogroup" aria-label="النوع" className="grid grid-cols-2 gap-2">
               {CLASSES.map((c) => (
                 <button
                   key={c}

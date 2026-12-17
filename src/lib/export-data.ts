@@ -3,6 +3,7 @@ import { listCycles, listEvaluations } from "@/lib/data/evaluations";
 import { listFeedback } from "@/lib/data/customers";
 import { listTickets } from "@/lib/data/maintenance";
 import { listShortages } from "@/lib/data/shortages";
+import { getItemHistory } from "@/lib/data/item-history";
 import { getHolders, getStock, holdersOfUser } from "@/lib/data/stock";
 import type { CurrentUser } from "@/lib/auth";
 import { getRecentTransfers } from "@/lib/data/transfers";
@@ -97,4 +98,14 @@ export const SECTIONS: Record<string, { title: string; load: (p: Params, user: C
     },
   },
 };
-export const SECTION_KEYS = Object.keys(SECTIONS);
+SECTIONS["item-history"] = {
+  title: "سجل المادة",
+  load: async (p) => {
+    const id = p.get("item") ?? "";
+    const rows = /^[0-9a-f-]{36}$/i.test(id) ? await getItemHistory(id, { person: p.get("person") ?? "", project: p.get("project") ?? "", from: p.get("from") ?? "", to: p.get("to") ?? "" }, 1000) : [];
+    return { title: "سجل المادة", head: ["التاريخ", "النوع", "الرقم", "من", "إلى", "الكمية", "الوحدة", "الحالة", "ملاحظة"], rows: rows.map((e) => [d(e.at), e.type, e.docNo, e.from, e.to, e.qty, e.unit, e.status, e.note ?? ""]) };
+  },
+};
+SECTION_SCREEN["item-history"] = "projects.items";
+/** the sections «تنزيل الكل» exports (item history needs an item, so it is not part of it) */
+export const SECTION_KEYS = Object.keys(SECTIONS).filter((k) => k !== "item-history");

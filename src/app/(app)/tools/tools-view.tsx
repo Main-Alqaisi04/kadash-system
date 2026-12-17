@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Hammer, Search, TriangleAlert } from "lucide-react";
 import { EmptyState } from "@/components/common/states";
@@ -47,7 +48,7 @@ export function ToolsView({ rows }: { rows: ToolRow[] }) {
               <TableBody>
                 {filtered.map((r) => (
                   <TableRow key={r.itemId}>
-                    <TableCell className="max-w-96 font-medium whitespace-normal">{r.name}</TableCell>
+                    <TableCell className="max-w-96 font-medium whitespace-normal"><Link href={`/tools/where?item=${r.itemId}`} className="hover:underline">{r.name}</Link></TableCell>
                     <TableCell>{cell(r.people, r.unit)}</TableCell>
                     <TableCell>{cell(r.contractors, r.unit)}</TableCell>
                     <TableCell>{cell(r.bad, r.unit, true)}</TableCell>
@@ -59,7 +60,7 @@ export function ToolsView({ rows }: { rows: ToolRow[] }) {
           <ul className="space-y-2 md:hidden">
             {filtered.map((r) => (
               <li key={r.itemId} className="rounded-lg border bg-card px-3 py-2.5">
-                <p className="font-medium leading-snug">{r.name}</p>
+                <Link href={`/tools/where?item=${r.itemId}`} className="block font-medium leading-snug">{r.name}</Link>
                 <dl className="mt-1.5 grid grid-cols-3 gap-2 text-sm">
                   {([["الموظفون", r.people, false], ["المقاولون", r.contractors, false], ["تالفة/مفقودة", r.bad, true]] as const).map(([l, n, bad]) => (
                     <div key={l}>

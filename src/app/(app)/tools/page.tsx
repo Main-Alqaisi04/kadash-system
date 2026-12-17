@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { MapPin } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/states";
 import { requireScreen } from "@/lib/auth";
 import { getHolders, getStock } from "@/lib/data/stock";
@@ -24,7 +27,7 @@ export default async function ToolsPage() {
   }
   return (
     <>
-      <PageHeader title="العدة" description="العدة تُسلَّم وتُرجَع ولا تُستهلك. الأرقام من حركات التسليم المؤكدة." />
+      <PageHeader title="العدة" description="العدة تُسلَّم وتُرجَع ولا تُستهلك. اضغط على اسم المادة لترى من يحملها الآن." actions={<Link href="/tools/where" className={buttonVariants({ variant: "default" })}><MapPin className="size-5" />وين العدة؟</Link>} />
       <ToolsView rows={[...byItem.values()].sort((a, b) => a.name.localeCompare(b.name, "ar"))} />
     </>
   );

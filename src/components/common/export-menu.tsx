@@ -8,11 +8,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "@/lib/utils";
 
 /** ONE «تنزيل» button for every list page: PDF or Excel of what the page shows (the page's own filters are passed along). */
-export function ExportMenu({ section, className }: { section: string; className?: string }) {
+export function ExportMenu({ section, className, extra }: { section: string; className?: string; extra?: Record<string, string> }) {
   const sp = useSearchParams();
   const href = (format: "pdf" | "xlsx") => {
     const q = new URLSearchParams(sp.toString());
     q.set("section", section);
+    for (const [k, v] of Object.entries(extra ?? {})) q.set(k, v);
     q.set("format", format);
     return `/api/export?${q}`;
   };
