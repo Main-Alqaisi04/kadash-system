@@ -69,8 +69,8 @@ export function UsersList({
     return users.filter(
       (u) =>
         (!s || matchesQuery(`${u.fullName} ${u.username} ${u.phone ?? ""}`, s)) &&
-        (role === ALL || u.roleId === role) &&
-        (dept === ALL || u.departmentId === dept) &&
+        (role === ALL || u.roleIds.includes(role)) &&
+        (dept === ALL || u.departmentIds.includes(dept)) &&
         (status === ALL || u.status === status),
     );
   }, [users, q, role, dept, status]);
@@ -94,7 +94,7 @@ export function UsersList({
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="grid gap-3 md:grid-cols-[1fr_auto_auto_auto_auto]">
+      <div className="grid gap-3 xl:grid-cols-[1fr_auto_auto_auto_auto]">
         <div className="relative">
           <Search className="pointer-events-none absolute inset-y-0 start-3 my-auto size-5 text-muted-foreground" />
           <Input
@@ -105,9 +105,9 @@ export function UsersList({
             className="ps-10"
           />
         </div>
-        <div className="grid grid-cols-3 gap-2 md:contents">
+        <div className="grid grid-cols-3 gap-2 xl:contents">
           <Select value={role} onValueChange={setRole}>
-            <SelectTrigger className="w-full md:w-44" aria-label="الدور">
+            <SelectTrigger className="w-full xl:w-44" aria-label="الدور">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -120,7 +120,7 @@ export function UsersList({
             </SelectContent>
           </Select>
           <Select value={dept} onValueChange={setDept}>
-            <SelectTrigger className="w-full md:w-40" aria-label="القسم">
+            <SelectTrigger className="w-full xl:w-40" aria-label="القسم">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -133,7 +133,7 @@ export function UsersList({
             </SelectContent>
           </Select>
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-full md:w-36" aria-label="الحالة">
+            <SelectTrigger className="w-full xl:w-36" aria-label="الحالة">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -214,6 +214,7 @@ export function UsersList({
         userIds={[...selected]}
         users={users}
         roles={roles}
+        departments={departments}
         onDone={() => {
           setBulkOpen(false);
           setSelected(new Set());
@@ -254,7 +255,7 @@ function UsersTable({
             <TableHead className="w-[18%]">الاسم</TableHead>
             <TableHead className="w-[13%]">اسم المستخدم</TableHead>
             <TableHead className="w-[13%]">الدور</TableHead>
-            <TableHead className="w-[15%]">المدير المباشر</TableHead>
+            <TableHead className="w-[15%]">المدراء المباشرون</TableHead>
             <TableHead className="w-[12%]">القسم</TableHead>
             <TableHead className="w-[10%]">الحالة</TableHead>
             <TableHead>آخر دخول</TableHead>

@@ -31,9 +31,9 @@ const GROUPS: Group[] = [
   { key: "incident", title: "بلاغات وتنبيهات", icon: TriangleAlert, tone: "warning", test: () => true },
 ];
 
-async function Body({ userId, access, isAdmin, roleKey }: { userId: string; access: Set<string>; isAdmin: boolean; roleKey: string }) {
+async function Body({ userId, access, isAdmin, roleKeys }: { userId: string; access: Set<string>; isAdmin: boolean; roleKeys: string[] }) {
   // which kind of employee: a driver sees his own custody only; warehouse staff get the warehouse actions; everyone else a personal dashboard
-  const kind: HomeKind = ["driver", "driver_secondary"].includes(roleKey) ? "driver" : !isAdmin && (access.has("warehouse.issue") || access.has("warehouse.receive")) ? "warehouse" : "worker";
+  const kind: HomeKind = roleKeys.some((k) => ["driver", "driver_secondary"].includes(k)) ? "driver" : !isAdmin && (access.has("warehouse.issue") || access.has("warehouse.receive")) ? "warehouse" : "worker";
   const supabase = await createClient();
   const [tasks, holders, receivers, messages, { data: notes }] = await Promise.all([
     getMyTasks(userId),
@@ -143,7 +143,7 @@ export default async function HomePage() {
         <LiveRefresh tables={["tasks", "transfers", "notifications", "message_recipients"]} />
       </div>
       <Suspense fallback={<CardListSkeleton count={3} />}>
-        <Body userId={user.id} access={user.access} isAdmin={user.isAdmin} roleKey={user.roleKey} />
+        <Body userId={user.id} access={user.access} isAdmin={user.isAdmin} roleKeys={user.roleKeys} />
       </Suspense>
     </>
   );

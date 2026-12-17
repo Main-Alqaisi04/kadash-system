@@ -54,7 +54,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           vehicles,
           parties,
           projects: projects.map((x) => ({ id: x.id, name: x.name })),
-          people: users.filter((u) => u.isActive).map((u) => ({ id: u.id, name: u.fullName, roleKey: u.roleKey })),
+          people: users.filter((u) => u.isActive).map((u) => ({ id: u.id, name: u.fullName, roleKeys: u.roleKeys })),
         }}
       />
     </>

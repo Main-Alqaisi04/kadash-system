@@ -470,8 +470,8 @@ function ColumnRow({
     onChange({ kind, ref, projectId: kind === "warehouse" ? null : (project?.id ?? null) });
   };
 
-  const matchingUsers = directory.users.filter((u) => u.roleKey === col.holderType);
-  const otherUsers = directory.users.filter((u) => u.roleKey !== col.holderType);
+  const matchingUsers = directory.users.filter((u) => u.roleKeys.includes(col.holderType));
+  const otherUsers = directory.users.filter((u) => !u.roleKeys.includes(col.holderType));
 
   return (
     <li className="grid gap-2 p-3 md:grid-cols-[1fr_minmax(16rem,22rem)_auto] md:items-center">

@@ -18,7 +18,7 @@ import { PARTY_KIND_UI } from "@/lib/ui-labels";
 import { useAction } from "@/lib/use-action";
 import { deleteStructureRowAction, savePartyAction, saveSettingAction, saveVehicleAction, saveWarehouseAction } from "./actions";
 
-type Person = { id: string; name: string; roleKey: string };
+type Person = { id: string; name: string; roleKeys: string[] };
 const NONE = "none";
 
 // عام ------------------------------------------------------------------------------
@@ -53,8 +53,8 @@ export function WarehousesTab({ warehouses, vehicles, people, projects }: { ware
   const [del, setDel] = useState<{ table: "warehouses" | "vehicles"; id: string; name: string } | null>(null);
   const [pending, run] = useAction();
   const nameOf = (id: string | null) => people.find((p) => p.id === id)?.name ?? "—";
-  const keepers = people.filter((p) => ["warehouse_keeper", "mgr_warehouse", "tools_keeper"].includes(p.roleKey));
-  const drivers = people.filter((p) => ["driver", "driver_secondary"].includes(p.roleKey));
+  const keepers = people.filter((p) => ["warehouse_keeper", "mgr_warehouse", "tools_keeper"].some((k) => p.roleKeys.includes(k)));
+  const drivers = people.filter((p) => ["driver", "driver_secondary"].some((k) => p.roleKeys.includes(k)));
 
   return (
     <div className="space-y-6">

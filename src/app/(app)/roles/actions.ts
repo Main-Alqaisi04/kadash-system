@@ -76,7 +76,7 @@ export async function deleteRoleAction(roleId: string): Promise<ActionResult> {
   return adminAction(async ({ supabase }) => {
     const { data: role } = check(await supabase.from("roles").select("is_system").eq("id", roleId).single());
     if (role!.is_system) throw new ActionError("لا يمكن حذف دور أساسي في النظام.");
-    const { count } = check(await supabase.from("users").select("id", { count: "exact", head: true }).eq("role_id", roleId));
+    const { count } = check(await supabase.from("user_roles").select("id", { count: "exact", head: true }).eq("role_id", roleId));
     if (count) throw new ActionError(`لا يمكن حذف الدور لأن فيه ${count} مستخدمين. انقلهم لدور آخر أولاً.`);
     check(await supabase.from("roles").delete().eq("id", roleId));
   });

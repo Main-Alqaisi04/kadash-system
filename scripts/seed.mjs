@@ -135,7 +135,7 @@ for (const [username, , , manager] of USERS) {
   }
   const { error } = await sb
     .from("reporting_lines")
-    .upsert({ user_id: idOf[username], manager_id: idOf[manager] }, { onConflict: "user_id" });
+    .upsert({ user_id: idOf[username], manager_id: idOf[manager] }, { onConflict: "user_id,manager_id" });
   if (error) die(`line ${username}`, error);
 }
 

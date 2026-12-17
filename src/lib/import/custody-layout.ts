@@ -185,7 +185,7 @@ export type HolderChoice = { kind: "user" | "party" | "warehouse"; ref: string; 
 
 export type Directory = {
   projects: { id: string; name: string }[];
-  users: { id: string; fullName: string; roleKey: string; projectIds: string[] }[];
+  users: { id: string; fullName: string; roleKeys: string[]; projectIds: string[] }[];
   contractors: { id: string; name: string; projectId: string | null }[];
   warehouses: { id: string; name: string }[];
 };
@@ -217,7 +217,7 @@ export function autoMatch(col: LayoutColumn, dir: Directory): HolderChoice | nul
     const pick = byName.length === 1 ? byName[0] : list.length === 1 ? list[0] : null;
     return pick ? { kind: "party", ref: pick.id, projectId: project.id } : null;
   }
-  const candidates = dir.users.filter((u) => u.roleKey === col.holderType && u.projectIds.includes(project.id));
+  const candidates = dir.users.filter((u) => u.roleKeys.includes(col.holderType) && u.projectIds.includes(project.id));
   if (candidates.length === 1) return { kind: "user", ref: candidates[0].id, projectId: project.id };
   const pool = candidates.length ? candidates : dir.users;
   const byName = pool.filter((u) => col.persons.some((p) => nameMatches(u.fullName, p)));

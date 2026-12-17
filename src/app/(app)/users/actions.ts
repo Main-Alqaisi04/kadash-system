@@ -13,8 +13,8 @@ const BAN_FOREVER = "876000h"; // ~100 years
 
 const isUuid = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
-const optUuid = (v: unknown) => (isUuid(v) ? v : null);
 const clean = (v: unknown) => String(v ?? "").trim();
+const uuidList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v.filter(isUuid) : [])];
 
 // ---------------------------------------------------------------------------
 // Create
@@ -24,9 +24,9 @@ export type CreateUserInput = {
   username: string;
   password: string;
   phone: string;
-  roleId: string;
-  managerId: string | null;
-  departmentId: string | null;
+  roleIds: string[];
+  managerIds: string[];
+  departmentIds: string[];
 };
 export type CreateUserResult =
   | { ok: true; id: string; username: string; password: string }
@@ -42,7 +42,8 @@ export async function createUserAction(input: CreateUserInput): Promise<CreateUs
   if (uErr) fields.username = uErr;
   const pErr = passwordProblem(password);
   if (pErr) fields.password = pErr;
-  if (!isUuid(input.roleId)) fields.roleId = "اختر الدور";
+  const roleIds = uuidList(input.roleIds);
+  if (!roleIds.length) fields.roleIds = "اختر دوراً واحداً على الأقل";
   if (Object.keys(fields).length) return { ok: false, fields };
 
   let createdAuthId: string | null = null;
@@ -69,12 +70,12 @@ export async function createUserAction(input: CreateUserInput): Promise<CreateUs
         username,
         full_name: fullName,
         phone: clean(input.phone) || null,
-        role_id: input.roleId,
-        department_id: optUuid(input.departmentId),
+        role_id: roleIds[0],
       }),
     );
-    const managerId = optUuid(input.managerId);
-    if (managerId) check(await supabase.from("reporting_lines").insert({ user_id: data.user.id, manager_id: managerId }));
+    await setRoles(supabase, data.user.id, roleIds);
+    await setManagers(supabase, data.user.id, uuidList(input.managerIds));
+    await setDepartments(supabase, data.user.id, uuidList(input.departmentIds));
     return data.user.id;
   });
 
@@ -168,32 +169,49 @@ export async function signOutEverywhereAction(userId: string): Promise<ActionRes
 // ---------------------------------------------------------------------------
 // Role & reporting line
 // ---------------------------------------------------------------------------
-async function setManager(supabase: Supa, userId: string, managerId: string | null) {
-  const { data: line } = check(
-    await supabase.from("reporting_lines").select("id, manager_id").eq("user_id", userId).maybeSingle(),
-  );
-  if (!managerId) {
-    if (line) check(await supabase.from("reporting_lines").delete().eq("id", line.id));
-    return;
-  }
-  if (line?.manager_id === managerId) return;
-  if (line) check(await supabase.from("reporting_lines").update({ manager_id: managerId }).eq("id", line.id));
-  else check(await supabase.from("reporting_lines").insert({ user_id: userId, manager_id: managerId }));
+/** Make a link table (user_roles / reporting_lines / user_departments) match the wanted list: add first, then remove. */
+async function syncLinks(
+  supabase: Supa,
+  table: "user_roles" | "reporting_lines" | "user_departments",
+  col: "role_id" | "manager_id" | "department_id",
+  userId: string,
+  wanted: string[],
+) {
+  const { data } = check(await supabase.from(table).select(`id, ${col}`).eq("user_id", userId));
+  const rows = (data ?? []) as unknown as Record<string, string>[];
+  const have = new Set(rows.map((r) => r[col]));
+  const want = new Set(wanted.filter((id) => id !== userId || col !== "manager_id"));
+  const add = [...want].filter((id) => !have.has(id)).map((id) => ({ user_id: userId, [col]: id }));
+  if (add.length) check(await supabase.from(table).insert(add));
+  const drop = rows.filter((r) => !want.has(r[col])).map((r) => r.id);
+  if (drop.length) check(await supabase.from(table).delete().in("id", drop));
 }
+const setRoles = (s: Supa, userId: string, ids: string[]) => syncLinks(s, "user_roles", "role_id", userId, ids);
+const setManagers = (s: Supa, userId: string, ids: string[]) => syncLinks(s, "reporting_lines", "manager_id", userId, ids);
+const setDepartments = (s: Supa, userId: string, ids: string[]) => syncLinks(s, "user_departments", "department_id", userId, ids);
 
 export async function updateRoleLineAction(
   userId: string,
-  input: { roleId: string; managerId: string | null; departmentId: string | null },
+  input: { roleIds: string[]; managerIds: string[]; departmentIds: string[] },
 ): Promise<ActionResult> {
-  if (!isUuid(input.roleId)) return { ok: false, error: "اختر الدور" };
+  const roleIds = uuidList(input.roleIds);
+  if (!roleIds.length) return { ok: false, error: "اختر دوراً واحداً على الأقل" };
   return adminAction(async ({ supabase }) => {
-    check(
-      await supabase
-        .from("users")
-        .update({ role_id: input.roleId, department_id: optUuid(input.departmentId) })
-        .eq("id", userId),
-    );
-    await setManager(supabase, userId, optUuid(input.managerId));
+    await setRoles(supabase, userId, roleIds);
+    await setManagers(supabase, userId, uuidList(input.managerIds));
+    await setDepartments(supabase, userId, uuidList(input.departmentIds));
+  });
+}
+
+/** Put a person under a manager (the tree and the phone "نقل إلى"): replaces the manager he was under, or adds one. */
+export async function moveUnderManagerAction(userId: string, fromManagerId: string | null, toManagerId: string | null): Promise<ActionResult> {
+  if (!isUuid(userId) || (toManagerId && !isUuid(toManagerId))) return { ok: false, error: "طلب غير صالح" };
+  return adminAction(async ({ supabase }) => {
+    const { data } = check(await supabase.from("reporting_lines").select("manager_id").eq("user_id", userId));
+    const set = new Set((data ?? []).map((r) => r.manager_id as string));
+    if (fromManagerId) set.delete(fromManagerId);
+    if (toManagerId) set.add(toManagerId);
+    await setManagers(supabase, userId, [...set]);
   });
 }
 
@@ -280,8 +298,11 @@ export type BulkInput = {
   /** main / more = show it there; hide = hide it */
   screens?: Record<string, "main" | "more" | "hide">;
   perms?: Record<string, "grant" | "revoke">;
-  roleId?: string;
-  managerId?: string | "none";
+  /** replace the roles / managers / departments of every selected person; addRoleIds only adds */
+  roleIds?: string[];
+  addRoleIds?: string[];
+  managerIds?: string[];
+  departmentIds?: string[];
   recipients?: { context: "deliver" | "assign"; add: string[]; remove: string[] };
   active?: boolean;
 };
@@ -321,12 +342,13 @@ export async function bulkApplyAction(input: BulkInput): Promise<ActionResult<nu
         for (const [key, op] of Object.entries(input.perms)) map[key] = op === "grant";
         await writeUserPerms(supabase, userId, map);
       }
-      if (input.roleId && isUuid(input.roleId)) {
-        check(await supabase.from("users").update({ role_id: input.roleId }).eq("id", userId));
+      if (input.roleIds?.length) await setRoles(supabase, userId, uuidList(input.roleIds));
+      if (input.addRoleIds?.length) {
+        const { data } = check(await supabase.from("user_roles").select("role_id").eq("user_id", userId));
+        await setRoles(supabase, userId, [...new Set([...(data ?? []).map((r) => r.role_id as string), ...uuidList(input.addRoleIds)])]);
       }
-      if (input.managerId) {
-        await setManager(supabase, userId, input.managerId === "none" ? null : optUuid(input.managerId));
-      }
+      if (input.managerIds) await setManagers(supabase, userId, uuidList(input.managerIds));
+      if (input.departmentIds) await setDepartments(supabase, userId, uuidList(input.departmentIds));
       if (input.recipients) {
         const { context, add, remove } = input.recipients;
         const { data: existing } = check(
@@ -356,7 +378,7 @@ export async function bulkApplyAction(input: BulkInput): Promise<ActionResult<nu
 // ---------------------------------------------------------------------------
 // Copy settings from one user to others
 // ---------------------------------------------------------------------------
-export type CopyParts = { screens: boolean; perms: boolean; recipients: boolean; role: boolean; manager: boolean };
+export type CopyParts = { screens: boolean; perms: boolean; recipients: boolean; role: boolean; manager: boolean; department?: boolean };
 
 export async function copySettingsAction(
   sourceId: string,
@@ -368,21 +390,20 @@ export async function copySettingsAction(
   if (!Object.values(parts).some(Boolean)) return { ok: false, error: "اختر ما تريد نسخه" };
 
   return adminAction(async ({ supabase }) => {
-    const [src, screens, perms, recips, line] = await Promise.all([
-      supabase.from("users").select("role_id").eq("id", sourceId).single(),
+    const [src, screens, perms, recips, line, srcDepts] = await Promise.all([
+      supabase.from("user_roles").select("role_id").eq("user_id", sourceId),
       supabase.from("user_screens").select("screen_key, visible, sort_order, placement").eq("user_id", sourceId),
       supabase.from("user_permission_overrides").select("permission_key, granted").eq("user_id", sourceId),
       supabase.from("allowed_recipients").select("recipient_id, context").eq("user_id", sourceId),
-      supabase.from("reporting_lines").select("manager_id").eq("user_id", sourceId).maybeSingle(),
+      supabase.from("reporting_lines").select("manager_id").eq("user_id", sourceId),
+      supabase.from("user_departments").select("department_id").eq("user_id", sourceId),
     ]);
-    [src, screens, perms, recips, line].forEach(check);
+    [src, screens, perms, recips, line, srcDepts].forEach(check);
 
     for (const userId of targets) {
-      if (parts.role) check(await supabase.from("users").update({ role_id: src.data!.role_id }).eq("id", userId));
-      if (parts.manager) {
-        const m = line.data?.manager_id ?? null;
-        await setManager(supabase, userId, m === userId ? null : m);
-      }
+      if (parts.role) await setRoles(supabase, userId, (src.data ?? []).map((r) => r.role_id as string));
+      if (parts.manager) await setManagers(supabase, userId, (line.data ?? []).map((m) => m.manager_id as string));
+      if (parts.department) await setDepartments(supabase, userId, (srcDepts.data ?? []).map((d) => d.department_id as string));
       if (parts.screens)
         await writeUserScreens(
           supabase,

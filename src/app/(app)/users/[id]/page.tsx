@@ -60,7 +60,7 @@ export default async function UserProfilePage({ params, searchParams }: PageProp
       departments={departments}
       roleDefaults={roleDefaults}
       overrides={overrides}
-      team={users.filter((u) => teamIds.includes(u.id)).map((u) => ({ id: u.id, fullName: u.fullName, roleName: u.roleName, direct: u.managerId === id }))}
+      team={users.filter((u) => teamIds.includes(u.id)).map((u) => ({ id: u.id, fullName: u.fullName, roleName: u.roleName, direct: u.managerIds.includes(id) }))}
       people={others.filter((u) => u.isActive).map((u) => ({ id: u.id, fullName: u.fullName, username: u.username, roleName: u.roleName, roleId: u.roleId }))}
       managerCandidates={others
         .filter((u) => u.isActive && !teamIds.includes(u.id))

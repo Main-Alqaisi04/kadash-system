@@ -95,7 +95,7 @@ export function SettingsTabs({
     vehicles: VehicleRow[];
     parties: PartyRow[];
     projects: { id: string; name: string }[];
-    people: { id: string; name: string; roleKey: string }[];
+    people: { id: string; name: string; roleKeys: string[] }[];
   };
   labels: Record<string, string>;
   brand: { name: string; logoUrl: string | null };

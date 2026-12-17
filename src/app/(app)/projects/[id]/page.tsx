@@ -49,7 +49,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
       contractors={parties.filter((p) => p.kind === "contractor" && p.projectId === id)}
       custody={summaries}
       candidates={users.filter((u) => u.isActive && u.kind !== "admin" && !memberIds.has(u.id)).map((u) => ({ id: u.id, name: u.fullName, role: u.roleName }))}
-      managers={users.filter((u) => u.roleKey === "project_manager" && u.isActive).map((u) => ({ id: u.id, name: u.fullName }))}
+      managers={users.filter((u) => u.roleKeys.includes("project_manager") && u.isActive).map((u) => ({ id: u.id, name: u.fullName }))}
       canEdit={canEdit}
       isAdmin={user.isAdmin}
       initialTab={typeof sp.tab === "string" ? sp.tab : "structure"}

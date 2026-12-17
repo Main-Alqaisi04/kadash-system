@@ -37,7 +37,7 @@ export default async function OpeningPage() {
     projects: projects.map((p) => ({ id: p.id, name: p.name })),
     users: users
       .filter((u) => u.isActive)
-      .map((u) => ({ id: u.id, fullName: u.fullName, roleKey: u.roleKey, projectIds: [...(projectIds.get(u.id) ?? [])] })),
+      .map((u) => ({ id: u.id, fullName: u.fullName, roleKeys: u.roleKeys, projectIds: [...(projectIds.get(u.id) ?? [])] })),
     contractors: parties.filter((p) => p.kind === "contractor" && p.active).map((p) => ({ id: p.id, name: p.name, projectId: p.projectId })),
     warehouses: warehouses.filter((w) => w.active).map((w) => ({ id: w.id, name: w.name })),
   };

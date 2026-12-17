@@ -14,8 +14,9 @@ const PARTS: { key: keyof CopyParts; label: string }[] = [
   { key: "screens", label: "الواجهات" },
   { key: "perms", label: "الصلاحيات" },
   { key: "recipients", label: "قوائم الاختيار" },
-  { key: "role", label: "الدور" },
-  { key: "manager", label: "المدير المباشر" },
+  { key: "role", label: "الأدوار" },
+  { key: "manager", label: "المدراء المباشرون" },
+  { key: "department", label: "الأقسام" },
 ];
 
 export function CopyDialog({
@@ -30,7 +31,7 @@ export function CopyDialog({
   users: PickUser[];
 }) {
   const [targets, setTargets] = useState<string[]>([]);
-  const [parts, setParts] = useState<CopyParts>({ screens: true, perms: true, recipients: false, role: false, manager: false });
+  const [parts, setParts] = useState<CopyParts>({ screens: true, perms: true, recipients: false, role: false, manager: false, department: false });
   const [pending, run] = useAction();
 
   return (

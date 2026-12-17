@@ -17,14 +17,19 @@ export type UserRow = {
   lastLoginAt: string | null;
   createdAt: string;
   failedLoginCount: number;
+  /** the main role (highest kind); roleName joins every role, e.g. "سائق، مهندس" */
   roleId: string;
   roleKey: string;
   roleName: string;
+  roleIds: string[];
+  roleKeys: string[];
   kind: Kind;
   departmentId: string | null;
   departmentName: string | null;
+  departmentIds: string[];
   managerId: string | null;
   managerName: string | null;
+  managerIds: string[];
 };
 
 export type UserStatus = "active" | "inactive" | "locked";
@@ -64,7 +69,7 @@ type RawUser = {
 
 export async function listUsers(): Promise<UserRow[]> {
   const supabase = await createClient();
-  const [users, lines, roles, depts] = await Promise.all([
+  const [users, lines, roles, depts, userRoles, userDepts] = await Promise.all([
     supabase
       .from("users")
       .select("id, username, full_name, phone, is_active, locked_until, last_login_at, created_at, failed_login_count, role_id, department_id")
@@ -72,19 +77,36 @@ export async function listUsers(): Promise<UserRow[]> {
     supabase.from("reporting_lines").select("user_id, manager_id"),
     getRoles(),
     getDepartments(),
+    supabase.from("user_roles").select("user_id, role_id"),
+    supabase.from("user_departments").select("user_id, department_id"),
   ]);
   if (users.error) throw users.error;
   if (lines.error) throw lines.error;
+  if (userRoles.error) throw userRoles.error;
+  if (userDepts.error) throw userDepts.error;
 
   const rawUsers = (users.data ?? []) as RawUser[];
   const nameById = new Map(rawUsers.map((u) => [u.id, u.full_name]));
-  const managerOf = new Map((lines.data ?? []).map((l) => [l.user_id as string, l.manager_id as string]));
+  const group = (rows: { user_id: string; [k: string]: unknown }[] | null, key: string) => {
+    const m = new Map<string, string[]>();
+    for (const r of rows ?? []) (m.get(r.user_id) ?? m.set(r.user_id, []).get(r.user_id)!).push(r[key] as string);
+    return m;
+  };
+  const managersOf = group(lines.data, "manager_id");
+  const rolesOf = group(userRoles.data, "role_id");
+  const deptsOf = group(userDepts.data, "department_id");
   const roleById = new Map(roles.map((r) => [r.id, r]));
   const deptById = new Map(depts.map((d) => [d.id, d.name]));
+  const KIND_RANK = { admin: 0, manager: 1, employee: 2 } as const;
 
   return rawUsers.map((u) => {
     const role = roleById.get(u.role_id)!;
-    const managerId = managerOf.get(u.id) ?? null;
+    const managerIds = managersOf.get(u.id) ?? [];
+    const myRoles = (rolesOf.get(u.id) ?? [u.role_id])
+      .map((id) => roleById.get(id))
+      .filter((r): r is RoleRow => !!r)
+      .sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind] || a.sort - b.sort);
+    const departmentIds = deptsOf.get(u.id) ?? [];
     return {
       id: u.id,
       username: u.username,
@@ -97,12 +119,16 @@ export async function listUsers(): Promise<UserRow[]> {
       failedLoginCount: u.failed_login_count,
       roleId: u.role_id,
       roleKey: role?.key ?? "",
-      roleName: role?.name_ar ?? "",
+      roleName: myRoles.map((r) => r.name_ar).join("، "),
+      roleIds: myRoles.map((r) => r.id),
+      roleKeys: myRoles.map((r) => r.key),
       kind: role?.kind ?? "employee",
       departmentId: u.department_id,
-      departmentName: u.department_id ? (deptById.get(u.department_id) ?? null) : null,
-      managerId,
-      managerName: managerId ? (nameById.get(managerId) ?? null) : null,
+      departmentName: departmentIds.length ? departmentIds.map((d) => deptById.get(d) ?? "").filter(Boolean).join("، ") : null,
+      departmentIds,
+      managerId: managerIds[0] ?? null,
+      managerName: managerIds.length ? managerIds.map((m) => nameById.get(m) ?? "").filter(Boolean).join("، ") : null,
+      managerIds,
     };
   });
 }
