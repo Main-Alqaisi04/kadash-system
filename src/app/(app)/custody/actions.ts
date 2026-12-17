@@ -294,13 +294,16 @@ export async function attachInvoiceAction(form: FormData): Promise<ActionResult>
 
 /** Quick add of a supplier from the receipt form. */
 export async function addSupplierAction(name: string): Promise<ActionResult<{ id: string; name: string }>> {
-  return userAction(everyone, async ({ supabase }) => {
+  // a keeper who may receive goods may add a supplier even without catalog-edit rights (the catalog policy would refuse him)
+  return userAction((u) => u.isAdmin || u.access.has("warehouse.receive"), async () => {
     const n = text(name);
     if (n.length < 2) throw new ActionError("اكتب اسم المورّد.");
-    const { data: ex } = await supabase.from("external_parties").select("id, name").eq("kind", "supplier").ilike("name", n).maybeSingle();
+    const admin = createAdminClient();
+    const { data: ex } = await admin.from("external_parties").select("id, name").eq("kind", "supplier").ilike("name", n.replace(/[%_]/g, "\\$&")).maybeSingle();
     if (ex) return { id: ex.id as string, name: ex.name as string };
-    const { data } = check(await supabase.from("external_parties").insert({ name: n, kind: "supplier" }).select("id, name").single());
-    return { id: data!.id as string, name: data!.name as string };
+    const { data, error } = await admin.from("external_parties").insert({ name: n, kind: "supplier" }).select("id, name").single();
+    if (error) throw error;
+    return { id: data.id as string, name: data.name as string };
   });
 }
 
