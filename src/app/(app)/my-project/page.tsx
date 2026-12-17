@@ -51,11 +51,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         <h2 className="text-lg font-bold">الموجود في المشروع</h2>
         {here.size === 0 ? <p className="rounded-lg border bg-card p-4 text-muted-foreground">لا توجد مواد مسجلة في المشروع حالياً.</p> : (
           <ul className="space-y-2">
-            {[...here.values()].map((h) => (
-              <li key={h.place} className="rounded-xl border bg-card p-3">
+            {[...here.entries()].map(([hid, h]) => (
+              <li key={hid} className="rounded-xl border bg-card p-3">
                 <h3 className="font-bold">{h.place}</h3>
                 <ul className="mt-1 divide-y">
-                  {h.items.map((i) => <li key={i.name} className="flex justify-between gap-2 py-1.5"><span>{i.name}</span><span className="tabular-nums font-medium">{formatNumber(i.qty)} {i.unit}</span></li>)}
+                  {h.items.map((i, n) => <li key={`${i.name}-${n}`} className="flex justify-between gap-2 py-1.5"><span>{i.name}</span><span className="tabular-nums font-medium">{formatNumber(i.qty)} {i.unit}</span></li>)}
                 </ul>
               </li>
             ))}

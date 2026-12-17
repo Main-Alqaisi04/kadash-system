@@ -24,11 +24,11 @@ export async function GET(req: NextRequest) {
 
   if (section === "all") {
     if (!user.isAdmin) return NextResponse.json({ error: "للأدمن فقط" }, { status: 403 });
-    const tables = await Promise.all(SECTION_KEYS.map((k) => SECTIONS[k].load(p, user).catch(() => null)));
+    const tables = await Promise.all(SECTION_KEYS.map((k) => SECTIONS[k].load(p, user).catch(() => ({ title: SECTIONS[k].title, head: ["تعذّر تحميل هذا القسم"], rows: [] }))));
     const buf = await buildXlsx(tables.filter((t) => !!t).map((t) => ({ name: t!.title, rows: [t!.head, ...t!.rows] })));
     return new NextResponse(new Uint8Array(buf), { headers: headers(`all-${stamp}.xlsx`, XLSX_MIME) });
   }
-  const def = SECTIONS[section];
+  const def = Object.hasOwn(SECTIONS, section) ? SECTIONS[section] : undefined;
   if (!def) return NextResponse.json({ error: "قسم غير معروف" }, { status: 400 });
   if (!user.isAdmin && !user.access.has(SECTION_SCREEN[section])) return NextResponse.json({ error: "لا تملك صلاحية" }, { status: 403 });
   const t = await def.load(p, user);

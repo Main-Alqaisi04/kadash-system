@@ -15,13 +15,13 @@ export async function findLink(token: string): Promise<{ id: string; apartment?:
   const db = createAdminClient();
   const { data } = await db.from("portal_links").select("id").eq("token_hash", hashToken(token)).eq("active", true).maybeSingle();
   if (data) return data;
-  // a permanent apartment QR: it works through whichever general link is active (one is created quietly when none exists)
+  // a permanent apartment QR: it works through whichever general link is active
   const { data: t } = await db.from("apartment_tokens").select("apartments(number, floors(buildings(project_id, projects(name))))").eq("token", token).maybeSingle();
   const a = (t as unknown as { apartments: { number: string; floors: { buildings: { project_id: string; projects: { name: string } | null } | null } | null } | null } | null)?.apartments;
   const b = a?.floors?.buildings;
   if (!a || !b) return null;
-  let { data: act } = await db.from("portal_links").select("id").eq("active", true).maybeSingle();
-  if (!act) ({ data: act } = await db.from("portal_links").insert({ token_hash: hashToken(randomUUID() + randomUUID()), active: true }).select("id").single());
+  // the portal stays switchable: with no active general link the stickers stop working too
+  const { data: act } = await db.from("portal_links").select("id").eq("active", true).maybeSingle();
   return act ? { id: act.id, apartment: { projectId: b.project_id, projectName: b.projects?.name ?? "", number: a.number } } : null;
 }
 

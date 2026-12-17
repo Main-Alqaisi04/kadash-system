@@ -16,7 +16,9 @@ export async function getProjectWeek(projectId: string, days = 7): Promise<WeekR
     .select("qty, qty_received, items(name, units(name)), transfers!inner(status, from_holder, to_holder, created_at)")
     .gte("created_at", since)
     .in("transfers.status", ["confirmed", "partial", "closed"])
-    .limit(2000);
+    .or(`from_holder.in.(${[...mine].join(",")}),to_holder.in.(${[...mine].join(",")})`, { referencedTable: "transfers" })
+    .order("created_at", { ascending: false })
+    .limit(5000);
   if (error) throw error;
   type R = { qty: number | string; qty_received: number | string | null; items: { name: string; units: { name: string } | null } | null; transfers: { from_holder: string | null; to_holder: string | null } };
   const out = new Map<string, WeekRow>();
