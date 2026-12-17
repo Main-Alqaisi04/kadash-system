@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ExportMenu } from "@/components/common/export-menu";
+import { WhatsAppButton } from "@/components/common/whatsapp-button";
 import { EmptyState, PageHeader } from "@/components/common/states";
 import { requireScreen } from "@/lib/auth";
 import { listProjects } from "@/lib/data/projects";
@@ -29,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   const sum = (k: "inQty" | "outQty" | "missing") => week.reduce((n, r) => n + r[k], 0);
   return (
     <>
-      <PageHeader title={project.name} description="ما في مشروعك الآن، وحركة آخر 7 أيام." actions={<ExportMenu section="project-week" extra={{ project: project.id }} />} />
+      <PageHeader title={project.name} description="ما في مشروعك الآن، وحركة آخر 7 أيام." actions={<div className="flex flex-wrap gap-2"><WhatsAppButton size="sm" label="مشاركة واتساب" text={`📋 تقرير الأسبوع: ${project.name}\n⬇️ داخل: ${formatNumber(sum("inQty"))}\n⬆️ خارج: ${formatNumber(sum("outQty"))}\n⚠️ ناقص: ${formatNumber(sum("missing"))}`} /><ExportMenu section="project-week" extra={{ project: project.id }} /></div>} />
       {projects.length > 1 && (
         <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="المشاريع">
           {projects.map((x) => (

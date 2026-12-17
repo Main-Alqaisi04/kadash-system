@@ -1,5 +1,6 @@
 "use client";
 
+import { matchesQuery } from "@/lib/search";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Building2, ChevronLeft, Plus, Search } from "lucide-react";
@@ -32,7 +33,7 @@ export function ProjectsList({
     const s = q.trim().toLowerCase();
     return projects.filter(
       (p) =>
-        (!s || p.name.toLowerCase().includes(s) || (p.code ?? "").toLowerCase().includes(s) || (p.managerName ?? "").includes(s)) &&
+        (!s || matchesQuery(`${p.name} ${p.code ?? ""} ${p.managerName ?? ""}`, s)) &&
         (status === ALL || p.status === status),
     );
   }, [projects, q, status]);

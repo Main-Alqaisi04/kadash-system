@@ -34,6 +34,8 @@ type Props = {
   user: ShellUser;
   showBell?: boolean;
   unreadCount?: number;
+  /** red counters by screen key (bottom bar), from one cheap call in the layout */
+  counts?: Record<string, number>;
   userId: string;
   soundMuted?: boolean;
   impersonation?: { adminName: string } | null;
@@ -77,7 +79,7 @@ function UserMenu({ user }: { user: ShellUser }) {
   );
 }
 
-export function AppShell({ mainScreens, moreScreens = [], user, showBell = true, unreadCount = 0, userId, soundMuted = false, impersonation = null, labels = {}, logoUrl = null, homeHref = "/home", navMode = "bottom", children }: Props) {
+export function AppShell({ mainScreens, moreScreens = [], user, showBell = true, unreadCount = 0, counts = {}, userId, soundMuted = false, impersonation = null, labels = {}, logoUrl = null, homeHref = "/home", navMode = "bottom", children }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const items = navFor(mainScreens, moreScreens, labels);
@@ -123,7 +125,7 @@ export function AppShell({ mainScreens, moreScreens = [], user, showBell = true,
         </main>
       </div>
 
-      {navMode === "bottom" && <BottomNav items={items} />}
+      {navMode === "bottom" && <BottomNav items={items} counts={counts} />}
       {navMode === "side" && <MorePanel open={menuOpen} onOpenChange={setMenuOpen} items={items} mobile />}
     </div>
     </LabelsProvider>

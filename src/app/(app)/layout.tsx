@@ -7,6 +7,8 @@ import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { homeFor, requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
+type Counts = { unread?: number; tasks?: number; receive?: number };
+
 // The signed-in user is read per request, so the shell streams in behind a Suspense boundary (Cache Components).
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -20,8 +22,9 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const supabase = await createClient();
   const brand = await getBranding();
-  const [{ count }, { data: fp }] = await Promise.all([
-    supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null),
+  // ONE cheap call for the bell and the red counters of the bottom bar; it runs again when a notification arrives (router.refresh)
+  const [{ data: counts }, { data: fp }] = await Promise.all([
+    supabase.rpc("nav_counts"),
     supabase.from("user_prefs").select("font_size, sun_mode").eq("user_id", user.id).maybeSingle(),
   ]);
   return (
@@ -34,7 +37,8 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
       homeHref={homeFor(user)}
       navMode={user.navMode}
       showBell={user.isAdmin || user.access.has("tasks.notifications")}
-      unreadCount={count ?? 0}
+      unreadCount={Number((counts as Counts | null)?.unread ?? 0)}
+      counts={{ "tasks.mine": Number((counts as Counts | null)?.tasks ?? 0), "tasks.notifications": Number((counts as Counts | null)?.unread ?? 0), "custody.mine": Number((counts as Counts | null)?.receive ?? 0) }}
       userId={user.id}
       soundMuted={user.prefs.soundMuted}
       impersonation={user.impersonatedBy ? { adminName: user.impersonatedBy.name } : null}

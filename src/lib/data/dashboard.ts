@@ -109,8 +109,7 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
     return {
       metrics: [
         { label: "عدد المواد", value: (all ?? []).length },
-        { label: "مستهلكة", value: count("consumable"), tone: "info" },
-        { label: "أصول", value: count("asset") },
+        { label: "مواد", value: count("consumable"), tone: "info" },
         { label: "عدة", value: count("tool"), tone: "warning" },
         { label: "طلبات بانتظار الاعتماد", value: waiting ?? 0, tone: (waiting ?? 0) > 0 ? ("warning" as const) : ("neutral" as const) },
       ],

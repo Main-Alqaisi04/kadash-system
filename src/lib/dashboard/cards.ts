@@ -118,7 +118,7 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
     sections: ["projects", "warehouse"],
     screen: "projects.items",
     phase: 2,
-    metrics: [{ label: "عدد المواد" }, { label: "مستهلكة", tone: "info" }, { label: "أصول" }, { label: "عدة" }],
+    metrics: [{ label: "عدد المواد" }, { label: "مواد", tone: "info" }, { label: "عدة" }],
     tables: ["items", "transfers", "material_requests"],
   },
   {

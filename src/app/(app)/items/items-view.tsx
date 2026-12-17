@@ -1,5 +1,6 @@
 "use client";
 
+import { matchesQuery } from "@/lib/search";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { FileDown, FileUp, PackageOpen, Plus, Search, X } from "lucide-react";
@@ -68,7 +69,7 @@ export function ItemsView({
     const s = q.trim().toLowerCase();
     return items.filter(
       (i) =>
-        (!s || i.name.toLowerCase().includes(s) || i.code.toLowerCase().includes(s) || (i.category ?? "").includes(s)) &&
+        (!s || matchesQuery(`${i.name} ${i.code} ${i.category ?? ""}`, s)) &&
         (cls === ALL || i.itemClass === cls) &&
         (cat === ALL || i.category === cat) &&
         (unit === ALL || i.unitId === unit) &&
