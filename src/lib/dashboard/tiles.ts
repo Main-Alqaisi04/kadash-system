@@ -16,6 +16,7 @@ export const TILES: TileDef[] = [
   { key: "maintRequests", label: "طلبات صيانة", icon: Wrench, href: "/customers/requests", value: (n) => n.maintRequests, tone: yellow },
   { key: "lateMaintenance", label: "بلاغات متأخرة", icon: Clock, href: "/maintenance?late=1", value: (n) => n.lateMaintenance, tone: red },
   { key: "lowStock", label: "مواد قربت تخلص", icon: Boxes, href: "/warehouse/stock?low=1", value: (n) => n.lowStock, tone: red },
+  { key: "pendingRegs", label: "طلبات تسجيل", icon: UserPlus, href: "/registrations", value: (n) => n.pendingRegs, tone: yellow },
   { key: "newUsers", label: "تسجيلات جديدة", icon: UserPlus, href: "/users?new=1", value: (n) => n.newUsers, tone: blue },
   { key: "todayTransfers", label: "تحويلات اليوم", icon: ArrowLeftRight, href: "/transfers?today=1", value: (n) => n.todayTransfers, tone: blue },
   { key: "runningMaintenance", label: "صيانة جارية", icon: Wrench, href: "/maintenance?status=in_progress", value: (n) => n.runningMaintenance, tone: blue },

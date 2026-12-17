@@ -32,6 +32,7 @@ import {
   Undo2,
   User,
   UserCheck,
+  UserPlus,
   Users,
   UsersRound,
   Warehouse,
@@ -116,6 +117,7 @@ export const SCREENS = [
 
   { key: "admin.dashboard", group: "admin", label: "اللوحة", href: "/dashboard", icon: LayoutDashboard, phase: 9 },
   { key: "admin.users", group: "admin", label: "المستخدمون", href: "/users", icon: Users, phase: 1, adminOnly: true },
+  { key: "admin.registrations", group: "admin", label: "طلبات التسجيل", href: "/registrations", icon: UserPlus, phase: 1, adminOnly: true },
   { key: "admin.roles", group: "admin", label: "الأدوار", href: "/roles", icon: ShieldCheck, phase: 1, adminOnly: true },
   { key: "admin.settings", group: "admin", label: "الإعدادات", href: "/settings", icon: Settings, phase: 1, adminOnly: true },
   { key: "admin.opening", group: "admin", label: "الرصيد الافتتاحي", href: "/opening", icon: FileSpreadsheet, phase: 2, adminOnly: true },

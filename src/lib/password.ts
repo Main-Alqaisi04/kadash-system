@@ -8,15 +8,19 @@ export function generatePassword(): string {
   return `${chars.slice(0, 4).join("")}-${chars.slice(4, 8).join("")}-${chars.slice(8).join("")}`;
 }
 
-export function passwordProblem(pw: string): string | null {
-  if (pw.length < 8) return "كلمة المرور 8 أحرف على الأقل";
-  if (pw.length > 72) return "كلمة المرور طويلة جداً";
+/** Normal users: any password. Admin accounts: at least 8 characters. */
+export function passwordProblem(pw: string, admin = false): string | null {
+  if (!pw) return "اكتب كلمة المرور";
+  if (pw.length > 200) return "كلمة المرور طويلة جداً";
+  if (admin && pw.length < 8) return "كلمة مرور الأدمن 8 أحرف على الأقل. اختر كلمة أطول.";
   return null;
 }
 
-export const USERNAME_RE = /^[a-z0-9._-]{3,30}$/;
+/** No rules on the characters: Arabic, spaces and digits are fine. Only empty or very long is refused. */
 export function usernameProblem(u: string): string | null {
-  if (!u) return "اكتب اسم المستخدم";
-  if (!USERNAME_RE.test(u)) return "اسم المستخدم من 3 إلى 30 حرفاً: أحرف إنجليزية صغيرة وأرقام و . _ - فقط";
+  if (!u.trim()) return "اكتب اسم المستخدم";
+  if (u.trim().length > 60) return "اسم المستخدم طويل جداً (60 حرفاً كحد أقصى)";
   return null;
 }
+
+export const normalizeUsername = (u: string) => u.trim().toLowerCase();

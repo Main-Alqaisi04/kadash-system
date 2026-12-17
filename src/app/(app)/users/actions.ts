@@ -1,11 +1,11 @@
 "use server";
 
 import { adminAction, check, ActionError, type ActionResult } from "@/lib/actions";
-import { usernameToEmail } from "@/lib/auth";
+import { authPassword, newAuthEmail, authEmailOf } from "@/lib/identity";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SCREEN_KEYS } from "@/lib/nav";
 import { type Placement, PERMISSION_KEYS } from "@/lib/permissions";
-import { passwordProblem, usernameProblem } from "@/lib/password";
+import { normalizeUsername, passwordProblem, usernameProblem } from "@/lib/password";
 
 type Supa = Parameters<Parameters<typeof adminAction>[0]>[0]["supabase"];
 
@@ -14,6 +14,12 @@ const BAN_FOREVER = "876000h"; // ~100 years
 const isUuid = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 const clean = (v: unknown) => String(v ?? "").trim();
+/** does any of these roles have kind admin? (admin accounts need a longer password) */
+async function hasAdminRole(roleIds: string[]): Promise<boolean> {
+  if (!roleIds.length) return false;
+  const { data } = await createAdminClient().from("roles").select("id").in("id", roleIds).eq("kind", "admin").limit(1);
+  return !!data?.length;
+}
 const uuidList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v.filter(isUuid) : [])];
 
 // ---------------------------------------------------------------------------
@@ -34,16 +40,17 @@ export type CreateUserResult =
 
 export async function createUserAction(input: CreateUserInput): Promise<CreateUserResult> {
   const fullName = clean(input.fullName);
-  const username = clean(input.username).toLowerCase();
+  const username = normalizeUsername(input.username ?? "");
   const password = String(input.password ?? "");
   const fields: Partial<Record<keyof CreateUserInput, string>> = {};
   if (fullName.length < 2) fields.fullName = "اكتب الاسم الكامل";
   const uErr = usernameProblem(username);
   if (uErr) fields.username = uErr;
-  const pErr = passwordProblem(password);
-  if (pErr) fields.password = pErr;
   const roleIds = uuidList(input.roleIds);
   if (!roleIds.length) fields.roleIds = "اختر دوراً واحداً على الأقل";
+  // normal users: no password rules; an account that holds an admin role: 8+ characters
+  const pErr = passwordProblem(password, roleIds.length > 0 && (await hasAdminRole(roleIds)));
+  if (pErr) fields.password = pErr;
   if (Object.keys(fields).length) return { ok: false, fields };
 
   let createdAuthId: string | null = null;
@@ -52,11 +59,11 @@ export async function createUserAction(input: CreateUserInput): Promise<CreateUs
     if (taken) throw new ActionError("USERNAME_TAKEN");
 
     const admin = createAdminClient();
+    const authEmail = newAuthEmail();
     const { data, error } = await admin.auth.admin.createUser({
-      email: usernameToEmail(username),
-      password,
+      email: authEmail,
+      password: authPassword(password),
       email_confirm: true,
-      user_metadata: { username },
     });
     if (error || !data.user) {
       if (error?.message?.toLowerCase().includes("already")) throw new ActionError("USERNAME_TAKEN");
@@ -68,6 +75,7 @@ export async function createUserAction(input: CreateUserInput): Promise<CreateUs
       await supabase.from("users").insert({
         id: data.user.id,
         username,
+        auth_email: authEmail,
         full_name: fullName,
         phone: clean(input.phone) || null,
         role_id: roleIds[0],
@@ -96,41 +104,34 @@ export async function updateAccountAction(
   input: { fullName: string; username: string; phone: string },
 ): Promise<ActionResult> {
   const fullName = clean(input.fullName);
-  const username = clean(input.username).toLowerCase();
+  const username = normalizeUsername(input.username ?? "");
   if (fullName.length < 2) return { ok: false, error: "اكتب الاسم الكامل" };
   const uErr = usernameProblem(username);
   if (uErr) return { ok: false, error: uErr };
 
   return adminAction(async ({ supabase }) => {
-    const { data: current } = check(await supabase.from("users").select("username").eq("id", userId).single());
+    const { data: current } = check(await supabase.from("users").select("username, auth_email").eq("id", userId).single());
     const renamed = current!.username !== username;
-    const admin = createAdminClient();
     if (renamed) {
       const { data: taken } = await supabase.from("users").select("id").eq("username", username).maybeSingle();
       if (taken) throw new ActionError("اسم المستخدم مستخدم من قبل");
-      const { error } = await admin.auth.admin.updateUserById(userId, {
-        email: usernameToEmail(username),
-        email_confirm: true,
-        user_metadata: { username },
-      });
-      if (error) throw error;
     }
-    const upd = await supabase
-      .from("users")
-      .update({ full_name: fullName, username, phone: clean(input.phone) || null })
-      .eq("id", userId);
-    if (upd.error && renamed) {
-      await admin.auth.admin.updateUserById(userId, { email: usernameToEmail(current!.username) });
-    }
-    check(upd);
+    // the auth identity never follows the username: an old account pins its current one the first time it is renamed
+    check(
+      await supabase
+        .from("users")
+        .update({ full_name: fullName, username, phone: clean(input.phone) || null, ...(renamed && !current!.auth_email ? { auth_email: authEmailOf(current!) } : {}) })
+        .eq("id", userId),
+    );
   });
 }
 
 export async function setPasswordAction(userId: string, password: string): Promise<ActionResult> {
-  const pErr = passwordProblem(password);
-  if (pErr) return { ok: false, error: pErr };
   return adminAction(async ({ supabase }) => {
-    const { error } = await createAdminClient().auth.admin.updateUserById(userId, { password });
+    const { data: target } = check(await supabase.from("users").select("role_id").eq("id", userId).single());
+    const pErr = passwordProblem(password, await hasAdminRole(target?.role_id ? [target.role_id] : []));
+    if (pErr) throw new ActionError(pErr);
+    const { error } = await createAdminClient().auth.admin.updateUserById(userId, { password: authPassword(password) });
     if (error) throw error;
     check(
       await supabase.rpc("audit_event", {
@@ -181,6 +182,7 @@ async function syncLinks(
   const rows = (data ?? []) as unknown as Record<string, string>[];
   const have = new Set(rows.map((r) => r[col]));
   const want = new Set(wanted.filter((id) => id !== userId || col !== "manager_id"));
+  if (table === "user_roles" && want.size === 0) throw new ActionError("يجب أن يبقى للشخص دور واحد على الأقل.");
   const add = [...want].filter((id) => !have.has(id)).map((id) => ({ user_id: userId, [col]: id }));
   if (add.length) check(await supabase.from(table).insert(add));
   const drop = rows.filter((r) => !want.has(r[col])).map((r) => r.id);
@@ -428,5 +430,17 @@ export async function copySettingsAction(
       }
     }
     return targets.length;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Clearance (براءة ذمة)
+// ---------------------------------------------------------------------------
+/** Hand everything a person holds to another person (confirmed ledger movements, same project). Returns the number of movements. */
+export async function moveAllCustodyAction(fromId: string, toId: string): Promise<ActionResult<number>> {
+  if (!isUuid(fromId) || !isUuid(toId)) return { ok: false, error: "طلب غير صالح" };
+  return adminAction(async ({ supabase }) => {
+    const { data } = check(await supabase.rpc("move_all_custody", { p_from: fromId, p_to: toId, p_reason: "براءة ذمة" }));
+    return Number((data as { docs?: number } | null)?.docs ?? 0);
   });
 }

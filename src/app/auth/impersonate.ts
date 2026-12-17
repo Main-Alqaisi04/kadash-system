@@ -2,7 +2,8 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { getCurrentUser, usernameToEmail } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
+import { authEmailOf } from "@/lib/identity";
 import { friendlyError, type ActionResult } from "@/lib/actions";
 import { IMP_COOKIE, readImpersonation, type ImpCookie } from "@/lib/impersonation";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -28,8 +29,8 @@ export async function startImpersonationAction(targetId: string): Promise<Action
     if (started.error) return { ok: false, error: "لا يمكن الدخول كأدمن آخر أو كحساب موقوف." };
 
     const admin = createAdminClient();
-    const { data: target } = await admin.from("users").select("username").eq("id", targetId).single();
-    const link = target && (await admin.auth.admin.generateLink({ type: "magiclink", email: usernameToEmail(target.username) }));
+    const { data: target } = await admin.from("users").select("username, auth_email").eq("id", targetId).single();
+    const link = target && (await admin.auth.admin.generateLink({ type: "magiclink", email: authEmailOf(target) }));
     const hashed = link && !link.error ? link.data.properties.hashed_token : null;
     if (!hashed) {
       await supabase.rpc("impersonation_end", { p_target: targetId });

@@ -59,7 +59,7 @@ export function PasswordCard() {
               {errors[f.key] && <p className="text-sm text-danger">{errors[f.key]}</p>}
             </div>
           ))}
-          <p className="text-[13px] text-muted-foreground">8 أحرف على الأقل.</p>
+          <p className="text-[13px] text-muted-foreground">بلا شروط. (حساب الأدمن: 8 أحرف على الأقل.)</p>
           <Button type="submit" disabled={pending} className="max-md:w-full">
             {pending ? "جارٍ الحفظ…" : "حفظ كلمة المرور"}
           </Button>

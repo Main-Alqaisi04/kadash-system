@@ -17,12 +17,13 @@ import { describe } from "@/lib/audit-format";
 import { CardListSkeleton } from "@/components/common/states";
 import { CustodyByProject } from "@/components/custody/custody-by-project";
 import { listProjects, userProjectLinks } from "@/lib/data/projects";
+import { getClearance } from "@/lib/data/clearance";
 import { ImpersonateButton } from "./impersonate-button";
 import { UserProfile } from "./user-profile";
 
 export const metadata: Metadata = { title: "ملف المستخدم" };
 
-const TABS = ["account", "role", "screens", "perms", "lists", "custody", "tasks", "evaluations", "activity"] as const;
+const TABS = ["account", "role", "screens", "perms", "lists", "custody", "clearance", "tasks", "evaluations", "activity"] as const;
 
 export default async function UserProfilePage({ params, searchParams }: PageProps<"/users/[id]">) {
   const me = await requireAdmin();
@@ -34,12 +35,13 @@ export default async function UserProfilePage({ params, searchParams }: PageProp
   const user = users.find((u) => u.id === id);
   if (!user) notFound();
 
-  const [roleDefaults, overrides, teamIds, activity, names] = await Promise.all([
+  const [roleDefaults, overrides, teamIds, activity, names, clearance] = await Promise.all([
     getRoleDefaults(user.roleId),
     getUserOverrides(id),
     getTeamIds(id),
     getAudit({ target: id, limit: 50 }),
     getNames(users),
+    getClearance(id),
   ]);
   const [projects, links] = await Promise.all([listProjects(), userProjectLinks()]);
 
@@ -66,6 +68,7 @@ export default async function UserProfilePage({ params, searchParams }: PageProp
         .filter((u) => u.isActive && !teamIds.includes(u.id))
         .map((u) => ({ id: u.id, fullName: u.fullName, username: u.username, roleName: u.roleName }))}
       allUsers={others.map((u) => ({ id: u.id, fullName: u.fullName, username: u.username, roleName: u.roleName }))}
+      clearance={clearance}
       projects={projects.map((p) => ({ id: p.id, name: p.name }))}
       userProjectIds={links.filter((l) => l.user_id === id).map((l) => l.project_id)}
       custody={

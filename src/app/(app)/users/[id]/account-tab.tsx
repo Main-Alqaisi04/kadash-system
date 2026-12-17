@@ -36,7 +36,7 @@ export function AccountTab({ user }: { user: ListUser }) {
 
   function savePassword(e: React.FormEvent) {
     e.preventDefault();
-    const p = passwordProblem(password);
+    const p = passwordProblem(password, user.kind === "admin");
     setErrors({ password: p ?? undefined });
     if (p) return;
     run(() => setPasswordAction(user.id, password), `تم تعيين كلمة مرور جديدة لـ ${user.fullName} ✓`);
@@ -63,10 +63,10 @@ export function AccountTab({ user }: { user: ListUser }) {
               </Label>
               <Input
                 id="acc-username"
-                dir="ltr"
+                dir="auto"
                 className="text-start"
                 value={username}
-                onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ""))}
+                onChange={(e) => setUsername(e.target.value)}
                 aria-invalid={!!errors.username}
               />
               {errors.username ? (

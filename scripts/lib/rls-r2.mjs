@@ -46,6 +46,8 @@ export async function r2UsersChecks({ service, as, ok, ids }) {
     await service.from("users").update({ is_active: true }).eq("id", ids.admin2);
     await service.from("user_roles").upsert({ user_id: ids.admin, role_id: adminRole }, { onConflict: "user_id,role_id" });
   }
+  const last = await service.from("user_roles").delete().eq("user_id", ids.driver2);
+  ok((last.error?.message ?? "").includes("ROLE_REQUIRED"), "the last role of a person cannot be removed (no stale main role)", last.error?.message);
   // legacy writers (users.role_id) keep working: a direct change means one role
   await service.from("users").update({ role_id: keeperRole }).eq("id", ids.driver2);
   ok(((await service.from("user_roles").select("role_id").eq("user_id", ids.driver2)).data ?? []).length === 1, "writing users.role_id directly replaces the roles with that one");
@@ -92,4 +94,34 @@ export async function r2UsersChecks({ service, as, ok, ids }) {
   await service.from("evaluation_templates").delete().eq("id", tpl.id);
   await service.from("reporting_lines").delete().eq("user_id", ids.tech).eq("manager_id", pm);
   ok((await service.from("reporting_lines").select("id").eq("user_id", ids.tech)).data.length === 1, "back to one manager");
+}
+
+/** Step 4: براءة ذمة. A holder cannot be deactivated; all custody moves to someone else in one go. */
+export async function r2ClearanceChecks({ service, as, ok, ids }) {
+  console.log("Round 2 · clearance (براءة ذمة)");
+  const admin = await as("admin");
+  const unit = (await service.from("units").select("id").limit(1).single()).data.id;
+  const item = (await service.from("items").upsert({ name: "فحصR2 مادة براءة", unit_id: unit, item_class: "tool", source: "manual" }, { onConflict: "normalized_name" }).select("id").single()).data.id;
+  const holder = (await admin.rpc("holder_for", { p_kind: "user", p_ref: ids.driver2, p_project: null })).data;
+  const fix = await admin.rpc("admin_correct", { p_holder: holder, p_item: item, p_cond: "used", p_delta: 3, p_reason: "فحصR2 براءة" });
+  ok(!fix.error, "stock given to a driver for the test", fix.error?.message);
+  const c = (await admin.rpc("person_clearance", { p_user: ids.driver2 })).data;
+  ok(c.holdings.length === 1 && Number(c.holdings[0].qty) === 3, "person_clearance lists what he holds");
+  ok(!!(await (await as("keeper")).rpc("person_clearance", { p_user: ids.driver2 })).error, "a keeper cannot read another person's clearance");
+  const stop = await service.from("users").update({ is_active: false }).eq("id", ids.driver2);
+  ok(stop.error?.message.includes("HAS_CUSTODY"), "the database refuses to deactivate a holder", stop.error?.message);
+  const same = await admin.rpc("move_all_custody", { p_from: ids.driver2, p_to: ids.driver2 });
+  ok(!!same.error, "moving to himself is refused");
+  const mv = await admin.rpc("move_all_custody", { p_from: ids.driver2, p_to: ids.driver });
+  ok(!mv.error && mv.data.docs === 1, "all custody moves to another person", mv.error?.message);
+  const after = (await admin.rpc("person_clearance", { p_user: ids.driver2 })).data;
+  ok(after.holdings.length === 0, "his clearance is now empty");
+  const to = (await admin.rpc("person_clearance", { p_user: ids.driver })).data;
+  ok(to.holdings.some((h) => Number(h.qty) >= 3), "the receiver now holds it");
+  const stop2 = await service.from("users").update({ is_active: false }).eq("id", ids.driver2);
+  ok(!stop2.error, "with a clean clearance he can be deactivated", stop2.error?.message);
+  await service.from("users").update({ is_active: true }).eq("id", ids.driver2);
+  // give it back so the suite leaves nothing behind
+  await admin.rpc("admin_correct", { p_holder: (await admin.rpc("holder_for", { p_kind: "user", p_ref: ids.driver, p_project: null })).data, p_item: item, p_cond: "used", p_delta: -3, p_reason: "فحصR2 تنظيف" });
+  // the item keeps its (zero-net) ledger lines, so it stays; restore-defaults removes items starting with فحص
 }

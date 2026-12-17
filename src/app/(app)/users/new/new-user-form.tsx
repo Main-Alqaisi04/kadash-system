@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { CircleCheckBig, Copy, Wand2 } from "lucide-react";
 import { toast } from "sonner";
@@ -29,21 +29,22 @@ export function NewUserForm({
   roles,
   departments,
   managers,
+  initialPassword,
 }: {
   roles: RoleRow[];
   departments: DepartmentRow[];
   managers: PickUser[];
+  /** a ready temporary password, so adding a person is: name, username, roles, save */
+  initialPassword: string;
 }) {
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState(initialPassword);
   const [phone, setPhone] = useState("");
   const [roleIds, setRoleIds] = useState<string[]>([]);
   const [managerIds, setManagerIds] = useState<string[]>([]);
   const [departmentIds, setDepartmentIds] = useState<string[]>([]);
   const [fields, setFields] = useState<Fields>({});
-  // a ready temporary password, so adding a person is: name, username, roles, save
-  useEffect(() => setPassword((p) => p || generatePassword()), []);
   const [created, setCreated] = useState<{ id: string; username: string; password: string; name: string } | null>(null);
   const [pending, start] = useTransition();
 
@@ -132,17 +133,17 @@ export function NewUserForm({
           </Label>
           <Input
             id="username"
-            dir="ltr"
+            dir="auto"
             className="text-start"
             value={username}
             autoCapitalize="none"
             spellCheck={false}
-            onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ""))}
+            onChange={(e) => setUsername(e.target.value)}
             aria-invalid={!!fields.username}
             aria-describedby="username-hint username-err"
           />
           <p id="username-hint" className="text-[13px] text-muted-foreground">
-            أحرف إنجليزية صغيرة وأرقام و . _ - (مثل ahmad.k)
+            بلا شروط: عربي أو إنجليزي أو أرقام أو مسافات
           </p>
           <FieldError id="username-err" msg={fields.username} />
         </div>
@@ -176,6 +177,7 @@ export function NewUserForm({
               <Copy className="size-4" />
             </Button>
           </div>
+          <p className="text-[13px] text-muted-foreground">بلا شروط للموظف العادي. حساب الأدمن: 8 أحرف على الأقل.</p>
           <FieldError id="password-err" msg={fields.password} />
         </div>
 

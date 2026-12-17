@@ -73,6 +73,7 @@ export async function listUsers(): Promise<UserRow[]> {
     supabase
       .from("users")
       .select("id, username, full_name, phone, is_active, locked_until, last_login_at, created_at, failed_login_count, role_id, department_id")
+      .eq("status", "active")
       .order("full_name"),
     supabase.from("reporting_lines").select("user_id, manager_id"),
     getRoles(),
@@ -131,6 +132,22 @@ export async function listUsers(): Promise<UserRow[]> {
       managerIds,
     };
   });
+}
+
+export type Registration = { id: string; username: string; fullName: string; phone: string | null; createdAt: string; status: "pending" | "rejected"; rejectReason: string | null };
+
+/** Registration requests: waiting first, then rejected. */
+export async function listRegistrations(): Promise<Registration[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("users")
+    .select("id, username, full_name, phone, created_at, status, reject_reason")
+    .in("status", ["pending", "rejected"])
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? [])
+    .map((u) => ({ id: u.id, username: u.username, fullName: u.full_name, phone: u.phone, createdAt: u.created_at, status: u.status as "pending" | "rejected", rejectReason: u.reject_reason }))
+    .sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending"));
 }
 
 export type RoleDefaults = {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { ChevronLeft, Copy, Lock, LockOpen, MoreVertical, Power, PowerOff } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -19,6 +20,8 @@ import type { DepartmentRow, RoleDefaults, RoleRow, UserOverrides } from "@/lib/
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { setActiveAction, unlockAction } from "../actions";
+import { ClearanceTab } from "./clearance-tab";
+import type { Clearance } from "@/lib/data/clearance";
 import { STATUS_UI, type ListUser } from "../users-list";
 import { AccountTab } from "./account-tab";
 import { CopyDialog } from "./copy-dialog";
@@ -38,6 +41,7 @@ const TAB_LABELS: [string, string][] = [
   ["perms", "الصلاحيات"],
   ["lists", "قوائم الاختيار"],
   ["custody", "العهدة"],
+  ["clearance", "براءة الذمة"],
   ["tasks", "المهام"],
   ["evaluations", "التقييمات"],
   ["activity", "النشاط"],
@@ -58,6 +62,7 @@ export function UserProfile(props: {
   activity: ActivityItem[];
   projects: { id: string; name: string }[];
   userProjectIds: string[];
+  clearance: Clearance;
   /** server-rendered custody (CustodyByProject) */
   custody: React.ReactNode;
 }) {
@@ -66,6 +71,7 @@ export function UserProfile(props: {
   const [confirm, setConfirm] = useState<"deactivate" | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
   const [pending, run] = useAction();
+  const [stopping, startStop] = useTransition();
   const status = STATUS_UI[user.status];
 
   function changeTab(t: string) {
@@ -190,6 +196,9 @@ export function UserProfile(props: {
         <TabsContent value="custody">
           {props.custody}
         </TabsContent>
+        <TabsContent value="clearance">
+          <ClearanceTab userId={user.id} userName={user.fullName} isActive={user.isActive} data={props.clearance} people={props.allUsers.filter((u) => props.people.some((p) => p.id === u.id))} />
+        </TabsContent>
         <TabsContent value="tasks">
           <EmptyState icon={Lock} title="المهام تظهر هنا بعد تفعيل المرحلة 3" description="كل ما ينتظره من تسليم واستلام وصيانة واعتماد." />
         </TabsContent>
@@ -227,9 +236,16 @@ export function UserProfile(props: {
         title={`إيقاف حساب ${user.fullName}؟`}
         description="لن يستطيع الدخول، وسيُسجَّل خروجه من كل الأجهزة فوراً. يمكنك تفعيله لاحقاً."
         confirmLabel="إيقاف الحساب"
-        pending={pending}
+        pending={pending || stopping}
         onConfirm={() =>
-          run(() => setActiveAction(user.id, false), `تم إيقاف حساب ${user.fullName} ✓`, () => setConfirm(null))
+          startStop(async () => {
+            const res = await setActiveAction(user.id, false);
+            if (res.ok) toast.success(`تم إيقاف حساب ${user.fullName} ✓`);
+            else toast.error(res.error);
+            setConfirm(null);
+            // he still holds custody: take the admin straight to براءة الذمة
+            if (!res.ok && res.error.includes("براءة")) changeTab("clearance");
+          })
         }
       />
       <CopyDialog open={copyOpen} onOpenChange={setCopyOpen} source={user} users={props.allUsers} />

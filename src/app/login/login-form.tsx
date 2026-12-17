@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { Eye, EyeOff, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,7 +42,7 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          dir="ltr"
+          dir="auto"
           className="text-start"
           aria-invalid={!!errors.username}
           aria-describedby={errors.username ? "username-error" : undefined}
@@ -87,6 +88,9 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
       <Button type="submit" size="block" disabled={pending}>
         {pending ? "جارٍ الدخول…" : "دخول"}
       </Button>
+      <Link href="/register" className="flex h-12 items-center justify-center rounded-md border font-medium hover:bg-muted">
+        تسجيل موظف جديد
+      </Link>
       <p className="text-center text-sm text-muted-foreground">نسيت كلمة المرور؟ اطلب من الأدمن تعيين كلمة جديدة.</p>
     </form>
   );

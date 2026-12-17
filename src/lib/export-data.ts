@@ -1,4 +1,5 @@
 import "server-only";
+import { getClearance } from "@/lib/data/clearance";
 import { listCycles, listEvaluations } from "@/lib/data/evaluations";
 import { listFeedback } from "@/lib/data/customers";
 import { listTickets } from "@/lib/data/maintenance";
@@ -108,6 +109,16 @@ SECTIONS["item-history"] = {
   },
 };
 SECTION_SCREEN["item-history"] = "projects.items";
+SECTION_SCREEN.clearance = "admin.users"; // admins only (adminOnly screens are never in a non-admin's access)
+SECTIONS.clearance = {
+  title: "براءة ذمة",
+  load: async (p) => {
+    const id = p.get("user") ?? "";
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return { title: "براءة ذمة", head: [], rows: [] };
+    const c = await getClearance(id);
+    return { title: "براءة ذمة", head: ["الرقم", "المشروع", "المادة", "الحالة", "الكمية", "الوحدة"], rows: c.holdings.map((r, i) => [i + 1, r.project ?? "", r.item, CONDITION_UI[r.condition].label, r.qty, r.unit]) };
+  },
+};
 SECTION_SCREEN["project-week"] = "projects.requests";
 SECTIONS["project-week"] = {
   title: "تقرير الأسبوع",
@@ -119,4 +130,4 @@ SECTIONS["project-week"] = {
   },
 };
 /** the sections «تنزيل الكل» exports (item history needs an item, so it is not part of it) */
-export const SECTION_KEYS = Object.keys(SECTIONS).filter((k) => k !== "item-history" && k !== "project-week");
+export const SECTION_KEYS = Object.keys(SECTIONS).filter((k) => k !== "item-history" && k !== "project-week" && k !== "clearance");
