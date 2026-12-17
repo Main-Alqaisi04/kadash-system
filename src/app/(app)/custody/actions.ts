@@ -275,6 +275,35 @@ export async function attachProofAction(form: FormData): Promise<ActionResult> {
   });
 }
 
+/** Supplier receipt (R1 72): one invoice photo added to the receipt the caller created (call once per photo). */
+export async function attachInvoiceAction(form: FormData): Promise<ActionResult> {
+  return userAction(everyone, async ({ supabase, user }) => {
+    const id = text(form.get("id"));
+    const photo = form.get("photo");
+    if (!(photo instanceof File) || photo.size === 0 || !photo.type.startsWith("image/")) throw new ActionError("لا توجد صورة.");
+    if (photo.size > 5 * 1024 * 1024) throw new ActionError("الصورة أكبر من 5 ميغابايت.");
+    const { data } = check(await supabase.from("transfers").select("id, created_by, invoice_paths").eq("id", id).maybeSingle());
+    if (!data || data.created_by !== user.id) throw new ActionError("لا يمكنك إرفاق صورة بهذه الحركة.");
+    const admin = createAdminClient();
+    const path = `${id}/invoice-${Date.now()}-${Math.floor(Math.random() * 1e4)}.${(photo.type.split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "")}`;
+    const up = await admin.storage.from("transfer-photos").upload(path, Buffer.from(await photo.arrayBuffer()), { contentType: photo.type });
+    if (up.error) throw new ActionError("تعذر رفع الصورة.");
+    await admin.from("transfers").update({ invoice_paths: [...((data.invoice_paths as string[]) ?? []), path].slice(0, 10) }).eq("id", id);
+  });
+}
+
+/** Quick add of a supplier from the receipt form. */
+export async function addSupplierAction(name: string): Promise<ActionResult<{ id: string; name: string }>> {
+  return userAction(everyone, async ({ supabase }) => {
+    const n = text(name);
+    if (n.length < 2) throw new ActionError("اكتب اسم المورّد.");
+    const { data: ex } = await supabase.from("external_parties").select("id, name").eq("kind", "supplier").ilike("name", n).maybeSingle();
+    if (ex) return { id: ex.id as string, name: ex.name as string };
+    const { data } = check(await supabase.from("external_parties").insert({ name: n, kind: "supplier" }).select("id, name").single());
+    return { id: data!.id as string, name: data!.name as string };
+  });
+}
+
 /** V3 R1-C: the keeper takes goods back from a person; confirmed at once (no task on the person). */
 export async function takeBackAction(input: { warehouseId: string; fromHolder: string; lines: LineInput[]; notes: string }): Promise<ActionResult<DocResult>> {
   return userAction(everyone, async ({ supabase }) => {
