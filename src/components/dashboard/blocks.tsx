@@ -1,3 +1,5 @@
+import { EvalTracker } from "@/components/dashboard/eval-tracker";
+import { getTrackedCycles } from "@/lib/data/eval-tracking";
 import Link from "next/link";
 import { Activity, AlertTriangle, CheckCircle2, ClipboardList, ListChecks, Package, Star, ThumbsUp, TriangleAlert, Truck, Wrench, type LucideIcon } from "lucide-react";
 import { CloseApprovalButtons } from "@/components/team/close-approval-buttons";
@@ -169,44 +171,7 @@ export async function ApprovalsBlock({ title = "طلبات بانتظار الا
   );
 }
 
-const STAGES = [
-  { key: "self_1", label: "المرحلة الأولى", sub: "تقييم ذاتي", rank: 0 },
-  { key: "manager_1", label: "تقييم المدير", sub: "", rank: 1 },
-  { key: "self_2", label: "المرحلة الثانية", sub: "تحديث الموظف", rank: 2 },
-  { key: "done", label: "النتيجة النهائية", sub: "", rank: 4 },
-] as const;
-const RANK: Record<string, number> = { self_1: 0, manager_1: 1, self_2: 2, manager_2: 3, done: 4 };
-
-/** متابعة التقييم: the open cycle's four stages with check marks (a stage is checked when everyone passed it). */
+/** متابعة التقييم: every open form (small selector by short name/number), stages with check marks. */
 export async function EvalTrackerBlock({ title = "متابعة التقييم" }: { title?: string }) {
-  const supabase = await createClient();
-  const { data: cycle } = await supabase.from("evaluation_cycles").select("id, name").eq("status", "open").order("sent_at", { ascending: false }).limit(1).maybeSingle();
-  const { data: evs } = cycle ? await supabase.from("evaluations").select("status").eq("cycle_id", cycle.id) : { data: [] };
-  const list = evs ?? [];
-  const total = list.length;
-  return (
-    <SectionCard title={cycle ? `${title} · ${cycle.name}` : title} icon={Star} tone="info" className="h-full">
-      {!total ? (
-        <p className="text-muted-foreground">لا توجد دورة تقييم مفتوحة.</p>
-      ) : (
-        <ol className="flex items-start justify-between gap-1">
-          {STAGES.map((s, i) => {
-            // people who are past this stage (their status ranks beyond it)
-            const passed = list.filter((e) => RANK[e.status] > s.rank || (s.key === "done" && e.status === "done")).length;
-            const all = passed === total;
-            return (
-              <li key={s.key} className="relative flex flex-1 flex-col items-center text-center">
-                {i < STAGES.length - 1 && <span aria-hidden className="absolute top-3.5 start-1/2 h-0.5 w-full bg-border" />}
-                <span className={cn("z-10 flex size-7 items-center justify-center rounded-full border-2 bg-card", all ? "border-success bg-success text-white" : passed ? "border-info text-info" : "border-border text-muted-foreground")}>
-                  {all ? <CheckCircle2 className="size-4" /> : <span className="text-xs font-bold">{formatNumber(passed)}</span>}
-                </span>
-                <span className="mt-2 text-sm font-bold leading-tight">{s.label}</span>
-                {s.sub && <span className="text-sm text-muted-foreground">{s.sub}</span>}
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </SectionCard>
-  );
+  return <EvalTracker cycles={await getTrackedCycles()} title={title} />;
 }

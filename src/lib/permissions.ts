@@ -53,6 +53,8 @@ export type UserScreenRow = { key: string; visible: boolean | null; sort: number
 /** Screens a non-admin may be given from the admin group (decision 38). */
 const NON_ADMIN_ALLOWED_ADMIN_SCREENS = new Set(["admin.dashboard", "admin.history"]);
 
+const ADMIN_HIDDEN = new Set(["evaluations.mine", "tasks.team"]);
+
 export function canHoldScreen(kind: Kind, key: string) {
   const s = screenByKey(key);
   if (!s) return false;
@@ -89,7 +91,8 @@ export function resolveScreens(
     const shown = visible(s.key) && canHoldScreen(kind, s.key);
     if (kind === "admin") access.add(s.key);
     else if (shown) access.add(s.key);
-    if (shown) menuKeys.push(s.key);
+    // the admin is nobody's employee or team member: «تقييمي» and «فريقي» are not in the admin menu (R1 84, 87)
+    if (shown && !(kind === "admin" && ADMIN_HIDDEN.has(s.key))) menuKeys.push(s.key);
   }
 
   const baseIndex = new Map<string, number>(SCREENS.map((s, i) => [s.key, i]));

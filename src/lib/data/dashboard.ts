@@ -222,7 +222,7 @@ export const DASHBOARD_LOADERS: Record<string, Loader> = {
     const late = cycles.filter((c) => c.ends_on < today).reduce((a, c) => a + c.evaluations.filter((e) => e.status !== "done").length, 0);
     return {
       metrics: [
-        { label: "الدورة الحالية", value: cur ? cur.name : "لا توجد", tone: "info" },
+        { label: "دورات مفتوحة", value: cycles.length, tone: "info", href: "/evaluations/tracking" },
         { label: "نسبة الإنجاز", value: total ? `${Math.round((done / total) * 100)}٪` : "—", tone: "success" },
         { label: "متأخرون", value: late, tone: late ? "danger" : undefined },
       ],

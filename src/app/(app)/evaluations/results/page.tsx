@@ -19,6 +19,7 @@ async function List() {
     <div className="space-y-3">
       {cycles.map((c) => {
         const pct = c.total ? Math.round((c.done / c.total) * 100) : 0;
+        const part = c.total ? Math.round((c.started / c.total) * 100) : 0;
         return (
           <Link key={c.id} href={`/evaluations/results/${c.id}`} className="block rounded-lg border bg-card p-4 hover:bg-muted/40" data-cycle={c.name}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -35,10 +36,10 @@ async function List() {
             </div>
             <div className="mt-3 flex items-center gap-3">
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-                <div className="h-full bg-success" style={{ width: `${pct}%` }} />
+                <div className="relative h-full"><div className="absolute inset-y-0 start-0 bg-info/40" style={{ width: `${part}%` }} /><div className="absolute inset-y-0 start-0 bg-success" style={{ width: `${pct}%` }} /></div>
               </div>
               <span className="tabular-nums">
-                {c.done} من {c.total} ({pct}٪)
+                {c.done} من {c.total} ({pct}٪){c.started > c.done ? ` · ${c.started - c.done} قيد المتابعة` : ""}
               </span>
             </div>
           </Link>

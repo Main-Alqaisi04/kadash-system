@@ -186,6 +186,7 @@ export function bottomBarFor(items: NavItem[]): { bar: NavItem[]; rest: NavItem[
 /** Pages that are not menu screens but still need a title in the mobile top bar. */
 const EXTRA_TITLES: { href: string; label: string }[] = [
   { href: "/account", label: "حسابي" },
+  { href: "/evaluations/tracking", label: "متابعة التقييم" },
   { href: "/users/new", label: "إضافة مستخدم" },
   { href: "/users", label: "المستخدمون" },
   { href: "/no-access", label: "لا تملك صلاحية" },

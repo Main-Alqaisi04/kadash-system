@@ -1,5 +1,6 @@
 "use client";
 
+import { copyText } from "@/lib/clipboard";
 import { useEffect, useState } from "react";
 import { CheckCheck, Copy, Link2, MessageCircle, UserCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -72,7 +73,7 @@ export function TicketActions({ id, ticketNo, status, unmatched, customerName, p
       )}
       {canManage && finished && (
         <>
-          <Button variant="outline" onClick={() => navigator.clipboard.writeText(ratingUrl()).then(() => toast.success("تم نسخ رابط التقييم ✓"))}>
+          <Button variant="outline" onClick={() => copyText(ratingUrl(), "تم نسخ رابط التقييم ✓")}>
             <Copy className="size-5" />
             نسخ رابط التقييم
           </Button>

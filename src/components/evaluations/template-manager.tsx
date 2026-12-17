@@ -201,6 +201,7 @@ function SendSheet({ template, people, defaultDays, onClose }: { template: Templ
   const [mode, setMode] = useState("all_employees");
   const [include, setInclude] = useState<string[]>([]);
   const [exclude, setExclude] = useState<string[]>([]);
+  const [shortName, setShortName] = useState("");
   const [q, setQ] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, run] = useAction();
@@ -222,7 +223,7 @@ function SendSheet({ template, people, defaultDays, onClose }: { template: Templ
         if (ends < starts) return setError("تاريخ النهاية يجب أن يكون بعد البداية.");
         if (mode === "custom" && !include.length) return setError("اختر شخصاً واحداً على الأقل.");
         run(
-          () => sendCycleAction({ templateId: template.id, name, startsOn: starts, endsOn: ends, mode, include: mode === "custom" ? include : [], exclude }),
+          () => sendCycleAction({ templateId: template.id, name, startsOn: starts, endsOn: ends, mode, include: mode === "custom" ? include : [], exclude, shortName }),
           (d) => `تم إرسال التقييم إلى ${d?.count ?? 0} شخص ✓`,
           onClose,
         );
@@ -230,6 +231,9 @@ function SendSheet({ template, people, defaultDays, onClose }: { template: Templ
     >
       <Field label="اسم الدورة" required>
         <Input aria-label="اسم الدورة" value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label="اسم مختصر أو رقم (للمتابعة)">
+        <Input aria-label="اسم مختصر" maxLength={12} placeholder="مثال: ١ أو صيف" value={shortName} onChange={(e) => setShortName(e.target.value)} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="البداية">

@@ -3,7 +3,8 @@ import { listCycles, listEvaluations } from "@/lib/data/evaluations";
 import { listFeedback } from "@/lib/data/customers";
 import { listTickets } from "@/lib/data/maintenance";
 import { listShortages } from "@/lib/data/shortages";
-import { getHolders, getStock } from "@/lib/data/stock";
+import { getHolders, getStock, holdersOfUser } from "@/lib/data/stock";
+import type { CurrentUser } from "@/lib/auth";
 import { getRecentTransfers } from "@/lib/data/transfers";
 import { listIncidents, listRequests } from "@/lib/data/waste";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -14,7 +15,13 @@ type Params = URLSearchParams;
 const d = (v: string | null | undefined) => (v ? formatDateTime(v) : "");
 
 /** Every exportable list, one function each. They run as the signed-in user, so RLS decides what is in the file. */
-export const SECTIONS: Record<string, { title: string; load: (p: Params) => Promise<ExportTable> }> = {
+/** The screen a user needs to export a section: the same gate as the page that shows it. */
+export const SECTION_SCREEN: Record<string, string> = {
+  evaluations: "evaluations.results", "employee-evaluations": "evaluations.results", ratings: "customers.ratings", custody: "custody.mine", balances: "warehouse.stock",
+  maintenance: "maintenance.inbox", shortages: "reports.list", reports: "reports.list", requests: "projects.requests", transfers: "tasks.mine",
+};
+
+export const SECTIONS: Record<string, { title: string; load: (p: Params, user: CurrentUser) => Promise<ExportTable> }> = {
   evaluations: {
     title: "دورات التقييم",
     load: async () => {
@@ -38,9 +45,11 @@ export const SECTIONS: Record<string, { title: string; load: (p: Params) => Prom
   },
   custody: {
     title: "العهدة",
-    load: async () => {
+    load: async (_p, user) => {
       const [stock, holders] = await Promise.all([getStock(), getHolders()]);
-      const rows = stock.filter((s) => holders.get(s.holderId)?.kind !== "warehouse" && s.qty !== 0);
+      // the admin sees every custody; everybody else only his own holders (same as the page)
+      const mine = new Set((await holdersOfUser(user.id)).map((h) => h.id));
+      const rows = stock.filter((s) => holders.get(s.holderId)?.kind !== "warehouse" && s.qty !== 0 && (user.isAdmin || mine.has(s.holderId)));
       return { title: "العهدة", head: ["صاحب العهدة", "المادة", "الحالة", "الكمية", "الوحدة"], rows: rows.map((s) => [holders.get(s.holderId)?.name ?? "—", s.itemName, CONDITION_UI[s.condition].label, s.qty, s.unitName]) };
     },
   },

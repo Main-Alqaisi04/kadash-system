@@ -158,7 +158,7 @@ export const DASHBOARD_CARDS: DashboardCard[] = [
     sections: ["evaluations"],
     screen: "evaluations.results",
     phase: 7,
-    metrics: [{ label: "الدورة الحالية" }, { label: "نسبة الإنجاز", tone: "success" }, { label: "متأخرون", tone: "danger" }],
+    metrics: [{ label: "دورات مفتوحة" }, { label: "نسبة الإنجاز", tone: "success" }, { label: "متأخرون", tone: "danger" }],
     tables: ["evaluations", "evaluation_cycles"],
   },
   {

@@ -1,5 +1,6 @@
 "use client";
 
+import { copyText } from "@/lib/clipboard";
 import { useState } from "react";
 import { Copy, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -39,7 +40,8 @@ export function PortalAdmin({ active, since, criteria }: { active: boolean; sinc
             <p dir="ltr" className="break-all text-start font-mono text-sm" data-portal-url>
               {url}
             </p>
-            <Button variant="outline" onClick={() => navigator.clipboard.writeText(url).then(() => toast.success("تم النسخ ✓"))}>
+            <Button variant="outline" onClick={() => copyText(url)}>
+              
               <Copy className="size-5" />
               نسخ الرابط
             </Button>
