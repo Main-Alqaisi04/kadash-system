@@ -1,5 +1,5 @@
 import { connection, NextResponse, type NextRequest } from "next/server";
-import * as XLSX from "xlsx";
+import { buildXlsx } from "@/lib/xlsx-write";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -55,12 +55,7 @@ export async function GET(req: NextRequest) {
       ? [fmt(r.created_at), r.maintenance_tickets?.ticket_no ?? "", ...common, r.maintenance_tickets?.users?.full_name ?? "", fmt(r.maintenance_tickets?.completed_at ?? null), verdict, ...ans, r.notes ?? ""]
       : [fmt(r.created_at), ...common, verdict, ...ans, r.notes ?? ""];
   });
-  const ws = XLSX.utils.aoa_to_sheet([head, ...body]);
-  ws["!cols"] = head.map((h) => ({ wch: Math.max(12, String(h).length + 4) }));
-  const wb = XLSX.utils.book_new();
-  wb.Workbook = { Views: [{ RTL: true }] };
-  XLSX.utils.book_append_sheet(wb, ws, kind === "maintenance" ? "تقييمات الصيانة" : "تقييمات الشقق");
-  const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx", compression: true }) as Buffer;
+  const buf = await buildXlsx([{ name: kind === "maintenance" ? "تقييمات الصيانة" : "تقييمات الشقق", rows: [head, ...body] }]);
   const name = kind === "maintenance" ? "maintenance-ratings.xlsx" : "apartment-ratings.xlsx";
   return new NextResponse(new Uint8Array(buf), {
     headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" },

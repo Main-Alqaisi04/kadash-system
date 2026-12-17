@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
-import * as XLSX from "xlsx";
+import { buildXlsx } from "@/lib/xlsx-write";
 import { getCurrentUser } from "@/lib/auth";
 import { cardsFor } from "@/lib/dashboard/cards";
 import { DASHBOARD_LOADERS } from "@/lib/data/dashboard";
@@ -34,12 +34,7 @@ export async function GET(req: NextRequest) {
 
   const date = formatDate(new Date());
   if (req.nextUrl.searchParams.get("format") === "xlsx") {
-    const ws = XLSX.utils.aoa_to_sheet([["القسم", "البيان", "القيمة"], ...rows.map((r) => [r.section, r.label, r.value])]);
-    ws["!cols"] = [{ wch: 26 }, { wch: 34 }, { wch: 12 }];
-    const wb = XLSX.utils.book_new();
-    wb.Workbook = { Views: [{ RTL: true }] };
-    XLSX.utils.book_append_sheet(wb, ws, "اللوحة");
-    const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const buf = await buildXlsx([{ name: "اللوحة", rows: [["القسم", "البيان", "القيمة"], ...rows.map((r) => [r.section, r.label, r.value])] }]);
     return new NextResponse(new Uint8Array(buf), {
       headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": "attachment; filename=dashboard.xlsx", "Cache-Control": "private, no-store" },
     });

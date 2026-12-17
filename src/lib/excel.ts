@@ -1,21 +1,19 @@
 "use client";
 
-/**
- * Excel in the browser with SheetJS. Loaded on demand so pages that never touch Excel stay light.
- * Sheets are written right-to-left.
- */
-export type SheetData = { name: string; rows: (string | number | null)[][]; widths?: number[] };
+import { buildXlsx, XLSX_MIME, type SheetData } from "./xlsx-write";
 
+export type { SheetData };
+
+/** Browser download of an RTL workbook (see xlsx-write.ts). Loaded on demand so pages that never export stay light. */
 export async function downloadXlsx(fileName: string, sheets: SheetData[]) {
-  const XLSX = await import("xlsx");
-  const wb = XLSX.utils.book_new();
-  wb.Workbook = { Views: [{ RTL: true }] };
-  for (const s of sheets) {
-    const ws = XLSX.utils.aoa_to_sheet(s.rows);
-    if (s.widths) ws["!cols"] = s.widths.map((w) => ({ wch: w }));
-    XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31));
-  }
-  XLSX.writeFile(wb, fileName, { compression: true });
+  const url = URL.createObjectURL(new Blob([await buildXlsx(sheets)], { type: XLSX_MIME }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
 /** Every sheet as a grid of raw cell values (numbers stay numbers, dates stay Excel serials). */
