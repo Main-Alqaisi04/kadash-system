@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { PhotoField } from "@/components/common/photo-field";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, CheckCheck, Pencil, Trash2, Undo2, XCircle } from "lucide-react";
+import { CheckCheck, Pencil, Trash2, Undo2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { respondTransferAction } from "@/app/(app)/custody/actions";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -36,7 +37,6 @@ export function ReceiveFlow({ t }: { t: TransferDetail }) {
   const [rejecting, setRejecting] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [pending, start] = useTransition();
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const short = t.lines.filter((l) => (qty[l.id] ?? l.qty) < l.qty);
   const changed = short.length > 0 || t.lines.some((l) => cond[l.id] !== l.condition);
@@ -155,12 +155,7 @@ export function ReceiveFlow({ t }: { t: TransferDetail }) {
       </ul>
       {short.length > 0 && (
         <div>
-          <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-          <Button type="button" variant="outline" size="block" onClick={() => fileRef.current?.click()}>
-            <Camera />
-            {photo ? "تغيير الصورة" : "صورة للنقص (اختياري)"}
-          </Button>
-          {photo && <p className="mt-1 text-sm text-muted-foreground">{photo.name}</p>}
+          <PhotoField file={photo} onChange={setPhoto} label="صورة للنقص (اختياري)" />
         </div>
       )}
       <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 space-y-2 border-t bg-background/95 p-3 backdrop-blur md:sticky md:bottom-4 md:rounded-xl md:border md:shadow-lg">

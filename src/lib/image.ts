@@ -1,8 +1,8 @@
 /**
- * V3: photos are compressed ON THE PHONE before upload (about 300 KB, longest side 1600 px) and a small thumbnail
+ * V3: photos are compressed ON THE PHONE before upload (about 200 KB, longest side 1600 px) and a small thumbnail
  * (about 20 KB) is made for lists. Browser only. A file that cannot be decoded is returned unchanged.
  */
-const TARGET = 300 * 1024;
+const TARGET = 200 * 1024;
 
 async function decode(file: File): Promise<{ w: number; h: number; draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void } | null> {
   try {
@@ -53,12 +53,12 @@ async function render(file: File, maxSide: number, target: number, startQuality:
   return best ? new File([best], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
 }
 
-/** The photo to upload: ~300 KB. */
+/** The photo to upload: ~200 KB. */
 export const compressImage = (file: File) => render(file, 1600, TARGET, 0.8);
 /** The small copy for lists: ~20 KB. */
 export const makeThumbnail = (file: File) => render(file, 240, 25 * 1024, 0.7);
 
-/** Everything a form needs for one photo: the compressed picture (~300 KB) and its list thumbnail (~25 KB). */
+/** Everything a form needs for one photo: the compressed picture (~200 KB) and its list thumbnail (~25 KB). */
 export async function prepareImage(file: File): Promise<{ photo: File; thumb: File }> {
   const [photo, thumb] = await Promise.all([compressImage(file), makeThumbnail(file)]);
   return { photo, thumb };

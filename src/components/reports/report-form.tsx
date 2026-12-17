@@ -1,8 +1,8 @@
 "use client";
 
+import { PhotoField } from "@/components/common/photo-field";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Camera } from "lucide-react";
 import { toast } from "sonner";
 import { Field } from "@/components/common/form-sheet";
 import { Button } from "@/components/ui/button";
@@ -124,11 +124,7 @@ export function ReportForm({ items, photoRequired }: { items: ItemOption[]; phot
         <Textarea rows={2} aria-label="ملاحظات" value={comment} onChange={(e) => setComment(e.target.value)} />
       </Field>
       <Field label={photoRequired ? "صورة" : "صورة (اختياري)"} required={photoRequired}>
-        <label className="flex h-12 cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 text-base text-muted-foreground hover:bg-muted">
-          <Camera className="size-5" />
-          <span className="truncate">{photo ? photo.name : "التقاط أو اختيار صورة"}</span>
-          <input type="file" accept="image/*" capture="environment" aria-label="صورة البلاغ" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-        </label>
+        <PhotoField file={photo} onChange={setPhoto} ariaLabel="صورة البلاغ" />
       </Field>
       {error && (
         <p role="alert" className="rounded-md bg-danger/10 p-3 text-danger">
