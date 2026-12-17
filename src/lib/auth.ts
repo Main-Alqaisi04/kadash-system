@@ -31,6 +31,7 @@ export type CurrentUser = {
   permissions: Set<string>;
   /** set while an admin is inside this account (الدخول كهذا المستخدم) */
   impersonatedBy: { id: string; name: string } | null;
+  navMode: "bottom" | "side" | "none";
   /** V2: label overrides, own prefs (phone/desktop view, dashboard layout, sound) and the role default dashboard layout */
   labels: Record<string, string>;
   prefs: UserPrefs;
@@ -62,6 +63,7 @@ type MeRow = {
   labels: Record<string, string> | null;
   dash_default: DashboardLayout | null;
   is_keeper?: boolean;
+  nav_mode?: "bottom" | "side" | "none";
 };
 
 /**
@@ -108,6 +110,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     main,
     more,
     permissions: resolvePermissions(me.kind, me.role_perms ?? [], me.user_perms ?? {}),
+    navMode: me.nav_mode ?? "bottom",
     impersonatedBy: imp && imp.targetId === me.id ? { id: imp.adminId, name: imp.adminName } : null,
     labels: me.labels ?? {},
     prefs: { dashboard: me.prefs?.dashboard ?? {}, soundMuted: me.prefs?.sound_muted ?? false },

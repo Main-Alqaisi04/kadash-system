@@ -9,6 +9,7 @@ import { TaskList } from "@/components/custody/task-list";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { requireScreen } from "@/lib/auth";
 import { myMessages } from "@/lib/data/messages";
+import { QuickActions } from "@/components/common/quick-actions";
 import { MessageCard } from "./message-card";
 import { formatRelative } from "@/lib/format";
 import { holdersOfUser } from "@/lib/data/stock";
@@ -29,7 +30,7 @@ const GROUPS: Group[] = [
   { key: "incident", title: "بلاغات وتنبيهات", icon: TriangleAlert, tone: "warning", test: () => true },
 ];
 
-async function Body({ userId }: { userId: string }) {
+async function Body({ userId, access, isAdmin }: { userId: string; access: Set<string>; isAdmin: boolean }) {
   const supabase = await createClient();
   const [tasks, holders, receivers, messages, { data: notes }] = await Promise.all([
     getMyTasks(userId),
@@ -48,15 +49,17 @@ async function Body({ userId }: { userId: string }) {
   }).filter((s) => s.list.length);
 
   const count = (sla: TaskRow["sla"]) => tasks.filter((t) => t.sla === sla).length;
-  const openCustody = tasks.filter((t) => t.type === "deliver" || t.type === "return" || t.type === "receive").length;
+  const pendingReceive = tasks.filter((t) => t.type === "receive").length;
 
   return (
     <div className="space-y-4">
+      <QuickActions access={access} isAdmin={isAdmin} pendingReceive={pendingReceive} />
+
       {messages.length > 0 && (
         <div id="messages">
           <SectionCard title="رسائل من الإدارة" icon={MessageSquare} tone="info" count={messages.filter((m) => !m.readAt).length || undefined}>
             <ul className="space-y-2">
-              {messages.map((m) => (
+              {messages.slice(0, 2).map((m) => (
                 <MessageCard key={m.id} m={m} />
               ))}
             </ul>
@@ -73,16 +76,6 @@ async function Body({ userId }: { userId: string }) {
             </div>
           ))}
         </div>
-      )}
-
-      {openCustody > 0 && (
-        <a href="#handover" className="flex items-center gap-3 rounded-xl bg-gradient-to-l from-primary to-[#e8851a] p-4 text-white shadow-card">
-          <PackageCheck className="size-9 shrink-0" />
-          <span className="flex-1 leading-snug">
-            <span className="block text-lg font-bold">شحنات معلقة في عهدتي ({openCustody} مهمة جارية)</span>
-            <span className="block text-sm opacity-90">شحنات تنتظر تأكيدك أو تأكيد الطرف الآخر</span>
-          </span>
-        </a>
       )}
 
       {sections.map((s) => (
@@ -134,7 +127,7 @@ export default async function HomePage() {
         <LiveRefresh tables={["tasks", "transfers", "notifications", "message_recipients"]} />
       </div>
       <Suspense fallback={<CardListSkeleton count={3} />}>
-        <Body userId={user.id} />
+        <Body userId={user.id} access={user.access} isAdmin={user.isAdmin} />
       </Suspense>
     </>
   );

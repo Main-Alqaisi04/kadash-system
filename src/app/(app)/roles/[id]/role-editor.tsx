@@ -30,6 +30,7 @@ export function RoleEditor({
 }) {
   const [name, setName] = useState(role.name_ar);
   const [kind, setKind] = useState<Kind>(role.kind);
+  const [navMode, setNavMode] = useState<"bottom" | "side" | "none">(role.nav_mode ?? "bottom");
   const [screenMap, setScreenMap] = useState<Record<string, Placement>>(() => screens);
   const [permSet, setPermSet] = useState(() => new Set(perms));
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -68,6 +69,19 @@ export function RoleEditor({
               </SelectContent>
             </Select>
           )}
+        </div>
+        <div className="space-y-1">
+          <label className="text-sm font-medium" htmlFor="nav-mode">التنقل لهذا الدور</label>
+          <Select value={navMode} onValueChange={(v) => setNavMode(v as "bottom" | "side" | "none")}>
+            <SelectTrigger id="nav-mode" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="bottom">شريط سفلي (٤ أزرار + المزيد)</SelectItem>
+              <SelectItem value="side">قائمة جانبية ☰</SelectItem>
+              <SelectItem value="none">بدون شريط (كل شيء من شاشتي)</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         {!role.is_system && (
           <Button variant="destructive" onClick={() => setConfirmDelete(true)} disabled={pending}>
@@ -108,7 +122,7 @@ export function RoleEditor({
           className="max-md:w-full"
           onClick={() =>
             run(
-              () => saveRoleAction(role.id, { name, kind, screens: screenMap, perms: [...permSet] }),
+              () => saveRoleAction(role.id, { name, kind, navMode, screens: screenMap, perms: [...permSet] }),
               `تم حفظ دور ${name.trim()} ✓`,
             )
           }

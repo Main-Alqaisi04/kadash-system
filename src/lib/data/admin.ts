@@ -4,7 +4,7 @@ import type { Placement, Kind, UserScreenRow } from "@/lib/permissions";
 
 /** Read helpers for the admin pages. They run as the signed-in user, so RLS applies. */
 
-export type RoleRow = { id: string; key: string; name_ar: string; kind: Kind; is_system: boolean; sort: number };
+export type RoleRow = { id: string; key: string; name_ar: string; kind: Kind; is_system: boolean; sort: number; nav_mode: "bottom" | "side" | "none" };
 export type DepartmentRow = { id: string; name: string };
 
 export type UserRow = {
@@ -36,7 +36,7 @@ export function statusOf(u: Pick<UserRow, "isActive" | "lockedUntil">): UserStat
 
 export async function getRoles(): Promise<RoleRow[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("roles").select("id, key, name_ar, kind, is_system, sort").order("sort");
+  const { data, error } = await supabase.from("roles").select("id, key, name_ar, kind, is_system, sort, nav_mode").order("sort");
   if (error) throw error;
   return (data ?? []) as RoleRow[];
 }

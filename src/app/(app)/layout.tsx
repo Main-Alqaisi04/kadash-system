@@ -32,6 +32,7 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
       labels={{ ...(user.labels ?? {}), "app.name": brand.name !== DEFAULT_NAME ? brand.name : (user.labels?.["app.name"]?.trim() || DEFAULT_NAME) }}
       logoUrl={brand.logoUrl}
       homeHref={homeFor(user)}
+      navMode={user.navMode}
       showBell={user.isAdmin || user.access.has("tasks.notifications")}
       unreadCount={count ?? 0}
       userId={user.id}
