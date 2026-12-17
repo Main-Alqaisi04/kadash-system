@@ -9,7 +9,8 @@ import { TaskList } from "@/components/custody/task-list";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { requireScreen } from "@/lib/auth";
 import { myMessages } from "@/lib/data/messages";
-import { QuickActions } from "@/components/common/quick-actions";
+import { CustodySummary, DriverTiles, WarehouseTiles, WorkerTiles, type HomeKind } from "./kind-blocks";
+import { listEvaluations } from "@/lib/data/evaluations";
 import { MessageCard } from "./message-card";
 import { formatRelative } from "@/lib/format";
 import { holdersOfUser } from "@/lib/data/stock";
@@ -30,7 +31,9 @@ const GROUPS: Group[] = [
   { key: "incident", title: "بلاغات وتنبيهات", icon: TriangleAlert, tone: "warning", test: () => true },
 ];
 
-async function Body({ userId, access, isAdmin }: { userId: string; access: Set<string>; isAdmin: boolean }) {
+async function Body({ userId, access, isAdmin, roleKey }: { userId: string; access: Set<string>; isAdmin: boolean; roleKey: string }) {
+  // which kind of employee: a driver sees his own custody only; warehouse staff get the warehouse actions; everyone else a personal dashboard
+  const kind: HomeKind = ["driver", "driver_secondary"].includes(roleKey) ? "driver" : !isAdmin && (access.has("warehouse.issue") || access.has("warehouse.receive")) ? "warehouse" : "worker";
   const supabase = await createClient();
   const [tasks, holders, receivers, messages, { data: notes }] = await Promise.all([
     getMyTasks(userId),
@@ -40,6 +43,16 @@ async function Body({ userId, access, isAdmin }: { userId: string; access: Set<s
     supabase.from("notifications").select("id, severity, title, body, link, created_at").eq("user_id", userId).is("read_at", null).order("created_at", { ascending: false }).limit(5),
   ]);
   const stocks = await getHolderStocks(holders);
+  const head = { count: "exact", head: true } as const;
+  // one small count per kind (only the ones this kind shows)
+  const [newRequests, inTransit, evalLatest] = await Promise.all([
+    kind === "warehouse" ? supabase.from("material_requests").select("id", head).eq("status", "approved").then((r) => r.count ?? 0) : 0,
+    kind === "driver" ? supabase.from("transfers").select("id", head).eq("status", "pending").eq("created_by", userId).then((r) => r.count ?? 0) : 0,
+    kind === "worker" && access.has("evaluations.mine") && !tasks.some((t) => t.type === "evaluation")
+      ? listEvaluations({ employeeId: userId }).then((rows) => { const e = rows.find((x) => x.finalScore != null); return e ? { name: e.cycleName, score: e.finalScore } : null; })
+      : null,
+  ]);
+  const custodyItems = stocks.reduce((n, h) => n + h.options.length, 0);
 
   const taken = new Set<string>();
   const sections = GROUPS.map((g) => {
@@ -53,7 +66,10 @@ async function Body({ userId, access, isAdmin }: { userId: string; access: Set<s
 
   return (
     <div className="space-y-4">
-      <QuickActions access={access} isAdmin={isAdmin} pendingReceive={pendingReceive} />
+      {kind === "warehouse" && <WarehouseTiles access={access} isAdmin={isAdmin} pendingReceive={pendingReceive} newRequests={newRequests} />}
+      {kind === "driver" && <DriverTiles access={access} isAdmin={isAdmin} pendingReceive={pendingReceive} inTransit={inTransit} />}
+      {kind === "worker" && <WorkerTiles access={access} isAdmin={isAdmin} pendingReceive={pendingReceive} holdsCustody={custodyItems > 0} evalWaiting={tasks.filter((t) => t.type === "evaluation").length} evalLatest={evalLatest} />}
+      {kind !== "warehouse" && <CustodySummary items={custodyItems} holders={stocks.filter((h) => h.options.length).length} />}
 
       {messages.length > 0 && (
         <div id="messages">
@@ -127,7 +143,7 @@ export default async function HomePage() {
         <LiveRefresh tables={["tasks", "transfers", "notifications", "message_recipients"]} />
       </div>
       <Suspense fallback={<CardListSkeleton count={3} />}>
-        <Body userId={user.id} access={user.access} isAdmin={user.isAdmin} />
+        <Body userId={user.id} access={user.access} isAdmin={user.isAdmin} roleKey={user.roleKey} />
       </Suspense>
     </>
   );
