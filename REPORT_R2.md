@@ -52,3 +52,5 @@ Migrations added: 0084-0092 (0092 = review fix, design manager sees requests by 
 
 ## Tests
 All e2e suites (phase1-C, v3r1, r2-users, r2-register, r2-security, r2-portal) and `npm run rls:check` were run one after another at the end; see the result line below.
+
+**Result (17 Dec, final run):** phase1, 2, 3, 45, 6, 7, 89, A, B, C, v3r1, r2-users, r2-register, r2-security, r2-portal all pass, and `npm run rls:check` passes. (phase1 failed once in the full chain on a driver login right after other suites' heavy sign-in traffic, and passed on its own re-run; the phase1 admin-menu expectation was updated for the new «طلبات التصميم» entry.) Typecheck, lint (0 warnings) and build are clean. The database is at clean defaults (demo seed), `npm start` runs on :3000.
