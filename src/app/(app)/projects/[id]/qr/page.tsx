@@ -6,28 +6,29 @@ import { requireAdmin } from "@/lib/auth";
 import { getProject } from "@/lib/data/projects";
 import { companyName } from "@/lib/portal";
 import { createClient } from "@/lib/supabase/server";
-import { PrintBar } from "./print-bar";
+import { PrintBar, SheetTools } from "./print-bar";
 
 export const metadata: Metadata = { title: "ملصقات QR للشقق" };
 
 /** One sheet (A5) per apartment: company, apartment number, QR (permanent link), short text. The admin prints the whole project once. */
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ apt?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ only?: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  const { apt } = await searchParams;
+  const { only } = await searchParams;
   const project = await getProject(id);
   if (!project) notFound();
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("project_qr", { p_project: id, p_rotate: apt && /^[0-9a-f-]{36}$/i.test(apt) ? apt : null });
+  const { data, error } = await supabase.rpc("project_qr", { p_project: id, p_rotate: null }); // reading never changes a link; «رمز جديد» is a button with a confirmation
   if (error) throw error;
-  const rows = (data ?? []) as { apartment_id: string; number: string; floor_number: number; building: string; token: string }[];
+  const all = (data ?? []) as { apartment_id: string; number: string; floor_number: number; building: string; token: string }[];
+  const rows = only ? all.filter((r) => r.apartment_id === only) : all;
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const company = await companyName();
   const sheets = await Promise.all(rows.map(async (r) => ({ ...r, svg: await QRCode.toString(`${origin}/c/${r.token}`, { type: "svg", margin: 1, width: 260, errorCorrectionLevel: "M" }) })));
   return (
     <div className="qr-sheets">
-      <PrintBar count={sheets.length} project={project.name} />
+      <PrintBar count={sheets.length} project={project.name} back={only ? `/projects/${id}/qr` : undefined} />
       {sheets.map((r) => (
         <section key={r.apartment_id} className="qr-sheet">
           {company && <p className="qr-company">{company}</p>}
@@ -35,6 +36,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <p className="qr-apt">شقة {r.number}</p>
           <div className="qr-code" dangerouslySetInnerHTML={{ __html: r.svg }} aria-label={`رمز الشقة ${r.number}`} />
           <p className="qr-text">امسح الرمز لتقييم الشقة أو لطلب صيانة</p>
+          <SheetTools projectId={id} apartmentId={r.apartment_id} number={r.number} single={!!only} />
         </section>
       ))}
       <style>{`

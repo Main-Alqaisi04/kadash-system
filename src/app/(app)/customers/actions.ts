@@ -17,6 +17,14 @@ export async function generatePortalLinkAction(): Promise<ActionResult<{ token: 
   });
 }
 
+/** R1B 10: replace the permanent QR link of ONE apartment (a lost or leaked sticker). Reading the sheets never does this. */
+export async function rotateApartmentQrAction(projectId: string, apartmentId: string): Promise<ActionResult> {
+  return adminAction(async ({ supabase }) => {
+    if (!/^[0-9a-f-]{36}$/i.test(projectId) || !/^[0-9a-f-]{36}$/i.test(apartmentId)) throw new ActionError("الشقة غير معروفة.");
+    check(await supabase.rpc("project_qr", { p_project: projectId, p_rotate: apartmentId }));
+  });
+}
+
 export async function saveCriterionAction(input: { id?: string; kind: "apartment" | "maintenance"; label: string; sort: number; active: boolean }): Promise<ActionResult> {
   return adminAction(async ({ supabase }) => {
     if (!text(input.label)) throw new ActionError("اكتب نص النقطة.");

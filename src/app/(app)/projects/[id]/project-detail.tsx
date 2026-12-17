@@ -83,10 +83,16 @@ export function ProjectDetail({
         </div>
         <div className="flex flex-wrap gap-2">
           {isAdmin && (
-            <Link href={`/projects/${project.id}/qr`} className={buttonVariants({ variant: "outline" })}>
-              <QrCode />
-              ملصقات QR للشقق
-            </Link>
+            <>
+              <Link href={`/projects/${project.id}/qr`} className={buttonVariants({ variant: "outline" })}>
+                <QrCode />
+                QR حسب المشروع (ملصقات الشقق)
+              </Link>
+              <Link href="/customers/portal" className={buttonVariants({ variant: "outline" })}>
+                <QrCode />
+                QR عام
+              </Link>
+            </>
           )}
           {canEdit && (
             <Button variant="outline" onClick={() => setEditOpen(true)}>
