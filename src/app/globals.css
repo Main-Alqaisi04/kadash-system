@@ -164,6 +164,10 @@
   html.font-xlarge {
     font-size: 20.8px;
   }
+  /* a grid without explicit columns is ONE shrinkable column (an `auto` track grows to its widest child and widens the page) */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   html,
   body {
     max-width: 100%;
